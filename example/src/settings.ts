@@ -503,7 +503,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
-        // 4e. 独立顶层行：选择型卡片轮播（kind: "carousel"，切换即持久化预设风格并弹出 toast 提示当前选中）
+        // 4e. 独立顶层行：选择型卡片轮播（kind: "carousel"，开启首尾循环 loop: true，切换即持久化预设风格并弹出 toast 提示当前选中）
         defineFieldItem({
             id: "badge-style-preset",
             category: "general",
@@ -513,6 +513,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                 title: "carouselPresetTitle",
                 description: "carouselPresetDesc",
                 default: "native",
+                loop: true,
                 slides: [
                     {
                         value: "native",
@@ -768,7 +769,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
-        // 13. 独立顶层行：展示型轮播（无 default/selectable，纯展示功能卡片并带富文本与动作按钮）
+        // 13. 独立顶层行：展示型轮播（无 default/selectable，loop: false 关闭首尾循环，纯展示功能卡片并带富文本与动作按钮）
         defineFieldItem({
             id: "about-highlights",
             category: "about",
@@ -776,6 +777,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                 kind: "carousel",
                 key: "highlights",
                 title: "aboutCarouselTitle",
+                loop: false,
                 slides: [
                     {
                         value: "native-ui",

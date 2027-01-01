@@ -9,7 +9,7 @@
 - **工作区本地包联调**：通过 `workspace:*` 链接根目录构建产物，并在构建 `index.js`（CommonJS）时将其打包、保持 `siyuan` 为 external。
 - **全部 16 种字段、展示型富文本与两种条目模型**：
   - 分组条目（`defineGroupItem`）：包含默认内联主开关（`inlineControl: "auto"`）、主行下拉框（`inlineControl: "mode"` + `isEnabled`）、主行内联分段滑块（`inlineControl: "density"`）、原生数值滑块（`slider`）、步进器（`stepper`）、多选芯片（`chips`，复用 `.b3-chips` / `.b3-chip`）、通栏分段滑块（`segmented`）以及纯动作行分组（`inlineControl: "none"`）。
-  - 独立顶层行（`defineFieldItem`）：完整演示滚筒选择器（`wheel`）、日历选择（`date`，调用 `openDatePicker` + 旧版降级）、颜色选择（`color`，调用 `openColorPicker` + 预设色板与旧版降级）、轮播（`carousel`，含选择型预设卡片与展示型能力卡片）、动态下拉选项（`optionsProvider` + `panel.refresh()`）、插件侧自管详细日志开关（`PanelLogger`）以及含 Callout、任务列表与占位符外链的展示型富文本 `note` 说明块。
+  - 独立顶层行（`defineFieldItem`）：完整演示滚筒选择器（`wheel`）、日历选择（`date`，调用 `openDatePicker` + 旧版降级）、颜色选择（`color`，调用 `openColorPicker` + 预设色板与旧版降级）、轮播（`carousel`，含 `loop: true` 选择型循环预设卡片与 `loop: false` 展示型非循环能力卡片）、动态下拉选项（`optionsProvider` + `panel.refresh()`）、插件侧自管详细日志开关（`PanelLogger`）以及含 Callout、任务列表与占位符外链的展示型富文本 `note` 说明块。
   - 自绘控件（`kind: "custom"`）：同时演示行内右侧自绘控件（`layout: "row"`）以及整行实时角标预览卡片（`layout: "block"`）。
 - **深度样式定制与生命周期钩子**：
   - 演示 `--psp-*` 样式变量（`style.vars`）实时热更新、面板/弹窗/分类/条目/字段级 `className` 钩子，以及自动注入独立设置窗口的 `style.customCss`。
