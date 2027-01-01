@@ -6,13 +6,19 @@ import type {Dialog} from "siyuan";
 
 export const DEFAULT_CLASS_PREFIX = "siyuan-settings-panel";
 
+const SAFE_CLASS_PREFIX = /^[a-zA-Z_][a-zA-Z0-9_-]*$/;
+
+const sanitizeLayerPrefix = (classPrefix: string): string =>
+    SAFE_CLASS_PREFIX.test(classPrefix) ? classPrefix : DEFAULT_CLASS_PREFIX;
+
 const ensureLayerCss = (doc: Document, classPrefix: string): string => {
-    const layerClass = `${classPrefix}-layer`;
+    const safePrefix = sanitizeLayerPrefix(classPrefix);
+    const layerClass = `${safePrefix}-layer`;
     const styleId = `${layerClass}-local-css`;
     const css = `
 .${layerClass}.b3-dialog__container,
 .${layerClass} .b3-dialog__content,
-.${layerClass} .${classPrefix}:not(.${classPrefix}--mobile) .${classPrefix}__view:not(.fn__none) {
+.${layerClass} .${safePrefix}:not(.${safePrefix}--mobile) .${safePrefix}__view:not(.fn__none) {
     will-change: transform;
 }
 `;
