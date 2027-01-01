@@ -1,66 +1,98 @@
-import "./index.css";
-
-import {Plugin} from "siyuan";
+import {Plugin, getFrontend} from "siyuan";
 import {
+    createPanelSettingsItems,
+    defineFieldItem,
+    defineGroupItem,
+    escapeHtml,
+    openExternalLink,
     registerSettingsWindowBridge,
     SettingsPanel,
     SingleFileConfigStore,
     unregisterSettingsWindowBridge,
     type ItemConfig,
+    type PanelCategory,
     type SettingOption,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
-import {normalizeAccentColor} from "./custom-controls";
 import enLocale from "./i18n/en.json";
 import zhCNLocale from "./i18n/zh-CN.json";
-import {PluginLogger} from "./logger";
-import {
-    EXAMPLE_PANEL_CUSTOM_CSS,
-    resolvePanelStyleOverrides,
-} from "./panel-styles";
-import {createExampleSettings, EXAMPLE_CATEGORIES} from "./settings";
 
-const TOP_BAR_ID = "psp-example-open-settings";
-const BADGE_ATTR = "data-psp-example-badge";
+const PLUGIN_VERSION = "0.1.0";
+const REPO_URL = "https://github.com/wmy2981/plugin-settings-panel-siyuan";
 
-type BadgePosition = "top-left" | "top-right" | "bottom-right" | "bottom-left";
+const CATEGORIES: PanelCategory[] = [
+    {id: "basic", label: "catBasic", icon: "iconSettings"},
+    {id: "controls", label: "catControls", icon: "iconTheme"},
+    {id: "pickers", label: "catPickers", icon: "iconCalendar"},
+    {id: "advanced", label: "catAdvanced", icon: "iconDatabase"},
+    {id: "panel", label: "catPanel", icon: "iconPlugin"},
+];
 
-export default class SettingsPanelExamplePlugin extends Plugin {
-    private readonly logger = new PluginLogger();
-    private store!: SingleFileConfigStore;
-    private panel!: SettingsPanel;
-    private allItems: SettingsItemInput[] = [];
+interface SiYuanNotebookLike {
+    id?: string;
+    name?: string;
+    closed?: boolean;
+}
+
+export default class SettingsPanelDemoPlugin extends Plugin {
+    declare i18n: Record<string, string>;
+
+    private store?: SingleFileConfigStore;
+    private panel?: SettingsPanel;
     private unbindBuiltin?: () => void;
-    private unsubscribeStore?: () => void;
-    private badgeEl: HTMLDivElement | null = null;
-    private customScopes: SettingOption[] = [];
+    private statusBarEl?: HTMLElement;
+    private isSettingsWindow = false;
+    private isReadonly = false;
+    private previewAccentColor: string | null = null;
 
     async onload(): Promise<void> {
         registerSettingsWindowBridge();
 
-        const bundle = createExampleSettings({
-            resolveDynamicScopes: () => this.getDynamicScopeOptions(),
-            addDynamicScope: (label) => this.addDynamicScope(label),
-            subscribeBadge: (listener) => this.store.subscribe("quick-badge", listener),
-            refreshPanel: () => this.panel?.refresh(),
+        this.isSettingsWindow = document.body.classList.contains("body--settings");
+        const siyuanGlobal = (window as unknown as {
+            siyuan?: {config?: {readonly?: boolean}; isPublish?: boolean};
+        }).siyuan;
+        this.isReadonly = Boolean(siyuanGlobal?.config?.readonly || siyuanGlobal?.isPublish);
+
+        const builtin = createPanelSettingsItems({
+            category: "panel",
+            include: [
+                "search",
+                "collapse",
+                "layout",
+                "windowMode",
+                "mobileNewTabBar",
+                "showUnavailable",
+                "disableTextSelection",
+            ],
+            defaults: {
+                search: true,
+                collapse: "expanded",
+                layout: "tabs",
+                windowMode: "follow",
+                mobileNewTabBar: true,
+                showUnavailable: false,
+                disableTextSelection: false,
+            },
         });
-        this.allItems = bundle.items;
+
+        const items: SettingsItemInput[] = [
+            ...this.createDemoItems(),
+            ...builtin.items,
+        ];
 
         this.store = new SingleFileConfigStore(this, {
             storageName: "settings",
             verifyWrite: true,
-            logger: this.logger,
         });
-        await this.store.load(this.allItems);
-
-        const initialStyle = resolvePanelStyleOverrides(this.store.get("panel-appearance"));
+        await this.store.load(items);
 
         this.panel = new SettingsPanel({
             plugin: this,
             store: this.store,
             title: "pluginTitle",
-            categories: EXAMPLE_CATEGORIES,
-            items: this.allItems,
+            categories: CATEGORIES,
+            items,
             layout: "tabs",
             windowMode: "follow",
             search: {
@@ -73,50 +105,594 @@ export default class SettingsPanelExamplePlugin extends Plugin {
                 autoExpandOnEnable: true,
                 persist: true,
             },
-            style: {
-                customCss: EXAMPLE_PANEL_CUSTOM_CSS,
-                ...initialStyle,
-            },
             rememberTab: true,
-            logger: this.logger,
-            onOpen: (ctx) => {
-                this.logger.info("panel opened", {
-                    mobile: ctx.isMobile,
-                    flat: ctx.isFlat,
-                    tab: ctx.currentTab,
-                });
-            },
-            onRender: (ctx) => {
-                this.logger.info("panel rendered", {
-                    flat: ctx.isFlat,
-                    tab: ctx.currentTab,
-                });
-            },
-            onTabChange: (tabId, prevTabId) => {
-                this.logger.info("tab changed", {from: prevTabId, to: tabId});
-            },
-            onClose: () => {
-                this.logger.info("panel closed");
+            editing: {
+                debounceMs: 350,
+                readonlyGuard: true,
+                readonlyNotice: true,
             },
             onChange: (itemId, config) => {
-                this.logger.info("setting updated", {itemId, config});
+                this.handleConfigChange(itemId, config);
             },
-            onError: (scope, error) => {
-                this.logger.error(`panel error (${scope})`, error);
-                const detail = error instanceof Error ? error.message : String(error);
-                const template = this.i18n?.msgSaveError || "Failed to save setting: {detail}";
-                this.panel?.showMessage(template.replace("{detail}", detail), 5000, "error");
-            },
-        });
-        this.unbindBuiltin = bundle.builtin.bind(this.panel, this.store);
-        this.unsubscribeStore = this.store.subscribe("*", () => {
-            this.syncRuntimeState();
         });
 
+        this.unbindBuiltin = builtin.bind(this.panel, this.store);
+
+        if (!this.isSettingsWindow && !this.isReadonly) {
+            this.initMainWindowUI();
+            this.syncLivePreview();
+        }
+    }
+
+    openSetting(): void {
+        this.panel?.open();
+    }
+
+    onunload(): void {
+        unregisterSettingsWindowBridge();
+        this.unbindBuiltin?.();
+        this.unbindBuiltin = undefined;
+        this.panel?.dispose();
+        this.panel = undefined;
+        this.store?.dispose();
+        this.store = undefined;
+        this.statusBarEl?.remove();
+        this.statusBarEl = undefined;
+        document.documentElement.style.removeProperty("--demo-psp-accent");
+    }
+
+    private t(key: string, vars?: Record<string, string | number>): string {
+        let text = this.i18n?.[key] ?? zhCNLocale[key as keyof typeof zhCNLocale] ?? key;
+        if (vars) {
+            for (const [k, v] of Object.entries(vars)) {
+                text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+            }
+        }
+        return text;
+    }
+
+    private getNotebookOptions(): SettingOption[] {
+        const base: SettingOption[] = [{value: "", label: "notebookNone"}];
+        const notebooks = (window as unknown as {
+            siyuan?: {notebooks?: SiYuanNotebookLike[]};
+        }).siyuan?.notebooks;
+        if (Array.isArray(notebooks)) {
+            for (const nb of notebooks) {
+                if (nb?.id && nb?.name && !nb.closed) {
+                    base.push({value: nb.id, label: nb.name});
+                }
+            }
+        }
+        return base;
+    }
+
+    private createDemoItems(): SettingsItemInput[] {
+        return [
+            // 1. Basic controls (group item: switch hoisted to main row + text, number, textarea, select)
+            defineGroupItem({
+                id: "status-banner",
+                category: "basic",
+                title: "groupBannerTitle",
+                description: "groupBannerDesc",
+                settings: [
+                    {
+                        kind: "switch",
+                        key: "enabled",
+                        title: "fieldEnabled",
+                        description: "fieldEnabledDesc",
+                        default: true,
+                    },
+                    {
+                        kind: "text",
+                        key: "label",
+                        title: "fieldLabel",
+                        description: "fieldLabelDesc",
+                        placeholder: "fieldLabelPlaceholder",
+                        default: "PSP 0.3.0",
+                    },
+                    {
+                        kind: "number",
+                        key: "intervalSec",
+                        title: "fieldRefreshSec",
+                        description: "fieldRefreshSecDesc",
+                        default: 30,
+                        min: 5,
+                        max: 3600,
+                        step: 5,
+                        unit: "s",
+                    },
+                    {
+                        kind: "textarea",
+                        key: "template",
+                        title: "fieldNoteTemplate",
+                        description: "fieldNoteTemplateDesc",
+                        placeholder: "fieldNoteTemplatePlaceholder",
+                        rows: 3,
+                        default: "",
+                    },
+                    {
+                        kind: "select",
+                        key: "notebookId",
+                        title: "fieldTargetNotebook",
+                        description: "fieldTargetNotebookDesc",
+                        default: "",
+                        optionsProvider: () => this.getNotebookOptions(),
+                    },
+                ],
+            }),
+
+            // 2. Standalone field item (defineFieldItem)
+            defineFieldItem({
+                id: "service-endpoint",
+                category: "basic",
+                field: {
+                    kind: "text",
+                    key: "url",
+                    title: "fieldEndpointTitle",
+                    description: "fieldEndpointDesc",
+                    placeholder: "fieldEndpointPlaceholder",
+                    default: "",
+                },
+            }),
+
+            // 3. Interactive controls: slider, stepper, segmented, chips, wheel
+            defineGroupItem({
+                id: "appearance-controls",
+                category: "controls",
+                title: "groupVisualTitle",
+                description: "groupVisualDesc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "slider",
+                        key: "opacity",
+                        title: "fieldOpacity",
+                        description: "fieldOpacityDesc",
+                        default: 95,
+                        min: 40,
+                        max: 100,
+                        step: 5,
+                        unit: "%",
+                        showValue: true,
+                    },
+                    {
+                        kind: "stepper",
+                        key: "edgeOffset",
+                        title: "fieldOffset",
+                        description: "fieldOffsetDesc",
+                        default: 16,
+                        min: 8,
+                        max: 48,
+                        step: 4,
+                        unit: "px",
+                    },
+                    {
+                        kind: "segmented",
+                        key: "renderMode",
+                        title: "fieldRenderMode",
+                        description: "fieldRenderModeDesc",
+                        default: "native",
+                        layout: "block",
+                        options: [
+                            {value: "native", label: "modeNative", icon: "iconLayout"},
+                            {value: "compact", label: "modeCompact", icon: "iconCode"},
+                            {value: "focus", label: "modeFocus", icon: "iconSparkles"},
+                        ],
+                    },
+                    {
+                        kind: "chips",
+                        key: "scenes",
+                        title: "fieldScenes",
+                        description: "fieldScenesDesc",
+                        default: ["desktop", "dock"],
+                        min: 0,
+                        max: 3,
+                        options: [
+                            {value: "desktop", label: "sceneDesktop", icon: "iconLayout"},
+                            {value: "mobile", label: "sceneMobile", icon: "iconPhone"},
+                            {value: "dock", label: "sceneDock", icon: "iconDock"},
+                            {value: "window", label: "sceneFloating", icon: "iconOpenWindow"},
+                        ],
+                    },
+                    {
+                        kind: "wheel",
+                        key: "cadence",
+                        title: "fieldCadence",
+                        description: "fieldCadenceDesc",
+                        default: "15m",
+                        visibleItems: 3,
+                        itemHeight: 28,
+                        options: [
+                            {value: "5m", label: "cadence5m"},
+                            {value: "15m", label: "cadence15m"},
+                            {value: "30m", label: "cadence30m"},
+                            {value: "60m", label: "cadence60m"},
+                            {value: "manual", label: "cadenceManual"},
+                        ],
+                    },
+                ],
+            }),
+
+            // 4. Date & Color pickers
+            defineGroupItem({
+                id: "pickers-group",
+                category: "pickers",
+                title: "groupPickerTitle",
+                description: "groupPickerDesc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "date",
+                        key: "startDate",
+                        title: "fieldStartDate",
+                        description: "fieldStartDateDesc",
+                        mode: "date",
+                        default: "",
+                    },
+                    {
+                        kind: "date",
+                        key: "reminderTime",
+                        title: "fieldReminderTime",
+                        description: "fieldReminderTimeDesc",
+                        mode: "time",
+                        default: "09:00",
+                    },
+                    {
+                        kind: "color",
+                        key: "accentColor",
+                        title: "fieldAccentColor",
+                        description: "fieldAccentColorDesc",
+                        default: "#3575f0",
+                        allowClear: true,
+                        presets: ["#3575f0", "#2e9e5b", "#e05252", "#d97706", "#7c3aed"],
+                        onPreview: (hex) => {
+                            this.previewAccentColor = hex || null;
+                            this.syncLivePreview();
+                        },
+                        onPreviewEnd: () => {
+                            this.previewAccentColor = null;
+                            this.syncLivePreview();
+                        },
+                    },
+                ],
+            }),
+
+            // 5. Carousel (selectable + display autoplay)
+            defineGroupItem({
+                id: "carousel-group",
+                category: "pickers",
+                title: "groupCarouselTitle",
+                description: "groupCarouselDesc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "carousel",
+                        key: "themePreset",
+                        title: "fieldPresetCarousel",
+                        description: "fieldPresetCarouselDesc",
+                        default: "native",
+                        loop: true,
+                        slides: [
+                            {
+                                value: "native",
+                                title: "slideNativeTitle",
+                                badge: "slideNativeBadge",
+                                icon: "iconTheme",
+                                description: "slideNativeDesc",
+                            },
+                            {
+                                value: "warm",
+                                title: "slideWarmTitle",
+                                badge: "slideWarmBadge",
+                                icon: "iconSparkles",
+                                description: "slideWarmDesc",
+                            },
+                            {
+                                value: "contrast",
+                                title: "slideContrastTitle",
+                                icon: "iconEye",
+                                description: "slideContrastDesc",
+                            },
+                        ],
+                        onSlideChange: (value, _index, ctx) => {
+                            ctx.showMessage(this.t("msgPresetChanged", {value}));
+                        },
+                    },
+                    {
+                        kind: "carousel",
+                        key: "highlights",
+                        title: "fieldTipsCarousel",
+                        description: "fieldTipsCarouselDesc",
+                        loop: true,
+                        autoplay: true,
+                        autoplayMs: 4500,
+                        slides: [
+                            {
+                                value: "tip-search",
+                                title: "tip1Title",
+                                icon: "iconSearch",
+                                description: "tip1Desc",
+                            },
+                            {
+                                value: "tip-window",
+                                title: "tip2Title",
+                                icon: "iconOpenWindow",
+                                description: "tip2Desc",
+                                action: {
+                                    label: "tipActionLabel",
+                                    appearance: "outline",
+                                    icon: "iconInfo",
+                                    onClick: (ctx) => {
+                                        ctx.showMessage(ctx.i18n("tipActionToast"));
+                                    },
+                                },
+                            },
+                            {
+                                value: "tip-verify",
+                                title: "tip3Title",
+                                icon: "iconCheck",
+                                description: "tip3Desc",
+                            },
+                        ],
+                    },
+                ],
+            }),
+
+            // 6. Custom control with normalize + render/update/destroy lifecycle
+            defineFieldItem({
+                id: "custom-counter",
+                category: "pickers",
+                field: {
+                    kind: "custom",
+                    key: "count",
+                    title: "fieldCustomTitle",
+                    description: "fieldCustomDesc",
+                    default: 0,
+                    searchText: "custom counter 自定义 计数器",
+                    normalize: (raw) => {
+                        const n = Number(raw);
+                        return Number.isFinite(n) ? Math.max(0, Math.min(999, Math.trunc(n))) : 0;
+                    },
+                    render: (ctx) => {
+                        const doc = ctx.ownerDocument;
+                        const wrap = doc.createElement("div");
+                        wrap.className = "demo-psp-custom-counter";
+
+                        const decBtn = doc.createElement("button");
+                        decBtn.type = "button";
+                        decBtn.className = "b3-button b3-button--outline";
+                        decBtn.textContent = "−";
+
+                        const valueEl = doc.createElement("span");
+                        valueEl.className = "demo-psp-custom-count";
+
+                        const incBtn = doc.createElement("button");
+                        incBtn.type = "button";
+                        incBtn.className = "b3-button b3-button--outline";
+                        incBtn.textContent = "+";
+
+                        const resetBtn = doc.createElement("button");
+                        resetBtn.type = "button";
+                        resetBtn.className = "b3-button b3-button--outline";
+                        resetBtn.textContent = ctx.actionContext.i18n("customReset");
+
+                        let current = Number(ctx.value) || 0;
+                        const sync = (nextVal: unknown, disabled: boolean) => {
+                            current = Number(nextVal) || 0;
+                            valueEl.textContent = String(current);
+                            decBtn.disabled = disabled || current <= 0;
+                            incBtn.disabled = disabled || current >= 999;
+                            resetBtn.disabled = disabled || current === 0;
+                        };
+                        sync(ctx.value, ctx.disabled);
+
+                        const onDec = () => void ctx.setValue(Math.max(0, current - 1));
+                        const onInc = () => void ctx.setValue(Math.min(999, current + 1));
+                        const onReset = () => void ctx.setValue(0);
+
+                        decBtn.addEventListener("click", onDec);
+                        incBtn.addEventListener("click", onInc);
+                        resetBtn.addEventListener("click", onReset);
+
+                        wrap.append(decBtn, valueEl, incBtn, resetBtn);
+                        ctx.container.append(wrap);
+
+                        return {
+                            update: (next) => sync(next.value, next.disabled),
+                            destroy: () => {
+                                decBtn.removeEventListener("click", onDec);
+                                incBtn.removeEventListener("click", onInc);
+                                resetBtn.removeEventListener("click", onReset);
+                            },
+                        };
+                    },
+                },
+            }),
+
+            // 7. Action buttons (export, import, collapse/expand all, reset)
+            defineGroupItem({
+                id: "config-actions",
+                category: "advanced",
+                title: "groupActionsTitle",
+                description: "groupActionsDesc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "button",
+                        key: "export",
+                        title: "btnExportTitle",
+                        description: "btnExportDesc",
+                        label: "btnExportLabel",
+                        appearance: "outline",
+                        icon: "iconUpload",
+                        onClick: async (ctx) => {
+                            const exported = await ctx.exportConfigs();
+                            const json = JSON.stringify(exported, null, 2);
+                            const dialog = ctx.openMobileSheetDialog({
+                                title: ctx.i18n("btnExportTitle"),
+                                width: "560px",
+                                content: `<div class="b3-dialog__content"><textarea class="b3-text-field fn__block" rows="12" readonly style="font-family:var(--b3-font-family-code);resize:vertical;">${escapeHtml(json)}</textarea></div>`,
+                            });
+                            ctx.onUnload(() => dialog.destroy());
+                            ctx.showMessage(this.t("msgExported", {count: Object.keys(exported).length}));
+                        },
+                    },
+                    {
+                        kind: "button",
+                        key: "import",
+                        title: "btnImportTitle",
+                        description: "btnImportDesc",
+                        label: "btnImportLabel",
+                        appearance: "outline",
+                        icon: "iconDownload",
+                        onClick: (ctx) => {
+                            const dialog = ctx.openInputDialog({
+                                title: ctx.i18n("btnImportTitle"),
+                                value: "",
+                                placeholder: '{"status-banner": {"enabled": true}}',
+                                mobileSheet: true,
+                                awaitConfirm: true,
+                                onConfirm: async (raw: string) => {
+                                    try {
+                                        const parsed = JSON.parse(raw) as unknown;
+                                        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                                            throw new Error("Expected JSON object");
+                                        }
+                                        const result = await ctx.importConfigs(parsed as Record<string, unknown>);
+                                        ctx.showMessage(this.t("msgImported", {
+                                            applied: result.applied.length,
+                                            skipped: result.skipped.length,
+                                        }));
+                                        return true;
+                                    } catch {
+                                        ctx.showMessage(ctx.i18n("msgInvalidJson"), 4000, "error");
+                                        return false;
+                                    }
+                                },
+                            });
+                            ctx.onUnload(() => dialog.destroy());
+                        },
+                    },
+                    {
+                        kind: "button",
+                        key: "collapseAll",
+                        title: "btnCollapseAllTitle",
+                        description: "btnCollapseAllDesc",
+                        label: "btnCollapseAllLabel",
+                        appearance: "outline",
+                        onClick: async (ctx) => {
+                            const count = await ctx.setAllCollapsed(true);
+                            ctx.showMessage(this.t("msgCollapsed", {count}));
+                        },
+                    },
+                    {
+                        kind: "button",
+                        key: "expandAll",
+                        title: "btnExpandAllTitle",
+                        description: "btnExpandAllDesc",
+                        label: "btnExpandAllLabel",
+                        appearance: "outline",
+                        onClick: async (ctx) => {
+                            const count = await ctx.setAllCollapsed(false);
+                            ctx.showMessage(this.t("msgExpanded", {count}));
+                        },
+                    },
+                    {
+                        kind: "button",
+                        key: "resetAll",
+                        title: "btnResetTitle",
+                        description: "btnResetDesc",
+                        label: "btnResetLabel",
+                        appearance: "block",
+                        tone: "pink",
+                        icon: "iconTrashcan",
+                        onClick: (ctx) => {
+                            const dialog = ctx.confirm({
+                                title: ctx.i18n("msgResetConfirmTitle"),
+                                text: ctx.i18n("msgResetConfirmText"),
+                                isDelete: true,
+                                mobileSheet: true,
+                                confirm: async () => {
+                                    await ctx.clearAllConfigs();
+                                    this.syncLivePreview();
+                                    ctx.showMessage(ctx.i18n("msgResetDone"));
+                                },
+                            });
+                            ctx.onUnload(() => dialog.destroy());
+                        },
+                    },
+                ],
+            }),
+
+            // 8. Unavailable items showcase (visible when "Show Unavailable" is toggled on)
+            defineGroupItem({
+                id: "unavailable-electron-only",
+                category: "advanced",
+                title: "unavailDesktopTitle",
+                description: "unavailDesktopDesc",
+                frontends: ["electron-desktop"],
+                settings: [
+                    {kind: "switch", key: "enabled", title: "fieldEnabled", default: false},
+                ],
+            }),
+            defineGroupItem({
+                id: "unavailable-future-version",
+                category: "advanced",
+                title: "unavailVersionTitle",
+                description: "unavailVersionDesc",
+                minAppVersion: "99.0.0",
+                unavailableReason: () => this.t("unavailCustomReason"),
+                settings: [
+                    {kind: "switch", key: "enabled", title: "fieldEnabled", default: false},
+                ],
+            }),
+            defineGroupItem({
+                id: "unavailable-disabled",
+                category: "advanced",
+                title: "unavailDisabledTitle",
+                description: "unavailDisabledDesc",
+                enabled: false,
+                settings: [
+                    {kind: "switch", key: "enabled", title: "fieldEnabled", default: false},
+                ],
+            }),
+
+            // 9. Rich text note with Callout, placeholders, and external link action
+            defineFieldItem({
+                id: "about-demo",
+                category: "advanced",
+                field: {
+                    kind: "note",
+                    key: "about",
+                    text: "aboutNoteText",
+                    values: {
+                        version: PLUGIN_VERSION,
+                        repo: REPO_URL,
+                    },
+                    labels: {
+                        repo: "wmy2981/plugin-settings-panel-siyuan",
+                    },
+                    actions: [
+                        {
+                            key: "openRepo",
+                            label: "aboutOpenRepo",
+                            appearance: "block",
+                            tone: "primary",
+                            icon: "iconGithub",
+                            onClick: () => {
+                                openExternalLink(REPO_URL);
+                            },
+                        },
+                    ],
+                },
+            }),
+        ];
+    }
+
+    private initMainWindowUI(): void {
         this.addTopBar({
-            id: TOP_BAR_ID,
             icon: "iconSettings",
-            title: this.i18n?.pluginTitle || "Settings Panel Example",
+            title: this.t("openSettingsTip"),
             position: "right",
             callback: () => {
                 this.openSetting();
@@ -124,156 +700,65 @@ export default class SettingsPanelExamplePlugin extends Plugin {
         });
 
         this.addCommand({
-            langKey: "openSettingsCommand",
-            hotkey: "",
+            langKey: "openSettingsCmd",
+            hotkey: "⌥⇧P",
             callback: () => {
                 this.openSetting();
             },
         });
 
-        this.syncRuntimeState();
-        this.logger.info("plugin loaded");
+        const frontEnd = getFrontend();
+        const isMobile = frontEnd === "mobile" || frontEnd === "browser-mobile";
+        if (!isMobile) {
+            const badge = document.createElement("div");
+            badge.className = "demo-psp-status-badge";
+            badge.title = this.t("openSettingsTip");
+            badge.addEventListener("click", () => this.openSetting());
+            this.statusBarEl = this.addStatusBar({
+                element: badge,
+                position: "right",
+            });
+        }
     }
 
-    openSetting(): void {
-        this.panel?.open();
+    private handleConfigChange(_itemId: string, _config: ItemConfig): void {
+        if (!this.isSettingsWindow && !this.isReadonly) {
+            this.syncLivePreview();
+        }
     }
 
-    async onDataChanged(): Promise<void> {
-        if (!this.store || this.allItems.length === 0) {
+    private syncLivePreview(): void {
+        if (!this.store) {
             return;
         }
-        await this.store.load(this.allItems);
-        this.syncRuntimeState();
-        this.logger.info("reloaded config after data change");
-    }
+        const bannerCfg = this.store.get("status-banner");
+        const appearanceCfg = this.store.get("appearance-controls");
+        const pickerCfg = this.store.get("pickers-group");
 
-    onunload(): void {
-        unregisterSettingsWindowBridge();
-        this.unsubscribeStore?.();
-        this.unsubscribeStore = undefined;
-        this.unbindBuiltin?.();
-        this.unbindBuiltin = undefined;
-        this.panel?.dispose();
-        this.store?.dispose();
-        this.removeTopBar(TOP_BAR_ID);
-        this.removeBadge();
-        this.logger.info("plugin unloaded");
-    }
-
-    uninstall(): void {
-        // 卸载时保留 data/storage/petal/<plugin>/ 下的用户配置，便于重装恢复
-        this.logger.info("plugin uninstalled (user config preserved)");
-    }
-
-    private getDynamicScopeOptions(): SettingOption[] {
-        return [
-            {value: "workspace", label: "scopeDefault"},
-            {value: "daily", label: "scopeDaily"},
-            {value: "archive", label: "scopeArchive"},
-            ...this.customScopes,
-        ];
-    }
-
-    private addDynamicScope(label: string): SettingOption {
-        const slug = label.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") ||
-            `custom-${this.customScopes.length + 1}`;
-        const value = `custom:${slug}`;
-        const existing = this.customScopes.find((entry) => entry.value === value);
-        if (existing) {
-            existing.label = label;
-            return existing;
-        }
-        const created: SettingOption = {value, label};
-        this.customScopes.push(created);
-        return created;
-    }
-
-    private syncRuntimeState(): void {
-        this.applyDebugSetting(this.store.get("debug-logging"));
-        this.applyPanelAppearance(this.store.get("panel-appearance"));
-        this.renderBadge(this.store.get("quick-badge"));
-    }
-
-    private applyDebugSetting(config: ItemConfig): void {
-        this.logger.setVerbose(Boolean(config.enabled));
-    }
-
-    private applyPanelAppearance(config: ItemConfig): void {
-        const overrides = resolvePanelStyleOverrides(config);
-        this.panel?.updateConfig({
-            style: overrides,
-        });
-    }
-
-    private renderBadge(config: ItemConfig): void {
-        if (typeof document === "undefined" || !document.body) {
-            return;
-        }
-        if (!config.enabled) {
-            this.removeBadge();
-            return;
-        }
-
-        const label = typeof config.label === "string" && config.label.trim() ?
-            config.label.trim() :
-            (this.i18n?.pluginTitle || "Settings Panel Example");
-        const rawOpacity = typeof config.opacity === "number" ? config.opacity : 90;
-        const opacity = Math.min(100, Math.max(20, rawOpacity)) / 100;
-        const rawFontSize = typeof config.fontSize === "number" ? config.fontSize : 12;
-        const fontSize = Math.min(20, Math.max(10, rawFontSize));
-        const rawOffset = typeof config.edgeOffset === "number" ? config.edgeOffset : 16;
-        const offset = Math.min(48, Math.max(8, rawOffset));
-        const position = this.normalizePosition(config.position);
-        const accent = normalizeAccentColor(config.accentColor);
-
-        let badge = this.badgeEl;
-        if (!badge || !badge.isConnected) {
-            this.removeBadge();
-            badge = document.createElement("div");
-            badge.setAttribute(BADGE_ATTR, this.name);
-            const dot = document.createElement("span");
-            dot.className = "psp-example-badge__dot";
-            const text = document.createElement("span");
-            text.className = "psp-example-badge__text";
-            badge.append(dot, text);
-            document.body.appendChild(badge);
-            this.badgeEl = badge;
-        }
-        badge.className = `psp-example-badge psp-example-badge--${position}`;
-        badge.style.opacity = String(opacity);
-        badge.style.fontSize = `${fontSize}px`;
-        badge.style.setProperty("--psp-example-badge-offset", `${offset}px`);
-        const dot = badge.querySelector<HTMLElement>(".psp-example-badge__dot");
-        const text = badge.querySelector<HTMLElement>(".psp-example-badge__text");
-        if (text) {
-            text.textContent = label;
-        }
+        const accent = this.previewAccentColor
+            ?? (typeof pickerCfg.accentColor === "string" && pickerCfg.accentColor ? pickerCfg.accentColor : "");
         if (accent) {
-            badge.style.borderColor = accent;
-            if (dot) {
-                dot.style.backgroundColor = accent;
-            }
+            document.documentElement.style.setProperty("--demo-psp-accent", accent);
         } else {
-            badge.style.removeProperty("border-color");
-            dot?.style.removeProperty("background-color");
+            document.documentElement.style.removeProperty("--demo-psp-accent");
         }
-    }
 
-    private normalizePosition(value: unknown): BadgePosition {
-        if (value === "top-left" || value === "top-right" || value === "bottom-left") {
-            return value;
+        if (!this.statusBarEl) {
+            return;
         }
-        return "bottom-right";
-    }
+        const enabled = bannerCfg.enabled !== false;
+        this.statusBarEl.style.display = enabled ? "" : "none";
+        if (!enabled) {
+            return;
+        }
 
-    private removeBadge(): void {
-        this.badgeEl?.remove();
-        this.badgeEl = null;
-        if (typeof document !== "undefined") {
-            for (const stale of document.querySelectorAll(`[${BADGE_ATTR}="${this.name}"]`)) {
-                stale.remove();
-            }
-        }
+        const opacity = typeof appearanceCfg.opacity === "number" ? appearanceCfg.opacity : 95;
+        const label = typeof bannerCfg.label === "string" && bannerCfg.label.trim()
+            ? bannerCfg.label.trim()
+            : this.t("statusPrefix");
+        const mode = typeof appearanceCfg.renderMode === "string" ? appearanceCfg.renderMode : "native";
+
+        this.statusBarEl.style.opacity = String(Math.max(0.4, Math.min(1, opacity / 100)));
+        this.statusBarEl.innerHTML = `<span class="demo-psp-status-dot"></span><span>${escapeHtml(label)} · ${escapeHtml(mode)}</span>`;
     }
 }

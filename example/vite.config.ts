@@ -158,7 +158,12 @@ function buildArtifacts(options: {production: boolean; outDir: string;}): Plugin
             }
             const indexCss = path.join(outDir, "index.css");
             if (!fs.existsSync(indexCss)) {
-                fs.writeFileSync(indexCss, "");
+                const srcCss = path.join(root, "src/index.css");
+                if (fs.existsSync(srcCss)) {
+                    fs.copyFileSync(srcCss, indexCss);
+                } else {
+                    fs.writeFileSync(indexCss, "");
+                }
             }
             const indexJs = fs.readFileSync(path.join(outDir, "index.js"), "utf8");
             assertConsoleKept(indexJs);

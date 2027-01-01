@@ -13,12 +13,12 @@
   "disabledInPublish": true,
   "settingsWindow": true,
   "displayName": {
-    "default": "Settings Panel Example",
-    "zh-CN": "设置面板示例插件"
+    "default": "Settings Panel 0.3.0 Demo",
+    "zh-CN": "设置面板 0.3.0 示例"
   },
   "description": {
-    "default": "Example plugin showcasing native-style settings panels and controls in SiYuan Note.",
-    "zh-CN": "展示思源笔记原生风格设置面板与各类交互控件的示例插件。"
+    "default": "A SiYuan plugin demo showcasing @wmy2981/plugin-settings-panel-siyuan v0.3.0 (all 16 controls, search, collapse, standalone settings window, and pluggable storage).",
+    "zh-CN": "基于 @wmy2981/plugin-settings-panel-siyuan 0.3.0 构建的思源笔记插件示例，完整演示 16 种原生风格控件、跨语搜索、折叠、独立设置窗口与配置导入导出。"
   },
   "readme": {
     "default": "README.md",
