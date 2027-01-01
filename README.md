@@ -127,6 +127,7 @@ export default class MyPlugin extends Plugin {
 - [Integration Guide](./docs/integration-guide.md)
 - [Development Workflow](./docs/development.md)
 - [Architecture & Internals](./docs/architecture.md)
+- [Example SiYuan Plugin](./example/README.md)
 
 ## License
 

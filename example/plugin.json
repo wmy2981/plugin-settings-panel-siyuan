@@ -1,0 +1,36 @@
+{
+  "name": "plugin-settings-panel-example",
+  "author": "wmy2981",
+  "url": "https://github.com/wmy2981/plugin-settings-panel-siyuan",
+  "version": "0.1.0",
+  "minAppVersion": "3.8.7",
+  "backends": [
+    "all"
+  ],
+  "frontends": [
+    "all"
+  ],
+  "disabledInPublish": true,
+  "settingsWindow": true,
+  "displayName": {
+    "default": "Settings Panel Example",
+    "zh-CN": "设置面板示例插件"
+  },
+  "description": {
+    "default": "Example SiYuan plugin demonstrating @wmy2981/plugin-settings-panel-siyuan.",
+    "zh-CN": "演示 @wmy2981/plugin-settings-panel-siyuan 用法的思源笔记插件示例。"
+  },
+  "readme": {
+    "default": "README.md",
+    "zh-CN": "README.zh-CN.md"
+  },
+  "icon": "icon.png",
+  "keywords": [
+    "settings",
+    "settings-panel",
+    "example",
+    "demo",
+    "设置面板",
+    "示例"
+  ]
+}

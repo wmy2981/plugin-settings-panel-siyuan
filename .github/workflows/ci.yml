@@ -51,3 +51,9 @@ jobs:
 
       - name: Check package exports and types
         run: pnpm run check:pkg
+
+      - name: Verify example plugin
+        run: |
+          pnpm --filter plugin-settings-panel-example run typecheck
+          pnpm --filter plugin-settings-panel-example run build
+          pnpm --filter plugin-settings-panel-example run verify:package

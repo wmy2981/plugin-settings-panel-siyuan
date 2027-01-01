@@ -1,0 +1,51 @@
+.psp-example-badge {
+    position: fixed;
+    z-index: 30;
+    pointer-events: none;
+    padding: 4px 10px;
+    border-radius: var(--b3-border-radius);
+    background: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface);
+    border: 1px solid var(--b3-border-color);
+    box-shadow: var(--b3-dialog-shadow);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.psp-example-badge--top-right {
+    top: 48px;
+    right: 16px;
+}
+
+.psp-example-badge--bottom-right {
+    right: 16px;
+    bottom: 36px;
+}
+
+.psp-example-badge--bottom-left {
+    left: 16px;
+    bottom: 36px;
+}
+
+.psp-example-json-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.psp-example-json-dialog__hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--b3-theme-on-surface-light);
+}
+
+.psp-example-json-dialog__textarea {
+    width: 100%;
+    min-height: 220px;
+    resize: vertical;
+    font-family: var(--b3-font-family-code);
+    font-size: 12px;
+    box-sizing: border-box;
+}

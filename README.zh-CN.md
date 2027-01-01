@@ -128,6 +128,7 @@ export default class MyPlugin extends Plugin {
 - [思源插件接入全流程指南](./docs/integration-guide.zh-CN.md)
 - [开发全流程指南](./docs/development.zh-CN.md)
 - [架构与内部机制详解](./docs/architecture.zh-CN.md)
+- [示例思源插件](./example/README.zh-CN.md)
 
 ## 许可证
 

@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+example/package.zip
+example/index.js
+example/index.css
+example/i18n/
 *.local.md
 .DS_Store
 Thumbs.db
