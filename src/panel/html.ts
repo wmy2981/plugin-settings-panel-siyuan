@@ -441,7 +441,7 @@ export const wheelControlHtml = (
     const itemHeight = typeof controlOptions.itemHeight === "number" &&
         Number.isFinite(controlOptions.itemHeight) && controlOptions.itemHeight >= 24 ?
         Math.round(controlOptions.itemHeight) :
-        32;
+        28;
     const disabled = controlOptions.disabled === true;
     const hasMatch = options.some((option) => option.value === current);
     const itemsHtml = options.map((option, index) => {

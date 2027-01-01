@@ -17,7 +17,7 @@ const prefersReducedMotion = (doc: Document): boolean => {
     }
 };
 
-const DEFAULT_ITEM_HEIGHT = 32;
+const DEFAULT_ITEM_HEIGHT = 28;
 const SCROLL_SETTLE_MS = 90;
 
 export class PanelWheel {

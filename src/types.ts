@@ -484,9 +484,9 @@ export type SettingField =
         default: readonly string[];
         options?: ChipOption[];
         optionsProvider?: () => ChipOption[];
-        /** 最少需保持选中的数量（默认 `0`）。 */
+        /** 最少需保持选中的数量（默认 `0`，允许全部取消选中）。 */
         min?: number;
-        /** 最多允许同时选中的数量（省略表示不限）。 */
+        /** 最多允许同时选中的数量（省略或传入 `undefined` / `Infinity` 表示不限）。 */
         max?: number;
         /**
          * 渲染布局：
@@ -508,7 +508,7 @@ export type SettingField =
         optionsProvider?: () => SettingOption[];
         /** 同时可见行数（自动归一化为奇数，范围 `3`..`7`，默认 `5`）。 */
         visibleItems?: number;
-        /** 单项高度（px，默认 `32`）。 */
+        /** 单项高度（px，默认 `28`，与思源下拉选择器一致）。 */
         itemHeight?: number;
         /**
          * 渲染布局：

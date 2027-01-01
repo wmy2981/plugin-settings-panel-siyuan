@@ -34,7 +34,7 @@ ${R} {
     --psp-control-width: 200px;
     --psp-collapse-duration: .2s;
     --psp-segmented-duration: .22s;
-    --psp-segmented-min-height: var(--b3-ui-tab-min-height, 29px);
+    --psp-segmented-min-height: 24px;
     --psp-row-hover-bg: color-mix(in srgb, var(--b3-list-hover) 35%, transparent);
     --psp-row-active-bg: color-mix(in srgb, var(--b3-list-hover) 65%, transparent);
     --psp-hit-bg: var(--b3-theme-primary-lightest);
@@ -938,8 +938,8 @@ ${R} .${c.segmented} {
     align-items: center;
     box-sizing: border-box;
     max-width: 100%;
-    padding: 4px;
-    border-radius: calc(var(--b3-border-radius, 6px) + 2px);
+    padding: 2px;
+    border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-background);
     box-shadow: 0 0 0 1px var(--b3-theme-background-light) inset;
     overflow-x: auto;
@@ -970,7 +970,7 @@ ${R} .${c.segmentedTrack} {
     grid-auto-flow: column;
     grid-auto-columns: minmax(max-content, 1fr);
     align-items: stretch;
-    gap: 4px;
+    gap: 2px;
     flex: 1 0 auto;
     min-width: 100%;
 }
@@ -981,7 +981,7 @@ ${R} .${c.segmentedThumb} {
     z-index: 0;
     pointer-events: none;
     box-sizing: border-box;
-    border-radius: var(--b3-border-radius, 6px);
+    border-radius: max(2px, calc(var(--b3-border-radius, 6px) - 2px));
     background-color: var(--b3-theme-surface-light);
     box-shadow: 0 0 0 1px var(--b3-border-color) inset;
     opacity: 0;
@@ -1003,15 +1003,15 @@ ${R} .${c.segmentedItem} {
     justify-content: center;
     gap: 6px;
     min-width: 0;
-    min-height: var(--psp-segmented-min-height, var(--b3-ui-tab-min-height, 29px));
+    min-height: var(--psp-segmented-min-height, 24px);
     margin: 0;
     padding: 0 12px;
     border: 0;
-    border-radius: var(--b3-border-radius, 6px);
+    border-radius: max(2px, calc(var(--b3-border-radius, 6px) - 2px));
     background-color: transparent;
     color: var(--b3-theme-on-surface);
     font: inherit;
-    line-height: 22px;
+    line-height: 20px;
     text-align: center;
     white-space: nowrap;
     cursor: pointer;
@@ -1067,6 +1067,7 @@ ${R} .${c.slider} {
     gap: 8px;
     min-width: 0;
     max-width: 100%;
+    min-height: 28px;
     box-sizing: border-box;
 }
 ${R} .${c.sliderControl} {
@@ -1079,6 +1080,7 @@ ${R} .${c.sliderControl} > .b3-slider {
     display: block;
     width: 100%;
     min-width: 0;
+    height: 28px;
     margin: 0;
     box-sizing: border-box;
 }
@@ -1099,9 +1101,6 @@ ${R} .${c.slider}.${c.sliderShowValue} > .${c.sliderValue} {
 }
 ${R}.${c.mobile} .${c.slider}:not(.${c.sliderHideValue}) > .${c.sliderValue} {
     display: inline-block;
-}
-${R}.${c.mobile} .${c.sliderControl} > .b3-slider {
-    height: 24px;
 }
 ${R} .${c.stepper} {
     display: inline-flex;
@@ -1216,13 +1215,6 @@ ${R} .${c.stepperUnit} {
     white-space: nowrap;
     user-select: none;
 }
-${R}.${c.mobile} .${c.stepper} {
-    height: 36px;
-}
-${R}.${c.mobile} .${c.stepperBtn} {
-    flex-basis: 36px;
-    width: 36px;
-}
 ${R} .${c.chips} {
     display: flex;
     flex-wrap: wrap;
@@ -1248,8 +1240,10 @@ ${R} .${c.chip} {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    height: 28px;
+    box-sizing: border-box;
     margin: 0;
-    padding: 4px 10px;
+    padding: 0 10px;
     border: 0;
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-list-hover);
@@ -1258,7 +1252,7 @@ ${R} .${c.chip} {
     font-family: inherit;
     font-size: .8125rem;
     font-weight: 400;
-    line-height: 18px;
+    line-height: 20px;
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -1324,8 +1318,7 @@ ${R} .${c.chipLabel} {
     white-space: nowrap;
 }
 ${R}.${c.mobile} .${c.chip} {
-    padding: 6px 12px;
-    min-height: 30px;
+    padding: 0 12px;
 }
 ${R} .${c.wheel} {
     position: relative;
@@ -1357,7 +1350,7 @@ ${R} .${c.wheelHighlight} {
     position: absolute;
     inset-inline: 6px;
     top: 50%;
-    height: var(--psp-wheel-item-height, 32px);
+    height: var(--psp-wheel-item-height, 28px);
     transform: translateY(-50%);
     border-radius: var(--b3-border-radius-s, 4px);
     background-color: var(--b3-list-hover);
@@ -1368,7 +1361,7 @@ ${R} .${c.wheelHighlight} {
 ${R} .${c.wheelViewport} {
     position: relative;
     z-index: 1;
-    height: calc(var(--psp-wheel-item-height, 32px) * var(--psp-wheel-visible, 5));
+    height: calc(var(--psp-wheel-item-height, 28px) * var(--psp-wheel-visible, 5));
     overflow-y: auto;
     overflow-x: hidden;
     scroll-snap-type: y mandatory;
@@ -1384,11 +1377,11 @@ ${R} .${c.wheelViewport}::-webkit-scrollbar {
 ${R} .${c.wheelList} {
     display: flex;
     flex-direction: column;
-    padding-block: calc(var(--psp-wheel-item-height, 32px) * (var(--psp-wheel-visible, 5) - 1) / 2);
+    padding-block: calc(var(--psp-wheel-item-height, 28px) * (var(--psp-wheel-visible, 5) - 1) / 2);
 }
 ${R} .${c.wheelOption} {
-    flex: 0 0 var(--psp-wheel-item-height, 32px);
-    height: var(--psp-wheel-item-height, 32px);
+    flex: 0 0 var(--psp-wheel-item-height, 28px);
+    height: var(--psp-wheel-item-height, 28px);
     display: flex;
     align-items: center;
     justify-content: center;
