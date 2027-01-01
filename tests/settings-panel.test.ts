@@ -1740,6 +1740,84 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         panel.dispose();
     });
 
+    it("allows chips with min: 0 and unlimited max to select all and clear to empty", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineFieldItem({
+                id: "unlimited-chips",
+                category: "appearance",
+                field: {
+                    kind: "chips",
+                    key: "tags",
+                    title: "自由标签",
+                    default: ["a"],
+                    min: 0,
+                    options: [
+                        {value: "a", label: "A"},
+                        {value: "b", label: "B"},
+                        {value: "c", label: "C"},
+                    ],
+                },
+            }),
+            defineFieldItem({
+                id: "default-wheel",
+                category: "appearance",
+                field: {
+                    kind: "wheel",
+                    key: "pick",
+                    title: "默认高度滚筒",
+                    default: "x",
+                    options: [
+                        {value: "x", label: "X"},
+                        {value: "y", label: "Y"},
+                    ],
+                },
+            }),
+        ];
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const chipA = panel.root!.querySelector<HTMLButtonElement>('[data-psp-chip-option="a"]')!;
+        const chipB = panel.root!.querySelector<HTMLButtonElement>('[data-psp-chip-option="b"]')!;
+        const chipC = panel.root!.querySelector<HTMLButtonElement>('[data-psp-chip-option="c"]')!;
+
+        // 选中全部三项（无数量上限）
+        chipB.click();
+        await flushMicrotasks();
+        chipC.click();
+        await flushMicrotasks();
+        expect(store.get("unlimited-chips").tags).toEqual(["a", "b", "c"]);
+
+        // 全部取消选中（min: 0 允许为空数组）
+        chipA.click();
+        await flushMicrotasks();
+        chipB.click();
+        await flushMicrotasks();
+        chipC.click();
+        await flushMicrotasks();
+        expect(store.get("unlimited-chips").tags).toEqual([]);
+
+        // 验证控件高度统一为 28px（滚筒默认单项、芯片、分段滑块、数值滑块、步进器）
+        const wheel = panel.root!.querySelector<HTMLElement>('[data-psp-wheel="default-wheel::pick"]')!;
+        expect(wheel.dataset.pspWheelItemHeight).toBe("28");
+        const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
+        const css = styleEl.textContent ?? "";
+        expect(css).toContain("--psp-segmented-min-height: 24px;");
+        expect(css).toContain("var(--psp-wheel-item-height, 28px)");
+        expect(css).not.toContain("var(--psp-wheel-item-height, 32px)");
+        expect(css).not.toMatch(/stepper\s*\{[^}]*height:\s*36px/);
+        expect(css).not.toMatch(/chip\s*\{[^}]*min-height:\s*30px/);
+
+        panel.dispose();
+    });
+
     it("renders wheel picker control, handles click/wheel/keyboard/scroll snap, rollback, search, and readonly", async () => {
         const {plugin} = createMemoryPlugin();
         const items: SettingsItemInput[] = [

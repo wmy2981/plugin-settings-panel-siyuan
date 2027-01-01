@@ -427,6 +427,43 @@ describe("CollapseStateStore", () => {
             tags: ["a"],
         });
         expect(warnings.length).toBe(1);
+
+        // min: 0 允许清空；省略或 Infinity 的 max 表示无数量上限
+        const unlimitedChips: SettingField[] = [
+            {
+                kind: "chips",
+                key: "tags",
+                title: "Tags",
+                default: ["a"],
+                min: 0,
+                options: [
+                    {value: "a", label: "A"},
+                    {value: "b", label: "B"},
+                    {value: "c", label: "C"},
+                ],
+            },
+            {
+                kind: "chips",
+                key: "infTags",
+                title: "Inf Tags",
+                default: [],
+                min: 0,
+                max: Number.POSITIVE_INFINITY,
+                options: [
+                    {value: "a", label: "A"},
+                    {value: "b", label: "B"},
+                    {value: "c", label: "C"},
+                ],
+            },
+        ];
+        expect(normalizeConfig(unlimitedChips, {tags: [], infTags: ["a", "b", "c"]})).toEqual({
+            tags: [],
+            infTags: ["a", "b", "c"],
+        });
+        expect(normalizeConfig(unlimitedChips, {tags: ["a", "b", "c"], infTags: []})).toEqual({
+            tags: ["a", "b", "c"],
+            infTags: [],
+        });
     });
 
     it("normalizes wheel fields against static options and falls back to default", () => {
