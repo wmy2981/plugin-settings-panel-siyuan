@@ -13,12 +13,12 @@
   "disabledInPublish": true,
   "settingsWindow": true,
   "displayName": {
-    "default": "Settings Panel Developer Reference",
-    "zh-CN": "设置面板开发参考示例"
+    "default": "Settings Panel Example",
+    "zh-CN": "设置面板示例"
   },
   "description": {
-    "default": "Developer reference plugin for @wmy2981/plugin-settings-panel-siyuan showcasing all 16 control kinds, smooth/native sliders, search, collapse, standalone settings window, and storage APIs.",
-    "zh-CN": "面向开发者的 @wmy2981/plugin-settings-panel-siyuan 参考示例插件，集中演示 16 种控件（含丝滑/原生滑块）、跨语搜索、折叠、独立设置窗口与存储 API 用法。"
+    "default": "Example plugin demonstrating all 16 settings controls, smooth & native sliders, search, collapsible groups, separate settings window, and config import/export.",
+    "zh-CN": "思源笔记设置面板控件示例插件，集中展示 16 种设置控件（含丝滑/原生滑块）、跨语搜索、分组折叠、独立设置窗口与配置导入导出效果。"
   },
   "readme": {
     "default": "README.md",
@@ -30,9 +30,7 @@
     "settings-panel",
     "example",
     "demo",
-    "reference",
     "设置面板",
-    "开发参考",
     "示例"
   ]
 }
