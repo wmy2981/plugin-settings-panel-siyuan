@@ -262,7 +262,7 @@ const allFields: SettingField[] = [
             {value: "60m", label: "Every hour"},
         ],
     },
-    // 11. Date / Time picker (calls native SiYuan openDatePicker API with automatic fallback on legacy versions)
+    // 11. Date / Time picker (matches .b3-select height/style; calls native SiYuan openDatePicker API with automatic fallback on legacy versions)
     {
         kind: "date",
         key: "startDate",
@@ -270,7 +270,7 @@ const allFields: SettingField[] = [
         default: "",
         mode: "date",
     },
-    // 12. Color picker (calls native SiYuan openColorPicker API with live preview, presets, clear & legacy fallback)
+    // 12. Color picker (matches .b3-select height/style; calls native SiYuan openColorPicker API with live preview, presets, clear & legacy fallback)
     {
         kind: "color",
         key: "accent",
@@ -279,12 +279,13 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 13. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; optional onSlideChange callback)
+    // 13. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
         title: "Style Preset",
         default: "native",
+        loop: true,
         slides: [
             {value: "native", title: "Native", badge: "Default", description: "Matches SiYuan `--b3-*` tokens."},
             {value: "minimal", title: "Minimal", description: "Low-chrome **focused** layout."},

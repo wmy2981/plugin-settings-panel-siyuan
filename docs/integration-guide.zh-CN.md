@@ -262,7 +262,7 @@ const allFields: SettingField[] = [
             {value: "60m", label: "每小时"},
         ],
     },
-    // 11. 日历/时间选择（优先调用思源 openDatePicker 插件 API，旧版自动降级）
+    // 11. 日历/时间选择（高度与样式对齐 .b3-select；优先调用思源 openDatePicker 插件 API，旧版自动降级）
     {
         kind: "date",
         key: "startDate",
@@ -270,7 +270,7 @@ const allFields: SettingField[] = [
         default: "",
         mode: "date",
     },
-    // 12. 颜色选择（优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
+    // 12. 颜色选择（高度与样式对齐 .b3-select；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
     {
         kind: "color",
         key: "accent",
@@ -279,12 +279,13 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；支持 onSlideChange 回调）
+    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
         title: "风格预设",
         default: "native",
+        loop: true,
         slides: [
             {value: "native", title: "思源原生", badge: "默认", description: "遵循 `--b3-*` 主题令牌。"},
             {value: "minimal", title: "极简轻量", description: "适合**专注写作**场景。"},
