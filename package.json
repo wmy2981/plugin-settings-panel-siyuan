@@ -1,6 +1,6 @@
 {
   "name": "@wmy2981/plugin-settings-panel-siyuan",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Reusable SiYuan native-style settings panel engine and pluggable storage layer for SiYuan plugins",
   "type": "module",
   "sideEffects": false,
