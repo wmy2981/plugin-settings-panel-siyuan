@@ -1131,12 +1131,20 @@ ${R} .${c.slider} {
     max-width: 100%;
     min-height: 28px;
     box-sizing: border-box;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
 }
 ${R} .${c.sliderControl} {
     flex: 1 1 auto;
     min-width: 0;
     display: flex;
     align-items: center;
+    touch-action: pan-y;
+    cursor: grab;
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderControl} {
+    cursor: grabbing;
 }
 ${R} .${c.sliderControl} > .b3-slider {
     display: block;
@@ -1145,6 +1153,8 @@ ${R} .${c.sliderControl} > .b3-slider {
     height: 28px;
     margin: 0;
     box-sizing: border-box;
+    pointer-events: none;
+    touch-action: pan-y;
 }
 ${R} .${c.slider}[aria-disabled="true"] .${c.sliderControl} {
     cursor: default;
