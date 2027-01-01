@@ -1870,6 +1870,13 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const textEl = wrap.querySelector<HTMLElement>("[data-psp-date-text]")!;
         expect(textEl.textContent).toBe("2026-05-01");
         expect(clearBtn.classList.contains("fn__none")).toBe(false);
+        expect(trigger.classList.contains("b3-text-field")).toBe(false);
+        const dateStyleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
+        expect(dateStyleEl.textContent).toContain("height: 28px;");
+        expect(dateStyleEl.textContent).toContain("background-color: var(--b3-menu-background, var(--b3-theme-background));");
+        expect(dateStyleEl.textContent).toContain("box-shadow: inset 0 0 0 1px var(--b3-border-color);");
+        expect(dateStyleEl.textContent).not.toMatch(/date-trigger\s*\{[^}]*min-height:\s*36px/);
+        expect(dateStyleEl.textContent).not.toMatch(/color-trigger\s*\{[^}]*min-height:\s*36px/);
 
         // 1. 优先调用思源官方 openDatePicker 插件 API
         mockState.datePickerHandler = () => ({
@@ -1969,6 +1976,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-clear]")!;
         const presetGreen = wrap.querySelector<HTMLButtonElement>('[data-psp-color-preset="#2e9e5b"]')!;
         expect(clearBtn.classList.contains("fn__none")).toBe(true);
+        expect(trigger.classList.contains("b3-text-field")).toBe(false);
 
         // 1. 点击预设色板直接生效
         presetGreen.click();
@@ -2090,6 +2098,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const nextBtn = selectable.querySelector<HTMLButtonElement>('[data-psp-carousel-nav="1"]')!;
         const dot2 = selectable.querySelector<HTMLButtonElement>('[data-psp-carousel-dot="2"]')!;
         expect(selectable.dataset.pspCarouselIndex).toBe("0");
+        expect(selectable.dataset.pspCarouselLoop).toBe("1");
         expect(selectable.querySelector(".siyuan-settings-panel__carousel-body strong")?.textContent).toBe("思源默认");
 
         nextBtn.click();
@@ -2122,6 +2131,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const tipNext = display.querySelector<HTMLButtonElement>('[data-psp-carousel-nav="1"]')!;
         expect(tipPrev.disabled).toBe(true);
         expect(tipNext.disabled).toBe(false);
+        expect(display.dataset.pspCarouselLoop).toBe("0");
 
         display.querySelector<HTMLButtonElement>("[data-psp-button]")!.click();
         await flushMicrotasks();

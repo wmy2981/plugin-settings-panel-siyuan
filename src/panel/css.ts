@@ -1432,25 +1432,48 @@ ${R} .${c.date} {
     max-width: 100%;
     box-sizing: border-box;
 }
-${R} .${c.dateTrigger} {
+${R} .${c.dateTrigger},
+${R} .${c.colorTrigger} {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
     width: 100%;
     min-width: 0;
+    height: 28px;
     box-sizing: border-box;
-    padding-inline-end: 26px;
+    margin: 0;
+    padding-block: 4px;
+    padding-inline: 8px 26px;
+    border: 0;
+    border-radius: var(--b3-border-radius, 6px);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--b3-theme-on-background);
+    background-color: var(--b3-menu-background, var(--b3-theme-background));
+    box-shadow: inset 0 0 0 1px var(--b3-border-color);
+    outline: none;
     text-align: start;
     cursor: pointer;
-    font: inherit;
-    transition: box-shadow .15s ease, background-color .15s ease;
+    transition: box-shadow .14s cubic-bezier(.2, 0, 0, 1), outline-color .14s cubic-bezier(.2, 0, 0, 1), background-color .14s cubic-bezier(.2, 0, 0, 1);
 }
-${R} .${c.dateTrigger}:disabled {
-    cursor: default;
+@media (hover: hover) {
+    ${R} .${c.dateTrigger}:hover:not(:disabled),
+    ${R} .${c.colorTrigger}:hover:not(:disabled) {
+        box-shadow: inset 0 0 0 1px var(--b3-field-hover-border-color, var(--b3-border-color));
+    }
 }
-${R} .${c.dateTrigger}:focus-visible {
-    outline: 2px solid var(--b3-theme-primary);
+${R} .${c.dateTrigger}:disabled,
+${R} .${c.colorTrigger}:disabled {
+    cursor: not-allowed;
+}
+${R} .${c.dateTrigger}:focus-visible,
+${R} .${c.colorTrigger}:focus-visible {
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
     outline-offset: -1px;
+    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
+}
+${R} .${c.dateTrigger} {
+    gap: 6px;
 }
 ${R} .${c.dateIcon} {
     width: 14px;
@@ -1504,9 +1527,6 @@ ${R} .${c.dateClear} svg {
     height: 11px;
     fill: currentColor;
 }
-${R}.${c.mobile} .${c.dateTrigger} {
-    min-height: 36px;
-}
 ${R} .${c.color} {
     display: inline-flex;
     align-items: center;
@@ -1546,24 +1566,7 @@ ${R} .${c.colorPreset}:disabled {
     cursor: default;
 }
 ${R} .${c.colorTrigger} {
-    display: inline-flex;
-    align-items: center;
     gap: 8px;
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    padding-inline-end: 26px;
-    text-align: start;
-    cursor: pointer;
-    font: inherit;
-    transition: box-shadow .15s ease, background-color .15s ease;
-}
-${R} .${c.colorTrigger}:disabled {
-    cursor: default;
-}
-${R} .${c.colorTrigger}:focus-visible {
-    outline: 2px solid var(--b3-theme-primary);
-    outline-offset: -1px;
 }
 ${R} .${c.colorSwatch} {
     width: 16px;
@@ -1584,6 +1587,7 @@ ${R} .${c.colorCode} {
     white-space: nowrap;
     font-family: var(--b3-font-family-code);
     font-size: 12px;
+    line-height: 20px;
 }
 ${R} .${c.colorClear} {
     position: absolute;
@@ -1618,9 +1622,6 @@ ${R} .${c.colorClear} svg {
     width: 11px;
     height: 11px;
     fill: currentColor;
-}
-${R}.${c.mobile} .${c.colorTrigger} {
-    min-height: 36px;
 }
 ${R} .${c.carouselRow} {
     display: block;

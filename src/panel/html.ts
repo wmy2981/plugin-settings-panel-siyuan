@@ -534,7 +534,7 @@ export const dateControlHtml = (
     return `<div class="${c.date} fn__flex-center fn__size200" data-psp-date-wrap="${escapedKey}" data-psp-date-mode="${
         escapeHtml(options.mode)
     }" data-psp-date-value="${escapeHtml(value)}"${options.disabled ? ' aria-disabled="true"' : ""}>
-    <button class="b3-text-field ${c.dateTrigger}" type="button" data-psp-date-trigger="${escapedKey}" aria-label="${escapedLabel}"${
+    <button class="${c.dateTrigger}" type="button" data-psp-date-trigger="${escapedKey}" aria-label="${escapedLabel}"${
         options.disabled ? " disabled" : ""
     }>
         <svg class="${c.dateIcon}" aria-hidden="true"><use xlink:href="#${icon}"></use></svg>
@@ -607,7 +607,7 @@ export const colorControlHtml = (
     }"${options.disabled ? ' aria-disabled="true"' : ""}>
     ${presetsHtml}
     <div class="fn__size200" style="position:relative;flex:0 1 auto;min-width:128px;">
-        <button class="b3-text-field ${c.colorTrigger}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
+        <button class="${c.colorTrigger}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
         options.disabled ? " disabled" : ""
     }>
             <span class="${c.colorSwatch}${isEmpty ? ` ${c.colorSwatchEmpty}` : ""}" data-psp-color-swatch="${escapedKey}"${swatchStyle}></span>
