@@ -93,7 +93,7 @@ plugin-settings-panel-siyuan/
 │       ├── search-dom.ts         # Search DOM visibility, safe <mark> highlights, shortcuts & scroll restore
 │       ├── segmented.ts          # Segmented slider DOM controller, smooth thumb positioning & ResizeObserver
 │       ├── wheel.ts              # Scroll-snap wheel drum picker controller, mouse wheel & keyboard navigation
-│       ├── carousel.ts           # Carousel card controller, swipe gesture, indicators & reduced-motion-safe autoplay
+│       ├── carousel.ts           # Carousel card controller, mobile touch swipe, indicators & display-mode reduced-motion-safe autoplay
 │       ├── actions.ts            # Control event delegation & PanelActionContext assembly
 │       ├── render.ts             # Tabs / flat / single-page layout and grouped / top-level row rendering
 │       ├── settings-panel.ts     # Main SettingsPanel orchestrator & live hot-update APIs

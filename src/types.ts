@@ -592,7 +592,9 @@ export type SettingField =
         showArrows?: boolean;
         /** 是否显示底部圆点指示器（默认 `true`）。 */
         showIndicators?: boolean;
-        /** 自动轮播间隔毫秒数（`>= 1000` 生效，仅展示模式启用，自动遵守减少动态效果设置并在悬停/聚焦时暂停）。 */
+        /** 是否启用自动轮播（默认 `false`；仅展示模式生效，自动遵守减少动态效果设置并在悬停/聚焦/触摸时暂停）。 */
+        autoplay?: boolean;
+        /** 自动轮播间隔毫秒数（`>= 1000` 生效，默认 `5000`；仅展示模式生效，传值且未设置 `autoplay: false` 时亦自动开启）。 */
         autoplayMs?: number;
         /** 卡片通过用户操作切换后的回调（展示模式与选择模式均支持）。 */
         onSlideChange?: (value: string, index: number, context: PanelActionContext) => void;

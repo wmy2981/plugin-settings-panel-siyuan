@@ -279,7 +279,7 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 13. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; optional onSlideChange callback)
+    // 13. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
@@ -291,6 +291,19 @@ const allFields: SettingField[] = [
             {value: "minimal", title: "Minimal", description: "Low-chrome **focused** layout."},
         ],
         onSlideChange: (value, _index, ctx) => ctx.showMessage(`Selected: ${value}`),
+    },
+    // Display-only carousel with autoplay enabled (pauses on hover/focus/touch and respects prefers-reduced-motion)
+    {
+        kind: "carousel",
+        key: "highlights",
+        title: "Feature Highlights",
+        loop: true,
+        autoplay: true,
+        autoplayMs: 4000,
+        slides: [
+            {value: "tip-1", title: "Quick Tip", description: "Supports **rich text** and slide action buttons."},
+            {value: "tip-2", title: "Auto-Pause", description: "Autoplay pauses on hover/focus and never runs in selectable mode."},
+        ],
     },
     // 14. Action button (outline default / block + primary or pink + icon + dynamic label)
     {

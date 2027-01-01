@@ -867,6 +867,7 @@ export class PanelRender {
                     loop: field.loop !== false,
                     showArrows: field.showArrows !== false,
                     showIndicators: field.showIndicators !== false,
+                    autoplay: field.autoplay,
                     autoplayMs: field.autoplayMs,
                     prevLabel: this.host.t("panel.carousel.prev"),
                     nextLabel: this.host.t("panel.carousel.next"),

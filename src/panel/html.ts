@@ -658,12 +658,32 @@ export interface CarouselControlOptions {
     loop: boolean;
     showArrows: boolean;
     showIndicators: boolean;
+    autoplay?: boolean;
     autoplayMs?: number;
     prevLabel: string;
     nextLabel: string;
     disabled?: boolean;
     richText?: boolean;
 }
+
+const DEFAULT_CAROUSEL_AUTOPLAY_MS = 5000;
+
+const resolveCarouselAutoplayMs = (
+    selectable: boolean,
+    autoplay?: boolean,
+    autoplayMs?: number,
+): number | undefined => {
+    if (selectable || autoplay === false) {
+        return undefined;
+    }
+    const validMs = typeof autoplayMs === "number" && Number.isFinite(autoplayMs) && autoplayMs >= 1000 ?
+        Math.round(autoplayMs) :
+        undefined;
+    if (autoplay === true) {
+        return validMs ?? DEFAULT_CAROUSEL_AUTOPLAY_MS;
+    }
+    return validMs;
+};
 
 export const carouselControlHtml = (
     c: PanelClasses,
@@ -741,8 +761,13 @@ export const carouselControlHtml = (
             arrowsHtml ? `<div data-psp-carousel-nav-group="1">${arrowsHtml}</div>` : ""
         }</div>` :
         "";
-    const autoplayAttr = !options.selectable && options.autoplayMs && options.autoplayMs >= 1000 ?
-        ` data-psp-carousel-autoplay="${Math.round(options.autoplayMs)}"` :
+    const resolvedAutoplayMs = resolveCarouselAutoplayMs(
+        options.selectable,
+        options.autoplay,
+        options.autoplayMs,
+    );
+    const autoplayAttr = resolvedAutoplayMs !== undefined ?
+        ` data-psp-carousel-autoplay="${resolvedAutoplayMs}"` :
         "";
 
     return `<div class="${c.carousel}${options.selectable ? ` ${c.carouselSelectable}` : ""}" data-psp-carousel="${escapedKey}" data-psp-carousel-index="${activeIndex}" data-psp-carousel-loop="${

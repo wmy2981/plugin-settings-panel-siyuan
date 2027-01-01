@@ -279,7 +279,7 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；支持 onSlideChange 回调）
+    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -291,6 +291,19 @@ const allFields: SettingField[] = [
             {value: "minimal", title: "极简轻量", description: "适合**专注写作**场景。"},
         ],
         onSlideChange: (value, _index, ctx) => ctx.showMessage(`当前选中：${value}`),
+    },
+    // 展示型轮播启用自动播放（悬停/聚焦/触摸时自动暂停，并遵守系统减少动态效果设置）
+    {
+        kind: "carousel",
+        key: "highlights",
+        title: "功能亮点",
+        loop: true,
+        autoplay: true,
+        autoplayMs: 4000,
+        slides: [
+            {value: "tip-1", title: "快捷提示", description: "支持**富文本**排版与卡片内动作按钮。"},
+            {value: "tip-2", title: "自动暂停", description: "鼠标悬停或获得焦点时自动暂停，选择型模式不会自动切换。"},
+        ],
     },
     // 14. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
     {

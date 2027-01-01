@@ -770,7 +770,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
-        // 13. 独立顶层行：展示型轮播（无 default/selectable，loop: false 关闭首尾循环，纯展示功能卡片并带富文本与动作按钮）
+        // 13. 独立顶层行：展示型轮播（无 default/selectable，开启 loop 与 autoplay 自动播放，纯展示功能卡片并带富文本与动作按钮）
         defineFieldItem({
             id: "about-highlights",
             category: "about",
@@ -778,7 +778,9 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                 kind: "carousel",
                 key: "highlights",
                 title: "aboutCarouselTitle",
-                loop: false,
+                loop: true,
+                autoplay: true,
+                autoplayMs: 4000,
                 slides: [
                     {
                         value: "native-ui",

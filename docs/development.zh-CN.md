@@ -93,7 +93,7 @@ plugin-settings-panel-siyuan/
 │       ├── search-dom.ts         # 搜索 DOM 显隐、安全 <mark> 高亮、快捷键与滚动恢复
 │       ├── segmented.ts          # 分段滑块 DOM 控制器、平滑滑块定位动画与尺寸监听
 │       ├── wheel.ts              # 滚筒选择器 DOM 控制器、滚动吸附、鼠标滚轮与键盘导航
-│       ├── carousel.ts           # 轮播卡片控制器、滑动手势、指示器与遵守减少动态效果的自动轮播
+│       ├── carousel.ts           # 轮播卡片控制器、移动端触摸滑动、指示器与展示型遵守减少动态效果的自动轮播
 │       ├── actions.ts            # 控件事件委托与 PanelActionContext 构造
 │       ├── render.ts             # 多页签/扁平化/无分类单页与分组/顶层行渲染
 │       ├── settings-panel.ts     # SettingsPanel 主编排类与热更新配置 API

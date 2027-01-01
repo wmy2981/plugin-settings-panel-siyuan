@@ -1,5 +1,5 @@
 /**
- * 轮播控件的 DOM 侧控制：索引切换、循环衔接、跟手触摸/鼠标滑动、自动播放与多窗口安全清理。
+ * 轮播控件的 DOM 侧控制：索引切换、循环衔接、移动端跟手触摸滑动、展示模式自动播放与多窗口安全清理。
  */
 import type {PanelClasses} from "./classes";
 
@@ -122,8 +122,8 @@ export class PanelCarousel {
         const view = container.ownerDocument.defaultView;
         const autoplayMs = Number(container.dataset.pspCarouselAutoplay);
         const selectable = container.dataset.pspCarouselSelectable === "1";
+        const isMobile = Boolean(container.closest(`.${this.host.classes.mobile}`));
 
-        let mousePointerId: number | undefined;
         let touchActive = false;
         let axis: "pending" | "x" | "y" = "pending";
         let startX = 0;
@@ -159,7 +159,9 @@ export class PanelCarousel {
                 if (!container.isConnected || paused || container.getAttribute("aria-disabled") === "true") {
                     return;
                 }
-                this.step(container, 1, false);
+                if (!this.step(container, 1, false)) {
+                    clearTimer();
+                }
             }, autoplayMs);
         };
 
@@ -206,61 +208,9 @@ export class PanelCarousel {
             }
         };
 
-        // 桌面端鼠标拖拽（仅处理 mouse，避免与触摸屏 touch 事件重复触发）
-        const onPointerDown = (event: PointerEvent): void => {
-            if (event.pointerType !== "mouse" || event.button !== 0) {
-                return;
-            }
-            if ((event.target as Element | null)?.closest?.("a, button")) {
-                return;
-            }
-            mousePointerId = event.pointerId;
-            axis = "pending";
-            startX = event.clientX;
-            startY = event.clientY;
-            lastX = event.clientX;
-        };
-
-        const onPointerMove = (event: PointerEvent): void => {
-            if (mousePointerId === undefined || event.pointerId !== mousePointerId) {
-                return;
-            }
-            const dx = event.clientX - startX;
-            const dy = event.clientY - startY;
-            if (axis === "pending") {
-                if (Math.abs(dx) >= LOCK_DISTANCE_PX && Math.abs(dx) >= Math.abs(dy)) {
-                    axis = "x";
-                } else if (Math.abs(dy) >= LOCK_DISTANCE_PX && Math.abs(dy) > Math.abs(dx)) {
-                    axis = "y";
-                    return;
-                } else {
-                    return;
-                }
-            }
-            if (axis !== "x") {
-                return;
-            }
-            lastX = event.clientX;
-            applyDragOffset(dx);
-        };
-
-        const onPointerEnd = (event: PointerEvent): void => {
-            if (mousePointerId === undefined || event.pointerId !== mousePointerId) {
-                return;
-            }
-            mousePointerId = undefined;
-            const wasHorizontal = axis === "x";
-            axis = "pending";
-            if (!wasHorizontal) {
-                return;
-            }
-            event.stopPropagation();
-            finishSwipe(lastX - startX, event.type === "pointercancel");
-        };
-
-        // 移动端触摸滑动（独立处理并阻断向页签滑动容器传播，消除冲突）
+        // 仅移动端启用触摸滑动（桌面端禁用拖动切换，并阻断向页签滑动容器传播以消除冲突）
         const onTouchStart = (event: TouchEvent): void => {
-            if (event.touches.length !== 1) {
+            if (!isMobile || event.touches.length !== 1) {
                 touchActive = false;
                 resetTrackPosition();
                 return;
@@ -270,6 +220,7 @@ export class PanelCarousel {
                 return;
             }
             event.stopPropagation();
+            pause();
             touchActive = true;
             axis = "pending";
             startX = event.touches[0].clientX;
@@ -313,24 +264,22 @@ export class PanelCarousel {
             const wasHorizontal = axis === "x";
             axis = "pending";
             event.stopPropagation();
-            if (!wasHorizontal) {
-                return;
+            if (wasHorizontal) {
+                finishSwipe(lastX - startX, event.type === "touchcancel");
             }
-            finishSwipe(lastX - startX, event.type === "touchcancel");
+            resume();
         };
 
         container.addEventListener("mouseenter", pause);
         container.addEventListener("mouseleave", resume);
         container.addEventListener("focusin", pause);
         container.addEventListener("focusout", resume);
-        viewport?.addEventListener("pointerdown", onPointerDown);
-        viewport?.addEventListener("pointermove", onPointerMove);
-        viewport?.addEventListener("pointerup", onPointerEnd);
-        viewport?.addEventListener("pointercancel", onPointerEnd);
-        viewport?.addEventListener("touchstart", onTouchStart, {passive: true});
-        viewport?.addEventListener("touchmove", onTouchMove, {passive: false});
-        viewport?.addEventListener("touchend", onTouchEnd, {passive: true});
-        viewport?.addEventListener("touchcancel", onTouchEnd, {passive: true});
+        if (isMobile) {
+            viewport?.addEventListener("touchstart", onTouchStart, {passive: true});
+            viewport?.addEventListener("touchmove", onTouchMove, {passive: false});
+            viewport?.addEventListener("touchend", onTouchEnd, {passive: true});
+            viewport?.addEventListener("touchcancel", onTouchEnd, {passive: true});
+        }
 
         armAutoplay();
 
@@ -340,14 +289,12 @@ export class PanelCarousel {
             container.removeEventListener("mouseleave", resume);
             container.removeEventListener("focusin", pause);
             container.removeEventListener("focusout", resume);
-            viewport?.removeEventListener("pointerdown", onPointerDown);
-            viewport?.removeEventListener("pointermove", onPointerMove);
-            viewport?.removeEventListener("pointerup", onPointerEnd);
-            viewport?.removeEventListener("pointercancel", onPointerEnd);
-            viewport?.removeEventListener("touchstart", onTouchStart);
-            viewport?.removeEventListener("touchmove", onTouchMove);
-            viewport?.removeEventListener("touchend", onTouchEnd);
-            viewport?.removeEventListener("touchcancel", onTouchEnd);
+            if (isMobile) {
+                viewport?.removeEventListener("touchstart", onTouchStart);
+                viewport?.removeEventListener("touchmove", onTouchMove);
+                viewport?.removeEventListener("touchend", onTouchEnd);
+                viewport?.removeEventListener("touchcancel", onTouchEnd);
+            }
         });
     }
 

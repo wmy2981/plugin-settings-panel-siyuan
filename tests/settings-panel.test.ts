@@ -2347,4 +2347,144 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("disables desktop carousel drag switching and supports display-only carousel autoplay configuration", async () => {
+        vi.useFakeTimers();
+        try {
+            const {plugin} = createMemoryPlugin();
+            const items: SettingsItemInput[] = [
+                defineGroupItem({
+                    id: "carousel-autoplay-demo",
+                    category: "appearance",
+                    title: "轮播自动播放与桌面交互",
+                    settings: [
+                        {
+                            kind: "carousel",
+                            key: "selectableAuto",
+                            title: "选择型轮播",
+                            default: "a",
+                            autoplay: true,
+                            autoplayMs: 1500,
+                            slides: [
+                                {value: "a", title: "A"},
+                                {value: "b", title: "B"},
+                            ],
+                        },
+                        {
+                            kind: "carousel",
+                            key: "displayDefaultMs",
+                            title: "展示型默认间隔自动播放",
+                            autoplay: true,
+                            slides: [
+                                {value: "s1", title: "第一张"},
+                                {value: "s2", title: "第二张"},
+                            ],
+                        },
+                        {
+                            kind: "carousel",
+                            key: "displayCustomMs",
+                            title: "展示型自定义间隔自动播放",
+                            autoplay: true,
+                            autoplayMs: 1500,
+                            slides: [
+                                {value: "c1", title: "卡片一"},
+                                {value: "c2", title: "卡片二"},
+                                {value: "c3", title: "卡片三"},
+                            ],
+                        },
+                        {
+                            kind: "carousel",
+                            key: "displayDisabledAuto",
+                            title: "显式关闭自动播放",
+                            autoplay: false,
+                            autoplayMs: 1500,
+                            slides: [
+                                {value: "d1", title: "一"},
+                                {value: "d2", title: "二"},
+                            ],
+                        },
+                    ],
+                }),
+            ];
+
+            const store = new SingleFileConfigStore(plugin as never);
+            await store.load(items);
+
+            const panel = new SettingsPanel({
+                plugin: plugin as never,
+                store,
+                categories: baseCategories,
+                items,
+            });
+            panel.open();
+
+            const selectable = panel.root!.querySelector<HTMLElement>(
+                '[data-psp-carousel="carousel-autoplay-demo::selectableAuto"]',
+            )!;
+            const displayDefault = panel.root!.querySelector<HTMLElement>(
+                '[data-psp-carousel="carousel-autoplay-demo::displayDefaultMs"]',
+            )!;
+            const displayCustom = panel.root!.querySelector<HTMLElement>(
+                '[data-psp-carousel="carousel-autoplay-demo::displayCustomMs"]',
+            )!;
+            const displayOff = panel.root!.querySelector<HTMLElement>(
+                '[data-psp-carousel="carousel-autoplay-demo::displayDisabledAuto"]',
+            )!;
+
+            // 1. 选择型轮播与 autoplay: false 均不写入自动播放属性；autoplay: true 默认 5000ms
+            expect(selectable.dataset.pspCarouselAutoplay).toBeUndefined();
+            expect(displayOff.dataset.pspCarouselAutoplay).toBeUndefined();
+            expect(displayDefault.dataset.pspCarouselAutoplay).toBe("5000");
+            expect(displayCustom.dataset.pspCarouselAutoplay).toBe("1500");
+
+            // 2. 桌面端禁用鼠标与触摸拖动切换
+            const viewport = selectable.querySelector<HTMLElement>("[data-psp-carousel-viewport]")!;
+            const dispatchMousePointer = (type: string, clientX: number, clientY: number) => {
+                const ev = new Event(type, {bubbles: true, cancelable: true});
+                Object.defineProperty(ev, "pointerType", {value: "mouse"});
+                Object.defineProperty(ev, "pointerId", {value: 1});
+                Object.defineProperty(ev, "button", {value: 0});
+                Object.defineProperty(ev, "clientX", {value: clientX});
+                Object.defineProperty(ev, "clientY", {value: clientY});
+                viewport.dispatchEvent(ev);
+            };
+            dispatchMousePointer("pointerdown", 240, 100);
+            dispatchMousePointer("pointermove", 120, 100);
+            dispatchMousePointer("pointerup", 120, 100);
+            expect(selectable.dataset.pspCarouselIndex).toBe("0");
+
+            const makeTouch = (clientX: number, clientY: number) => ({clientX, clientY}) as Touch;
+            const touchStart = new Event("touchstart", {bubbles: true, cancelable: true}) as unknown as TouchEvent;
+            Object.defineProperty(touchStart, "touches", {value: [makeTouch(240, 100)]});
+            const touchMove = new Event("touchmove", {bubbles: true, cancelable: true}) as unknown as TouchEvent;
+            Object.defineProperty(touchMove, "touches", {value: [makeTouch(120, 100)]});
+            const touchEnd = new Event("touchend", {bubbles: true, cancelable: true}) as unknown as TouchEvent;
+            Object.defineProperty(touchEnd, "changedTouches", {value: [makeTouch(120, 100)]});
+            viewport.dispatchEvent(touchStart);
+            viewport.dispatchEvent(touchMove);
+            viewport.dispatchEvent(touchEnd);
+            expect(selectable.dataset.pspCarouselIndex).toBe("0");
+            expect(store.get("carousel-autoplay-demo").selectableAuto).toBe("a");
+
+            // 3. 展示型轮播按配置自动播放，悬停暂停，移出恢复；选择型与 autoplay: false 保持不动
+            vi.advanceTimersByTime(1500);
+            expect(displayCustom.dataset.pspCarouselIndex).toBe("1");
+            expect(displayDefault.dataset.pspCarouselIndex).toBe("0");
+            expect(displayOff.dataset.pspCarouselIndex).toBe("0");
+            expect(selectable.dataset.pspCarouselIndex).toBe("0");
+
+            displayCustom.dispatchEvent(new Event("mouseenter"));
+            vi.advanceTimersByTime(3500);
+            expect(displayCustom.dataset.pspCarouselIndex).toBe("1");
+            expect(displayDefault.dataset.pspCarouselIndex).toBe("1");
+
+            displayCustom.dispatchEvent(new Event("mouseleave"));
+            vi.advanceTimersByTime(1500);
+            expect(displayCustom.dataset.pspCarouselIndex).toBe("2");
+
+            panel.dispose();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
