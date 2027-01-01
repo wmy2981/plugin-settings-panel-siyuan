@@ -137,7 +137,12 @@ export class PanelEdits {
         void this.commit(target.itemId, {[target.key]: value});
     }
 
-    syncSliderDisplay(input: HTMLInputElement, encodedKey: string, raw: string | number): void {
+    syncSliderDisplay(
+        input: HTMLInputElement,
+        encodedKey: string,
+        raw: string | number,
+        visualProgress?: number,
+    ): void {
         const value = typeof raw === "number" ? raw : Number(raw);
         if (!Number.isFinite(value)) {
             return;
@@ -153,6 +158,19 @@ export class PanelEdits {
             tooltip.setAttribute("aria-label", label);
         }
         const wrap = input.closest<HTMLElement>("[data-psp-slider-wrap]");
+        if (wrap && wrap.dataset.pspSliderAppearance !== "native") {
+            let progress: number;
+            if (visualProgress !== undefined && Number.isFinite(visualProgress)) {
+                progress = Math.max(0, Math.min(1, visualProgress));
+            } else {
+                const min = Number(input.min);
+                const max = Number(input.max);
+                progress = Number.isFinite(min) && Number.isFinite(max) && max > min ?
+                    Math.max(0, Math.min(1, (value - min) / (max - min))) :
+                    0;
+            }
+            wrap.style.setProperty("--psp-slider-progress", String(progress));
+        }
         const output = wrap?.querySelector<HTMLElement>("[data-psp-slider-value]");
         if (output && output.textContent !== label) {
             output.textContent = label;

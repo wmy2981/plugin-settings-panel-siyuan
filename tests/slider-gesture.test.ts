@@ -152,7 +152,115 @@ describe("SettingsPanel slider slide-only gesture", () => {
         expect(store.get("opacity-slider").opacity).toBe(55);
         nowSpy.mockRestore();
 
+        // 6. 验证自定义丝滑轨道/圆点与连续跟手进度（拖动中不顿挫跳步，松手后平滑落位，边缘有阻尼回弹）
+        expect(wrap.dataset.pspSliderAppearance).toBe("smooth");
+        expect(wrap.classList.contains("siyuan-settings-panel__slider--native")).toBe(false);
+        expect(wrap.querySelector(".siyuan-settings-panel__slider-track")).not.toBeNull();
+        expect(wrap.querySelector(".siyuan-settings-panel__slider-fill")).not.toBeNull();
+        expect(wrap.querySelector(".siyuan-settings-panel__slider-thumb")).not.toBeNull();
+        expect(wrap.style.getPropertyValue("--psp-slider-progress")).toBe("0.55");
+
+        const nowSpy2 = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2000);
+        // 当前值为 55（progress 0.55），向右拖动 7px（+0.035 -> 0.585，步进对齐到 60 即 0.6）
+        control.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, button: 0, clientX: 100, clientY: 14}));
+        document.dispatchEvent(new MouseEvent("mousemove", {bubbles: true, cancelable: true, buttons: 1, clientX: 107, clientY: 14}));
+        expect(wrap.dataset.pspSliderDragging).toBe("true");
+        expect(Number(wrap.style.getPropertyValue("--psp-slider-progress"))).toBeCloseTo(0.585, 3);
+        expect(input.value).toBe("60");
+        // 继续拖动超过右边界，验证阻尼回弹偏移生效且受上限保护
+        document.dispatchEvent(new MouseEvent("mousemove", {bubbles: true, cancelable: true, buttons: 1, clientX: 300, clientY: 14}));
+        expect(wrap.style.getPropertyValue("--psp-slider-progress")).toBe("1");
+        expect(parseFloat(wrap.style.getPropertyValue("--psp-slider-overshoot"))).toBeGreaterThan(0);
+        expect(parseFloat(wrap.style.getPropertyValue("--psp-slider-overshoot"))).toBeLessThanOrEqual(4);
+        // 拖回 0.585 位置后松手：拖动状态解除，回弹清零，视觉进度平滑落位至步进值 0.6
+        document.dispatchEvent(new MouseEvent("mousemove", {bubbles: true, cancelable: true, buttons: 1, clientX: 107, clientY: 14}));
+        expect(wrap.style.getPropertyValue("--psp-slider-overshoot")).toBe("");
+        document.dispatchEvent(new MouseEvent("mouseup", {bubbles: true, clientX: 107, clientY: 14}));
+        await flushMicrotasks();
+        expect(wrap.dataset.pspSliderDragging).toBeUndefined();
+        expect(wrap.style.getPropertyValue("--psp-slider-progress")).toBe("0.6");
+        expect(store.get("opacity-slider").opacity).toBe(60);
+        nowSpy2.mockRestore();
+
         panel.dispose();
         document.body.classList.remove("body--mobile");
+    });
+
+    it("supports appearance: 'native' with SiYuan native .b3-slider visuals while preserving slide-only gesture protection", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineFieldItem({
+                id: "native-slider",
+                category: "appearance",
+                field: {
+                    kind: "slider",
+                    key: "strength",
+                    title: "原生滑块强度",
+                    default: 40,
+                    min: 0,
+                    max: 100,
+                    step: 10,
+                    unit: "%",
+                    appearance: "native",
+                    showValue: true,
+                },
+            }),
+        ];
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+        await flushMicrotasks();
+
+        const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`);
+        expect(styleEl?.textContent).toContain(".siyuan-settings-panel__slider--native");
+        expect(styleEl?.textContent).toContain("opacity: 1;");
+
+        const wrap = panel.root!.querySelector<HTMLElement>('[data-psp-slider-wrap="native-slider::strength"]')!;
+        const control = wrap.querySelector<HTMLElement>(".siyuan-settings-panel__slider-control")!;
+        const input = wrap.querySelector<HTMLInputElement>('[data-psp-slider="native-slider::strength"]')!;
+        const output = wrap.querySelector<HTMLElement>("[data-psp-slider-value]")!;
+
+        expect(wrap.dataset.pspSliderAppearance).toBe("native");
+        expect(wrap.classList.contains("siyuan-settings-panel__slider--native")).toBe(true);
+        expect(wrap.querySelector(".siyuan-settings-panel__slider-track")).toBeNull();
+        expect(wrap.querySelector(".siyuan-settings-panel__slider-thumb")).toBeNull();
+        expect(wrap.style.getPropertyValue("--psp-slider-progress")).toBe("");
+
+        vi.spyOn(input, "getBoundingClientRect").mockReturnValue({
+            left: 0,
+            top: 0,
+            right: 200,
+            bottom: 28,
+            width: 200,
+            height: 28,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        });
+
+        // 原生样式下点击轨道同样不跳值
+        control.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, button: 0, clientX: 180, clientY: 14}));
+        document.dispatchEvent(new MouseEvent("mouseup", {bubbles: true, clientX: 180, clientY: 14}));
+        await flushMicrotasks();
+        expect(input.value).toBe("40");
+        expect(store.get("native-slider").strength).toBe(40);
+
+        // 原生样式下横向滑动仍可流畅调整数值且不写入自定义视觉进度变量
+        control.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, button: 0, clientX: 40, clientY: 14}));
+        document.dispatchEvent(new MouseEvent("mousemove", {bubbles: true, cancelable: true, buttons: 1, clientX: 100, clientY: 14}));
+        expect(input.value).toBe("70");
+        expect(output.textContent).toBe("70%");
+        expect(wrap.style.getPropertyValue("--psp-slider-progress")).toBe("");
+        document.dispatchEvent(new MouseEvent("mouseup", {bubbles: true, clientX: 100, clientY: 14}));
+        await flushMicrotasks();
+        expect(store.get("native-slider").strength).toBe(70);
+
+        panel.dispose();
     });
 });
