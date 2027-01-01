@@ -189,7 +189,7 @@ Verification checklist:
 
 1. `dist/index.js` (ESM), `dist/index.cjs` (CJS), `dist/index.d.ts`, and `dist/index.d.cts` are all generated, and `pnpm run check:pkg` (`publint --strict` + `attw`) passes with zero warnings or errors.
 2. Both `dist/index.js` and `dist/index.cjs` retain external imports/requires to `"siyuan"` rather than bundling it.
-3. `pnpm pack --dry-run` contains only `dist/`, `LICENSE`, `package.json`, `README.md`, and `README.zh-CN.md`, with no test files, stray sources, or temporary artifacts.
+3. `pnpm pack --dry-run` contains only `dist/`, `docs/integration-guide.md`, `docs/integration-guide.zh-CN.md` (plus `docs/README.md` and `docs/README.zh-CN.md`, which npm includes automatically), `LICENSE`, `package.json`, `README.md`, and `README.zh-CN.md`, with no test files, stray sources, or temporary artifacts.
 
 ### 7.2 Local Cross-Repo Verification in a SiYuan Plugin
 

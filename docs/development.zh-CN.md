@@ -189,7 +189,7 @@ pnpm pack --dry-run
 
 1. `dist/index.js`（ESM）、`dist/index.cjs`（CJS）、`dist/index.d.ts` 与 `dist/index.d.cts` 均已生成，且 `pnpm run check:pkg`（`publint --strict` + `attw`）零警告零错误通过。
 2. `dist/index.js` 与 `dist/index.cjs` 中仍保留对 `"siyuan"` 的外部引用，未将 `siyuan` 打入包内。
-3. `pnpm pack --dry-run` 仅包含 `dist/`、`LICENSE`、`package.json`、`README.md`、`README.zh-CN.md`，无测试文件、源码冗余或临时文件。
+3. `pnpm pack --dry-run` 仅包含 `dist/`、`docs/integration-guide.md`、`docs/integration-guide.zh-CN.md`（以及 npm 自动带入的 `docs/README.md`、`docs/README.zh-CN.md`）、`LICENSE`、`package.json`、`README.md`、`README.zh-CN.md`，无测试文件、源码冗余或临时文件。
 
 ### 7.2 在真实思源插件仓库中本地联调
 

@@ -22,6 +22,8 @@
   },
   "files": [
     "dist",
+    "docs/integration-guide.md",
+    "docs/integration-guide.zh-CN.md",
     "LICENSE",
     "README.md",
     "README.zh-CN.md"
