@@ -176,4 +176,5 @@ export {
     type SettingsStoreAdapter,
     type SettingsWindowMode,
     type SingleFileStoreOptions,
+    type SliderAppearance,
 } from "./types";
