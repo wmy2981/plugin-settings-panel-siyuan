@@ -280,6 +280,35 @@ export const normalizeDateValue = (
     return trimmed.replace(" ", "T");
 };
 
+const HEX_SHORT_PATTERN = /^#?([0-9a-f]{3})$/i;
+const HEX_FULL_PATTERN = /^#?([0-9a-f]{6})$/i;
+
+/** 校验并规范化 sRGB HEX 颜色字符串为小写 6 位 `#rrggbb`（非法返回 `undefined`）。 */
+export const normalizeColorValue = (raw: unknown, allowEmpty = false): string | undefined => {
+    if (typeof raw !== "string") {
+        return undefined;
+    }
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+        return allowEmpty ? "" : undefined;
+    }
+    const full = HEX_FULL_PATTERN.exec(trimmed);
+    if (full) {
+        return `#${full[1].toLowerCase()}`;
+    }
+    const short = HEX_SHORT_PATTERN.exec(trimmed);
+    if (short) {
+        const [r, g, b] = short[1].toLowerCase();
+        return `#${r}${r}${g}${g}${b}${b}`;
+    }
+    return undefined;
+};
+
+/** 判定颜色字段是否允许空值。 */
+export const isColorClearable = (
+    field: Pick<Extract<SettingField, {kind: "color";}>, "default" | "allowClear">,
+): boolean => field.allowClear === true || (field.allowClear !== false && field.default.trim() === "");
+
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
     settings: readonly SettingField[],
@@ -402,6 +431,19 @@ export const normalizeConfig = (
                     result[field.key] = normalized;
                 } else {
                     warn?.(`"${field.key}" should be valid ${mode} string, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = fallback;
+                }
+                break;
+            }
+            case "color": {
+                const allowEmpty = isColorClearable(field);
+                const normalized = normalizeColorValue(value, allowEmpty);
+                const fallback = normalizeColorValue(field.default, allowEmpty) ??
+                    (allowEmpty ? "" : "#3575f0");
+                if (normalized !== undefined) {
+                    result[field.key] = normalized;
+                } else {
+                    warn?.(`"${field.key}" should be valid sRGB hex color, got ${JSON.stringify(value)}, falling back to default`);
                     result[field.key] = fallback;
                 }
                 break;

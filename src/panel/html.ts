@@ -565,6 +565,80 @@ export const dateRowHtml = (
     ${dateControlHtml(c, key, title, value, options)}
 </div>`;
 
+export interface ColorControlOptions {
+    placeholder: string;
+    clearLabel: string;
+    allowClear?: boolean;
+    presets?: readonly string[];
+    disabled?: boolean;
+}
+
+export const colorControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    value: string,
+    options: ColorControlOptions,
+): string => {
+    const escapedKey = escapeHtml(key);
+    const escapedLabel = escapeHtml(label);
+    const isEmpty = value === "";
+    const swatchStyle = isEmpty ? "" : ` style="background-color:${escapeHtml(value)}"`;
+    const clearBtn = options.allowClear ?
+        `<button class="${c.colorClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-color-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel)
+        }" title="${escapeHtml(options.clearLabel)}"${options.disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
+    const presetsHtml = options.presets && options.presets.length > 0 ?
+        `<div class="${c.colorPresets}" role="group" aria-label="${escapedLabel}">${
+            options.presets.map((preset) => {
+                const active = preset === value;
+                return `<button class="${c.colorPreset}${active ? ` ${c.colorPresetActive}` : ""}" type="button" data-psp-color-preset="${
+                    escapeHtml(preset)
+                }" style="background-color:${escapeHtml(preset)}" title="${escapeHtml(preset)}" aria-label="${
+                    escapeHtml(preset)
+                }" aria-pressed="${active ? "true" : "false"}"${options.disabled ? " disabled" : ""}></button>`;
+            }).join("")
+        }</div>` :
+        "";
+    return `<div class="${c.color} fn__flex-center" data-psp-color-wrap="${escapedKey}" data-psp-color-value="${
+        escapeHtml(value)
+    }"${options.disabled ? ' aria-disabled="true"' : ""}>
+    ${presetsHtml}
+    <div class="fn__size200" style="position:relative;flex:0 1 auto;min-width:128px;">
+        <button class="b3-text-field ${c.colorTrigger}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
+        options.disabled ? " disabled" : ""
+    }>
+            <span class="${c.colorSwatch}${isEmpty ? ` ${c.colorSwatchEmpty}` : ""}" data-psp-color-swatch="${escapedKey}"${swatchStyle}></span>
+            <span class="${c.colorCode}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-color-code="${escapedKey}">${
+        escapeHtml(isEmpty ? options.placeholder : value)
+    }</span>
+        </button>
+        ${clearBtn}
+    </div>
+</div>`;
+};
+
+export const colorRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string,
+    options: ColorControlOptions & {
+        description?: string;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string =>
+    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.colorRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapeHtml(key)}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <span class="fn__space"></span>
+    ${colorControlHtml(c, key, title, value, options)}
+</div>`;
+
 export const selectRowHtml = (
     c: PanelClasses,
     key: string,

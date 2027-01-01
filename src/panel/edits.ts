@@ -42,6 +42,7 @@ export interface PanelEditsHost {
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
     formatDateValue?(itemId: string, key: string, value: string): string;
+    colorPlaceholderOf?(itemId: string, key: string): string;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
@@ -60,6 +61,7 @@ interface ItemControlGroup {
     chips: ControlBinding<HTMLElement>[];
     wheels: ControlBinding<HTMLElement>[];
     dates: ControlBinding<HTMLElement>[];
+    colors: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -281,6 +283,39 @@ export class PanelEdits {
         }
     }
 
+    syncColorDisplay(wrap: HTMLElement, encodedKey: string, value: string): void {
+        const c = this.host.classes;
+        const [itemId, key] = parseBindKey(encodedKey);
+        const isEmpty = value === "";
+        wrap.dataset.pspColorValue = value;
+        const swatch = wrap.querySelector<HTMLElement>("[data-psp-color-swatch]");
+        if (swatch) {
+            swatch.classList.toggle(c.colorSwatchEmpty, isEmpty);
+            if (isEmpty) {
+                swatch.style.removeProperty("background-color");
+            } else {
+                swatch.style.backgroundColor = value;
+            }
+        }
+        const code = wrap.querySelector<HTMLElement>("[data-psp-color-code]");
+        if (code) {
+            const label = isEmpty ? (this.host.colorPlaceholderOf?.(itemId, key) ?? "") : value;
+            if (code.textContent !== label) {
+                code.textContent = label;
+            }
+            code.classList.toggle(c.datePlaceholder, isEmpty);
+        }
+        const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-clear]");
+        if (clearBtn) {
+            clearBtn.classList.toggle("fn__none", isEmpty);
+        }
+        wrap.querySelectorAll<HTMLButtonElement>("[data-psp-color-preset]").forEach((btn) => {
+            const active = !isEmpty && btn.dataset.pspColorPreset === value;
+            btn.classList.toggle(c.colorPresetActive, active);
+            btn.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+    }
+
     syncChipsDisplay(container: HTMLElement, selected: readonly string[]): void {
         const c = this.host.classes;
         const set = new Set(selected);
@@ -478,7 +513,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], dates: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], dates: [], colors: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -561,6 +596,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).dates.push({element: wrap, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-color-wrap]").forEach((wrap) => {
+            const encoded = wrap.dataset.pspColorWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).colors.push({element: wrap, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -647,6 +692,11 @@ export class PanelEdits {
             for (const {element, encoded, key} of group.dates) {
                 if (!this.dirtyControls.has(encoded)) {
                     this.syncDateDisplay(element, encoded, String(config[key] ?? ""));
+                }
+            }
+            for (const {element, encoded, key} of group.colors) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.syncColorDisplay(element, encoded, String(config[key] ?? ""));
                 }
             }
             for (const {element, encoded, key} of group.inputs) {

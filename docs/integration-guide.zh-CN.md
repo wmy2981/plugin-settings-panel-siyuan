@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 14 种控件写法
+## 4. 条目模型与 15 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 14 种控件字段示例
+### 4.2 15 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -269,6 +269,15 @@ const allFields: SettingField[] = [
         title: "开始日期",
         default: "",
         mode: "date",
+    },
+    // 11. 颜色选择（优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
+    {
+        kind: "color",
+        key: "accent",
+        title: "强调色",
+        default: "",
+        allowClear: true,
+        presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
     // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
     {

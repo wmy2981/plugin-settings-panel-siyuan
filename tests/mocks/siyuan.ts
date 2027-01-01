@@ -32,6 +32,12 @@ export const mockState = {
         destroy(): void;
     }) | null,
     disableNativeDatePicker: false,
+    colorPickerCalls: [] as Record<string, unknown>[],
+    colorPickerHandler: null as ((options: Record<string, unknown>) => {
+        result: Promise<unknown>;
+        destroy(): void;
+    }) | null,
+    disableNativeColorPicker: false,
     settings: [] as Setting[],
     settingTitles: [] as (string | undefined)[],
     settingOpenError: null as Error | null,
@@ -69,6 +75,9 @@ export const resetMockState = (): void => {
     mockState.datePickerCalls = [];
     mockState.datePickerHandler = null;
     mockState.disableNativeDatePicker = false;
+    mockState.colorPickerCalls = [];
+    mockState.colorPickerHandler = null;
+    mockState.disableNativeColorPicker = false;
     mockState.settings = [];
     mockState.settingTitles = [];
     mockState.settingOpenError = null;
@@ -166,6 +175,20 @@ export const openDatePicker = (options: Record<string, unknown>): {result: Promi
     mockState.datePickerCalls.push(options);
     if (mockState.datePickerHandler) {
         return mockState.datePickerHandler(options);
+    }
+    return {
+        result: Promise.resolve({type: "cancel", reason: "cancel"}),
+        destroy: () => undefined,
+    };
+};
+
+export const openColorPicker = (options: Record<string, unknown>): {result: Promise<unknown>; destroy(): void;} => {
+    if (mockState.disableNativeColorPicker) {
+        throw new Error("openColorPicker unavailable in mock legacy host");
+    }
+    mockState.colorPickerCalls.push(options);
+    if (mockState.colorPickerHandler) {
+        return mockState.colorPickerHandler(options);
     }
     return {
         result: Promise.resolve({type: "cancel", reason: "cancel"}),

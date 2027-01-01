@@ -166,6 +166,16 @@ export interface PanelClasses {
     readonly dateValue: string;
     readonly datePlaceholder: string;
     readonly dateClear: string;
+    readonly colorRow: string;
+    readonly color: string;
+    readonly colorTrigger: string;
+    readonly colorSwatch: string;
+    readonly colorSwatchEmpty: string;
+    readonly colorCode: string;
+    readonly colorClear: string;
+    readonly colorPresets: string;
+    readonly colorPreset: string;
+    readonly colorPresetActive: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -305,7 +315,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 14 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel`、日历选择 `date` 与自绘控件 `custom`）。 */
+/** 面板支持的 15 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel`、日历选择 `date`、颜色选择 `color` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -484,6 +494,29 @@ export type SettingField =
         placeholder?: string;
         /** 自定义展示格式化函数（仅影响按钮上的可读文本，不改变存储值）。 */
         formatValue?: (value: string) => string;
+        className?: string;
+    }
+    | {
+        kind: "color";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认值（3/6 位 HEX，如 `"#3575f0"`；当 `allowClear: true` 或默认空串时允许 `""`）。 */
+        default: string;
+        /** 是否允许清空为空串 `""`（默认在 `default === ""` 时为 `true`，否则为 `false`）。 */
+        allowClear?: boolean;
+        /** 空值打开取色器时的初始参考色（默认 `"#3575f0"`）。 */
+        fallbackColor?: string;
+        /** 可选快捷预设色板（HEX 列表）。 */
+        presets?: readonly string[];
+        /** 弹窗标题（纯文本或 i18n key）。 */
+        pickerTitle?: string;
+        /** 空值时的展示文案（纯文本或 i18n key，默认内置「默认」/「Default」）。 */
+        placeholder?: string;
+        /** 颜色编辑器草稿实时预览回调（不代表已落盘）。 */
+        onPreview?: (hex: string) => void;
+        /** 预览结束清理回调（确认、取消或销毁时触发一次）。 */
+        onPreviewEnd?: () => void;
         className?: string;
     }
     | {

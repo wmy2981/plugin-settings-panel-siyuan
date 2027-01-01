@@ -5,14 +5,19 @@
  */
 import * as siyuanApi from "siyuan";
 import type {
+    IColorPickerHandle,
+    IColorPickerOptions,
+    IColorValue,
     IDatePickerHandle,
     IDatePickerOptions,
     Plugin,
+    TColorPickerResult,
     TDatePickerResult,
     TDatePickerType,
 } from "siyuan";
 import {openMobileSheetDialogInDocument} from "./dialog";
 import {escapeHtml} from "./rich-text";
+import {normalizeColorValue} from "./store";
 
 export interface DatePickerBridgeOptions {
     type: TDatePickerType;
@@ -153,6 +158,182 @@ export const openDatePickerBridge = (options: DatePickerBridgeOptions): IDatePic
     });
     syncConfirmDisabled();
     input?.focus({preventScroll: true});
+
+    return {
+        result,
+        destroy: () => {
+            finish({type: "cancel", reason: "destroy"});
+            dialog.destroy();
+        },
+    };
+};
+
+export interface ColorPickerBridgeOptions {
+    value: string;
+    title?: string;
+    ownerPlugin: Plugin;
+    ownerElement: HTMLElement;
+    onPreview?: (value: IColorValue) => void;
+    onPreviewEnd?: () => void;
+    labels: {
+        title: string;
+        cancel: string;
+        confirm: string;
+    };
+}
+
+const resolveNativeColorPicker = (): ((options: IColorPickerOptions) => IColorPickerHandle) | undefined => {
+    const candidate = (siyuanApi as {openColorPicker?: unknown;}).openColorPicker;
+    return typeof candidate === "function" ?
+        (candidate as (options: IColorPickerOptions) => IColorPickerHandle) :
+        undefined;
+};
+
+const hexToColorValue = (hex: string): IColorValue => {
+    const clean = normalizeColorValue(hex, false) ?? "#3575f0";
+    return {
+        hex: clean,
+        rgb: {
+            r: Number.parseInt(clean.slice(1, 3), 16),
+            g: Number.parseInt(clean.slice(3, 5), 16),
+            b: Number.parseInt(clean.slice(5, 7), 16),
+        },
+    };
+};
+
+/** 打开思源原生颜色选择器；若旧版宿主无此 API，则自动降级为原生对话框内的取色器 + HEX 输入。 */
+export const openColorPickerBridge = (options: ColorPickerBridgeOptions): IColorPickerHandle => {
+    const initial = hexToColorValue(options.value);
+    const nativeOpen = resolveNativeColorPicker();
+    if (nativeOpen) {
+        try {
+            return nativeOpen({
+                value: initial.hex,
+                title: options.title,
+                ownerPlugin: options.ownerPlugin,
+                ownerElement: options.ownerElement,
+                onPreview: options.onPreview,
+                onPreviewEnd: options.onPreviewEnd,
+            });
+        } catch {
+            // 宿主 API 在旧版或异常环境下不可用时自动降级
+        }
+    }
+
+    let settled = false;
+    let previewEnded = false;
+    let resolveResult: (result: TColorPickerResult) => void = () => undefined;
+    const result = new Promise<TColorPickerResult>((resolve) => {
+        resolveResult = resolve;
+    });
+    const endPreviewOnce = (): void => {
+        if (previewEnded) {
+            return;
+        }
+        previewEnded = true;
+        try {
+            options.onPreviewEnd?.();
+        } catch {
+            // ignore preview teardown error
+        }
+    };
+    const finish = (outcome: TColorPickerResult): void => {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        endPreviewOnce();
+        resolveResult(outcome);
+    };
+
+    const dialog = openMobileSheetDialogInDocument(options.ownerElement, {
+        title: options.title || options.labels.title,
+        width: "360px",
+        content: `<div class="b3-dialog__content color-picker">
+    <div class="color-picker__preview">
+        <input type="color" data-psp-color-fb-picker="1" value="${escapeHtml(initial.hex)}" aria-label="${
+            escapeHtml(options.title || options.labels.title)
+        }"/>
+        <input class="b3-text-field fn__flex-1" type="text" data-psp-color-fb-hex="1" spellcheck="false" value="${
+            escapeHtml(initial.hex)
+        }" placeholder="#3575f0"/>
+    </div>
+</div>
+<div class="b3-dialog__action">
+    <button class="b3-button b3-button--cancel" type="button" data-psp-color-fb-cancel="1">${
+            escapeHtml(options.labels.cancel)
+        }</button>
+    <span class="fn__space"></span>
+    <button class="b3-button b3-button--text" type="button" data-psp-color-fb-confirm="1">${
+            escapeHtml(options.labels.confirm)
+        }</button>
+</div>`,
+        destroyCallback: () => {
+            finish({type: "cancel", reason: "dismiss"});
+        },
+    });
+
+    const pickerInput = dialog.element.querySelector<HTMLInputElement>("[data-psp-color-fb-picker]");
+    const hexInput = dialog.element.querySelector<HTMLInputElement>("[data-psp-color-fb-hex]");
+    const confirmBtn = dialog.element.querySelector<HTMLButtonElement>("[data-psp-color-fb-confirm]");
+    const cancelBtn = dialog.element.querySelector<HTMLButtonElement>("[data-psp-color-fb-cancel]");
+
+    const emitPreview = (hex: string): void => {
+        try {
+            options.onPreview?.(hexToColorValue(hex));
+        } catch {
+            // ignore preview callback error
+        }
+    };
+
+    pickerInput?.addEventListener("input", () => {
+        const normalized = normalizeColorValue(pickerInput.value, false);
+        if (!normalized) {
+            return;
+        }
+        if (hexInput && hexInput.value !== normalized) {
+            hexInput.value = normalized;
+        }
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+        }
+        emitPreview(normalized);
+    });
+
+    hexInput?.addEventListener("input", () => {
+        const normalized = normalizeColorValue(hexInput.value, false);
+        if (confirmBtn) {
+            confirmBtn.disabled = normalized === undefined;
+        }
+        if (normalized) {
+            if (pickerInput && pickerInput.value !== normalized) {
+                pickerInput.value = normalized;
+            }
+            emitPreview(normalized);
+        }
+    });
+
+    const doConfirm = (): void => {
+        const normalized = normalizeColorValue(hexInput?.value ?? pickerInput?.value, false);
+        if (!normalized) {
+            return;
+        }
+        const value = hexToColorValue(normalized);
+        finish({type: "confirm", value, changed: value.hex !== initial.hex});
+        dialog.destroy();
+    };
+
+    hexInput?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            doConfirm();
+        }
+    });
+    confirmBtn?.addEventListener("click", doConfirm);
+    cancelBtn?.addEventListener("click", () => {
+        finish({type: "cancel", reason: "cancel"});
+        dialog.destroy();
+    });
 
     return {
         result,

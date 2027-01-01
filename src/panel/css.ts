@@ -228,6 +228,9 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.wheelOption},
     ${R} .${c.dateTrigger},
     ${R} .${c.dateClear},
+    ${R} .${c.colorTrigger},
+    ${R} .${c.colorClear},
+    ${R} .${c.colorPreset},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -1486,6 +1489,121 @@ ${R} .${c.dateClear} svg {
 ${R}.${c.mobile} .${c.dateTrigger} {
     min-height: 36px;
 }
+${R} .${c.color} {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+${R} .${c.colorPresets} {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+${R} .${c.colorPreset} {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--b3-border-color);
+    border-radius: 50%;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+@media (hover: hover) {
+    ${R} .${c.colorPreset}:hover:not(:disabled) {
+        transform: scale(1.1);
+    }
+}
+${R} .${c.colorPresetActive} {
+    box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 3.5px var(--b3-theme-primary);
+}
+${R} .${c.colorPreset}:disabled {
+    cursor: default;
+}
+${R} .${c.colorTrigger} {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-inline-end: 26px;
+    text-align: start;
+    cursor: pointer;
+    font: inherit;
+    transition: box-shadow .15s ease, background-color .15s ease;
+}
+${R} .${c.colorTrigger}:disabled {
+    cursor: default;
+}
+${R} .${c.colorTrigger}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -1px;
+}
+${R} .${c.colorSwatch} {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border-radius: var(--b3-border-radius-s, 4px);
+    border: 1px solid var(--b3-border-color);
+    box-sizing: border-box;
+}
+${R} .${c.colorSwatchEmpty} {
+    background: linear-gradient(135deg, var(--b3-theme-surface) 44%, var(--b3-theme-error, #e05252) 48%, var(--b3-theme-error, #e05252) 52%, var(--b3-theme-surface) 56%);
+}
+${R} .${c.colorCode} {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--b3-font-family-code);
+    font-size: 12px;
+}
+${R} .${c.colorClear} {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+@media (hover: hover) {
+    ${R} .${c.colorClear}:hover:not(:disabled) {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.colorClear}:disabled {
+    cursor: default;
+    opacity: .5;
+}
+${R} .${c.colorClear} svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+}
+${R}.${c.mobile} .${c.colorTrigger} {
+    min-height: 36px;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -1567,7 +1685,8 @@ ${R} .config-items > .${c.customBlock}::after {
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
     .b3-dialog__body ${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips},
-    .b3-dialog__body ${R} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel} {
+    .b3-dialog__body ${R} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel},
+    .b3-dialog__body ${R} .${c.colorRow} > .${c.color} {
         width: 100%;
         justify-content: flex-start;
         margin-top: 6px;

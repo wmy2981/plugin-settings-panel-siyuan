@@ -476,4 +476,21 @@ describe("CollapseStateStore", () => {
         });
         expect(warnings.length).toBe(3);
     });
+
+    it("normalizes color fields (3/6-digit hex, optional clear) and falls back on invalid values", () => {
+        const settings: SettingField[] = [
+            {kind: "color", key: "primary", title: "Primary", default: "#3575f0"},
+            {kind: "color", key: "optional", title: "Optional", default: "", allowClear: true},
+        ];
+        const warnings: string[] = [];
+        expect(normalizeConfig(settings, {primary: "ABC", optional: "#0F8"}, (w) => warnings.push(w))).toEqual({
+            primary: "#aabbcc",
+            optional: "#00ff88",
+        });
+        expect(normalizeConfig(settings, {primary: "", optional: "not-a-color"}, (w) => warnings.push(w))).toEqual({
+            primary: "#3575f0",
+            optional: "",
+        });
+        expect(warnings.length).toBe(2);
+    });
 });

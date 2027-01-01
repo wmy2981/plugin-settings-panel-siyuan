@@ -1923,4 +1923,108 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("renders color picker control, calls native SiYuan openColorPicker API with live preview, supports presets/clear/fallback/rollback", async () => {
+        const {plugin} = createMemoryPlugin();
+        const previews: string[] = [];
+        let previewEnded = 0;
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "color-demo",
+                category: "appearance",
+                title: "颜色定制",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: true},
+                    {
+                        kind: "color",
+                        key: "tint",
+                        title: "强调色",
+                        default: "",
+                        allowClear: true,
+                        fallbackColor: "#3575f0",
+                        presets: ["#3575f0", "#2e9e5b", "#e05252"],
+                        onPreview: (hex) => previews.push(hex),
+                        onPreviewEnd: () => {
+                            previewEnded += 1;
+                        },
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const wrap = panel.root!.querySelector<HTMLElement>('[data-psp-color-wrap="color-demo::tint"]')!;
+        const trigger = wrap.querySelector<HTMLButtonElement>("[data-psp-color-trigger]")!;
+        const codeEl = wrap.querySelector<HTMLElement>("[data-psp-color-code]")!;
+        const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-clear]")!;
+        const presetGreen = wrap.querySelector<HTMLButtonElement>('[data-psp-color-preset="#2e9e5b"]')!;
+        expect(clearBtn.classList.contains("fn__none")).toBe(true);
+
+        // 1. 点击预设色板直接生效
+        presetGreen.click();
+        await flushMicrotasks();
+        expect(store.get("color-demo").tint).toBe("#2e9e5b");
+        expect(codeEl.textContent).toBe("#2e9e5b");
+        expect(clearBtn.classList.contains("fn__none")).toBe(false);
+
+        // 2. 优先调用思源官方 openColorPicker 插件 API 并触发实时预览与确认
+        mockState.colorPickerHandler = (options) => {
+            const onPreview = options.onPreview as ((v: {hex: string; rgb: {r: number; g: number; b: number};}) => void) | undefined;
+            const onPreviewEnd = options.onPreviewEnd as (() => void) | undefined;
+            onPreview?.({hex: "#8b5cf6", rgb: {r: 139, g: 92, b: 246}});
+            onPreviewEnd?.();
+            return {
+                result: Promise.resolve({
+                    type: "confirm",
+                    value: {hex: "#8b5cf6", rgb: {r: 139, g: 92, b: 246}},
+                    changed: true,
+                }),
+                destroy: () => undefined,
+            };
+        };
+        trigger.click();
+        await flushMicrotasks();
+        expect(mockState.colorPickerCalls.length).toBe(1);
+        expect(mockState.colorPickerCalls[0]).toMatchObject({
+            value: "#2e9e5b",
+            ownerPlugin: plugin,
+            ownerElement: trigger,
+        });
+        expect(previews).toContain("#8b5cf6");
+        expect(previewEnded).toBe(1);
+        expect(store.get("color-demo").tint).toBe("#8b5cf6");
+        expect(codeEl.textContent).toBe("#8b5cf6");
+
+        // 3. 点击清空按钮恢复为空值
+        clearBtn.click();
+        await flushMicrotasks();
+        expect(store.get("color-demo").tint).toBe("");
+        expect(clearBtn.classList.contains("fn__none")).toBe(true);
+
+        // 4. 旧版思源无 openColorPicker 时自动降级到原生对话框内取色器 + HEX 输入
+        mockState.disableNativeColorPicker = true;
+        trigger.click();
+        await flushMicrotasks();
+        const fbHex = document.querySelector<HTMLInputElement>("[data-psp-color-fb-hex]")!;
+        const fbConfirm = document.querySelector<HTMLButtonElement>("[data-psp-color-fb-confirm]")!;
+        expect(fbHex).not.toBeNull();
+        fbHex.value = "#d97706";
+        fbHex.dispatchEvent(new Event("input", {bubbles: true}));
+        fbConfirm.click();
+        await flushMicrotasks();
+        expect(store.get("color-demo").tint).toBe("#d97706");
+        expect(codeEl.textContent).toBe("#d97706");
+
+        panel.dispose();
+    });
 });

@@ -8,7 +8,11 @@ import type {
 import {PendingClickGuard} from "../core/click";
 import type {ErrorReporter} from "../core/error";
 import {openExternalLink} from "../core/link";
-import {openDatePickerBridge} from "../core/pickers";
+import {
+    openColorPickerBridge,
+    openDatePickerBridge,
+} from "../core/pickers";
+import {normalizeColorValue} from "../core/store";
 import type {
     ConfirmDialogOptions,
     DialogOptions,
@@ -519,6 +523,36 @@ export class PanelActions {
                 }
                 return;
             }
+            const colorTrigger = target?.closest?.("[data-psp-color-trigger]") as HTMLButtonElement | null | undefined;
+            if (colorTrigger && scope.contains(colorTrigger)) {
+                const wrap = colorTrigger.closest<HTMLElement>("[data-psp-color-wrap]");
+                const encoded = colorTrigger.dataset.pspColorTrigger;
+                if (wrap && encoded && !colorTrigger.disabled && wrap.getAttribute("aria-disabled") !== "true") {
+                    this.openColorFieldPicker(wrap, colorTrigger, encoded);
+                }
+                return;
+            }
+            const colorClear = target?.closest?.("[data-psp-color-clear]") as HTMLButtonElement | null | undefined;
+            if (colorClear && scope.contains(colorClear)) {
+                const wrap = colorClear.closest<HTMLElement>("[data-psp-color-wrap]");
+                const encoded = colorClear.dataset.pspColorClear;
+                if (wrap && encoded && !colorClear.disabled && wrap.getAttribute("aria-disabled") !== "true") {
+                    this.edits.syncColorDisplay(wrap, encoded, "");
+                    this.edits.commitControl(encoded, "");
+                }
+                return;
+            }
+            const colorPreset = target?.closest?.("[data-psp-color-preset]") as HTMLButtonElement | null | undefined;
+            if (colorPreset && scope.contains(colorPreset)) {
+                const wrap = colorPreset.closest<HTMLElement>("[data-psp-color-wrap]");
+                const encoded = wrap?.dataset.pspColorWrap;
+                const value = colorPreset.dataset.pspColorPreset;
+                if (wrap && encoded && value && !colorPreset.disabled && wrap.getAttribute("aria-disabled") !== "true") {
+                    this.edits.syncColorDisplay(wrap, encoded, value);
+                    this.edits.commitControl(encoded, value);
+                }
+                return;
+            }
             const stepBtn = target?.closest?.("[data-psp-stepper-step]") as HTMLButtonElement | null | undefined;
             if (stepBtn && scope.contains(stepBtn)) {
                 if (this.suppressStepperClickBtn === stepBtn) {
@@ -557,7 +591,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -669,6 +703,55 @@ export class PanelActions {
             .catch((error) => {
                 this.activePickers.delete(handle);
                 this.host.reporter.report(`date.${itemId}.${key}`, error, true, this.host.root?.ownerDocument);
+            });
+    }
+
+    private openColorFieldPicker(wrap: HTMLElement, trigger: HTMLButtonElement, encoded: string): void {
+        const [itemId, key] = parseBindKey(encoded);
+        const field = this.findField(itemId, key, "color");
+        if (!field) {
+            return;
+        }
+        const stored = String(this.host.store.get(itemId)[key] ?? wrap.dataset.pspColorValue ?? field.default ?? "");
+        const initialHex = normalizeColorValue(stored, false) ??
+            normalizeColorValue(field.fallbackColor, false) ??
+            "#3575f0";
+        const handle = openColorPickerBridge({
+            value: initialHex,
+            title: field.pickerTitle ? this.host.t(field.pickerTitle) : this.host.t(field.title),
+            ownerPlugin: this.host.plugin,
+            ownerElement: trigger,
+            onPreview: (value) => {
+                if (wrap.isConnected) {
+                    this.edits.syncColorDisplay(wrap, encoded, value.hex);
+                }
+                this.host.reporter.guardSilent(`color.${itemId}.${key}.preview`, () => field.onPreview?.(value.hex));
+            },
+            onPreviewEnd: () => {
+                if (wrap.isConnected) {
+                    const committed = String(this.host.store.get(itemId)[key] ?? "");
+                    this.edits.syncColorDisplay(wrap, encoded, committed);
+                }
+                this.host.reporter.guardSilent(`color.${itemId}.${key}.previewEnd`, () => field.onPreviewEnd?.());
+            },
+            labels: {
+                title: this.host.t(field.title),
+                cancel: this.host.t("panel.common.cancel"),
+                confirm: this.host.t("panel.common.confirm"),
+            },
+        });
+        this.activePickers.add(handle);
+        void handle.result
+            .then((outcome) => {
+                this.activePickers.delete(handle);
+                if (outcome.type === "confirm" && wrap.isConnected) {
+                    this.edits.syncColorDisplay(wrap, encoded, outcome.value.hex);
+                    this.edits.commitControl(encoded, outcome.value.hex);
+                }
+            })
+            .catch((error) => {
+                this.activePickers.delete(handle);
+                this.host.reporter.report(`color.${itemId}.${key}`, error, true, this.host.root?.ownerDocument);
             });
     }
 

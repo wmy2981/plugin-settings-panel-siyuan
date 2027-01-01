@@ -8,7 +8,9 @@ import {isMobileFrontend} from "../core/frontend";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
+    isColorClearable,
     normalizeChipsValue,
+    normalizeColorValue,
     normalizeDateValue,
     normalizeSliderValue,
     normalizeStepperValue,
@@ -34,6 +36,7 @@ import {
     buttonRowHtml,
     categoryEmptyHtml,
     chipsRowHtml,
+    colorRowHtml,
     customRowHtml,
     dateRowHtml,
     escapeHtml,
@@ -652,6 +655,10 @@ export class PanelRender {
         return this.host.t("panel.date.placeholder");
     }
 
+    colorPlaceholderOf(field: Extract<SettingField, {kind: "color";}>): string {
+        return field.placeholder ? this.host.t(field.placeholder) : this.host.t("panel.color.default");
+    }
+
     formatDateValue(field: Extract<SettingField, {kind: "date";}>, value: string): string {
         if (!value) {
             return this.datePlaceholderOf(field);
@@ -778,6 +785,32 @@ export class PanelRender {
                         placeholder: this.datePlaceholderOf(field),
                         clearLabel: this.host.t("panel.date.clear"),
                         required: field.required,
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "color": {
+                const allowClear = isColorClearable(field);
+                const value = normalizeColorValue(config[field.key], allowClear) ??
+                    normalizeColorValue(field.default, allowClear) ??
+                    (allowClear ? "" : "#3575f0");
+                const presets = (field.presets ?? [])
+                    .map((entry) => normalizeColorValue(entry, false))
+                    .filter((entry): entry is string => Boolean(entry));
+                return colorRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    value,
+                    {
+                        placeholder: this.colorPlaceholderOf(field),
+                        clearLabel: this.host.t("panel.date.clear"),
+                        allowClear,
+                        presets,
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         isChild,

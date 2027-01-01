@@ -528,6 +528,15 @@ export class SettingsPanel {
         return field ? this.renderer.formatDateValue(field, value) : value;
     }
 
+    colorPlaceholderOf(itemId: string, key: string): string {
+        const item = this.itemsById.get(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "color";}> =>
+                entry.kind === "color" && entry.key === key,
+        );
+        return field ? this.renderer.colorPlaceholderOf(field) : this.t("panel.color.default");
+    }
+
     actionContext(itemId: string): PanelActionContext {
         return this.actions.actionContext(itemId);
     }

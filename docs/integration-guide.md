@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 14 Field Kinds
+## 4. Item Models & All 15 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 14 Field Kinds
+### 4.2 Examples for All 15 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -269,6 +269,15 @@ const allFields: SettingField[] = [
         title: "Start Date",
         default: "",
         mode: "date",
+    },
+    // 11. Color picker (calls native SiYuan openColorPicker API with live preview, presets, clear & legacy fallback)
+    {
+        kind: "color",
+        key: "accent",
+        title: "Accent Color",
+        default: "",
+        allowClear: true,
+        presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
     // 8. Action button (outline default / block + primary or pink + icon + dynamic label)
     {

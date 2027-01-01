@@ -470,6 +470,22 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
+        // 4d. 独立顶层行：颜色选择器（优先调用思源 openColorPicker API，含预设色板与旧版自动降级）
+        defineFieldItem({
+            id: "highlight-color",
+            category: "general",
+            field: {
+                kind: "color",
+                key: "color",
+                title: "highlightColorTitle",
+                description: "highlightColorDesc",
+                default: "",
+                allowClear: true,
+                fallbackColor: "#3575f0",
+                presets: ["#3575f0", "#2e9e5b", "#e05252", "#d97706", "#8b5cf6"],
+            },
+        }),
+
         // 5. 可用性约束示例：仅 Electron 桌面端 + 最低思源版本
         defineGroupItem({
             id: "desktop-integration",
