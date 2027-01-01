@@ -1,6 +1,7 @@
 /**
  * 设置面板全局搜索的 DOM 侧控制：过滤显隐、多语联合索引、安全 `<mark>` 高亮、快捷键与滚动位置恢复。
  */
+import {stripRichText} from "../core/rich-text";
 import {
     fieldOf,
     highlightSegments,
@@ -448,14 +449,17 @@ export class PanelSearch {
         if (item.kind === "group") {
             fields.push(this.staticField(item.title));
             if (item.description) {
-                fields.push(this.staticField(item.description));
+                fields.push(this.richField(item.description));
             }
         }
         item.settings.forEach((field) => {
             fields.push(fieldOf(field.key));
             if (field.kind === "note") {
+                const format = field.format ?? "rich";
                 fields.push(fieldOf(
-                    ...this.localeTexts(field.text),
+                    ...this.localeTexts(field.text).map((variant) =>
+                        stripRichText(variant, {values: field.values, labels: field.labels, format})
+                    ),
                     ...Object.values(field.values ?? {}),
                     ...Object.values(field.labels ?? {}),
                 ));
@@ -473,7 +477,7 @@ export class PanelSearch {
                     fields.push(this.staticField(field.title));
                 }
                 if (field.description) {
-                    fields.push(this.staticField(field.description));
+                    fields.push(this.richField(field.description));
                 }
                 if (field.searchText) {
                     fields.push(
@@ -486,7 +490,7 @@ export class PanelSearch {
             }
             fields.push(this.staticField(field.title));
             if (field.description) {
-                fields.push(this.staticField(field.description));
+                fields.push(this.richField(field.description));
             }
             if ((field.kind === "text" || field.kind === "textarea") && field.placeholder) {
                 fields.push(this.staticField(field.placeholder));
@@ -518,6 +522,10 @@ export class PanelSearch {
 
     private staticField(key: string): SearchField {
         return fieldOf(...this.localeTexts(key));
+    }
+
+    private richField(key: string): SearchField {
+        return fieldOf(...this.localeTexts(key).map((variant) => stripRichText(variant)));
     }
 
     private localeTexts(key: string): string[] {

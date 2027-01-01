@@ -1451,4 +1451,97 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(roInput.disabled).toBe(true);
         readonlyPanel.dispose();
     });
+
+    it("renders rich text in descriptions and notes, supports format: 'plain', richText toggle, link clicks, and search", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "rich-demo",
+                category: "appearance",
+                title: "富文本展示",
+                description: "支持 **粗体**、`code`、<kbd>Ctrl</kbd> 与 [在线文档](https://example.com/guide)",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: false},
+                    {
+                        kind: "switch",
+                        key: "highlight",
+                        title: "启用高亮",
+                        description: "启用后高亮 ==关键项==，避免 <script>alert(1)</script> 注入",
+                        default: false,
+                    },
+                    {
+                        kind: "note",
+                        key: "rich-note",
+                        text: [
+                            "> [!TIP] 使用提示",
+                            "> 请参阅 {repo} 并检查：",
+                            "- 第一条 **说明**",
+                            "- 第二条 `命令`",
+                        ].join("\n"),
+                        values: {repo: "https://github.com/wmy2981/demo"},
+                        labels: {repo: "示例仓库"},
+                    },
+                    {
+                        kind: "note",
+                        key: "plain-note",
+                        format: "plain",
+                        text: "**按纯文本保留**",
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        // 1. 描述行与富文本说明块均正确渲染且转义危险脚本
+        const root = panel.root!;
+        expect(root.querySelector(".siyuan-settings-panel__sub .b3-label__text strong")?.textContent).toBe("粗体");
+        expect(root.querySelector(".siyuan-settings-panel__sub .b3-label__text kbd")?.textContent).toBe("Ctrl");
+        const descLink = root.querySelector<HTMLAnchorElement>(".siyuan-settings-panel__sub .b3-label__text a")!;
+        expect(descLink.href).toBe("https://example.com/guide");
+
+        const switchRow = root.querySelector<HTMLElement>('[data-psp-row="rich-demo::highlight"]')!;
+        expect(switchRow.querySelector("mark")?.textContent).toBe("关键项");
+        expect(switchRow.innerHTML).not.toContain("<script>");
+
+        const richNote = root.querySelector<HTMLElement>('[data-psp-row="rich-demo::rich-note"]')!;
+        expect(richNote.querySelector('.callout[data-subtype="TIP"] .callout-title')?.textContent).toBe("使用提示");
+        expect(richNote.querySelectorAll("ul li").length).toBe(2);
+
+        const plainNote = root.querySelector<HTMLElement>('[data-psp-row="rich-demo::plain-note"]')!;
+        expect(plainNote.querySelector("strong")).toBeNull();
+        expect(plainNote.textContent).toContain("**按纯文本保留**");
+
+        // 2. 点击描述中的外链会触发 open-link 而不触发分组折叠或开关切换
+        const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+        descLink.click();
+        expect(openSpy).toHaveBeenCalledWith("https://example.com/guide", "_blank");
+        openSpy.mockRestore();
+
+        // 3. 全局搜索跨富文本标记匹配并安全高亮，清空后无残留
+        const searchInput = root.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "在线文档";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(root.querySelector("mark.siyuan-settings-panel__hit")?.textContent).toBe("在线文档");
+        searchInput.value = "";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(root.querySelector("mark.siyuan-settings-panel__hit")).toBeNull();
+
+        // 4. 运行时关闭 richText 会热重排为纯文本模式
+        panel.updateConfig({richText: false});
+        await flushMicrotasks();
+        expect(panel.root!.querySelector(".siyuan-settings-panel__sub .b3-label__text strong")).toBeNull();
+        expect(panel.root!.querySelector(".siyuan-settings-panel__sub .b3-label__text")?.textContent).toContain("**粗体**");
+
+        panel.dispose();
+    });
 });

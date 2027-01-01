@@ -236,11 +236,11 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 9. 只读说明块（支持 \n 分段、{变量} 替换、http(s) 自动链接、短写 labels 与配套 actions）
+    // 9. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
     {
         kind: "note",
         key: "about",
-        text: "当前版本：{version}\n项目地址：{repo}",
+        text: "当前版本：**{version}**\n项目地址：{repo}\n\n> [!TIP] 提示\n> 按下 <kbd>Ctrl</kbd>+<kbd>F</kbd> 可快速搜索设置。",
         values: {version: "1.0.0", repo: "https://github.com/wmy2981/demo"},
         labels: {repo: "wmy2981/demo"},
         actions: [
@@ -324,6 +324,7 @@ defineGroupItem({
 | `preheatLayer` | `true` | 弹窗入场前预热 GPU 图层，避免移动端拆层闪烁 |
 | `i18n` | 自动匹配 `window.siyuan.config.lang` | `{ locale, resolver, messages }` 语种覆盖、自定义解析器与局部文案覆写 |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式、`--psp-*` CSS 变量覆写、自定义 CSS 与额外面板/弹窗类名 |
+| `richText` | `true` | 是否默认启用展示型富文本渲染（对 `description` 与未显式指定 `format` 的 `note` 生效） |
 | `disableTextSelection` | `false` | 是否禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中） |
 | `logger` / `onError` / `onChange` | — | 实例级自定义日志器（详细日志输出开关由插件自行实现；未提供时默认仅输出 error）、错误回调与落盘变更回调 |
 | `onOpen` / `onClose` / `onRender` / `onTabChange` | — | 面板打开、关闭、渲染完成与页签切换的扩展生命周期钩子 |

@@ -63,7 +63,7 @@ export {
     type VersionRangeTarget,
 } from "./core/version";
 
-// 搜索纯逻辑
+// 搜索与展示型富文本纯逻辑
 export {
     fieldOf,
     highlightSegments,
@@ -76,6 +76,15 @@ export {
     type SearchIndex,
     type SearchRecord,
 } from "./core/search";
+export {
+    escapeHtml,
+    isSafeImageSrc,
+    isSafeLinkHref,
+    renderRichBlock,
+    renderRichInline,
+    stripRichText,
+    type RichTextOptions,
+} from "./core/rich-text";
 
 // 样式与国际化
 export {

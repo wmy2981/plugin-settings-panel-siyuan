@@ -315,9 +315,13 @@ export class PanelActions {
                     return;
                 }
             }
-            const anchor = target?.closest?.(`.${c.note} a[href]`) as HTMLAnchorElement | null | undefined;
+            const anchor = target?.closest?.(`.${c.note} a[href], .${c.richText} a[href]`) as
+                | HTMLAnchorElement
+                | null
+                | undefined;
             if (anchor && scope.contains(anchor)) {
                 event.preventDefault();
+                event.stopPropagation();
                 openExternalLink(anchor.href, event);
                 return;
             }

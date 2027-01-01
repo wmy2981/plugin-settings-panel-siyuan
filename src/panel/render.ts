@@ -89,6 +89,7 @@ export interface PanelRenderHost {
     isShowUnavailable(): boolean;
     isFlatEffective(): boolean;
     isMobileNewTabBarEnabled(): boolean;
+    isRichTextEnabled(): boolean;
     isTextSelectionDisabled(): boolean;
     isFrozen(): boolean;
     visibleItemsAll(): NormalizedSettingsItem[];
@@ -497,6 +498,7 @@ export class PanelRender {
                     label: this.collapse.collapseLabel(collapsed),
                 } :
                 undefined,
+            this.host.isRichTextEnabled(),
         ) + (collapsed ? markCollapsedChildRows(childrenHtml, c) : childrenHtml);
     }
 
@@ -576,6 +578,7 @@ export class PanelRender {
         isChild: boolean,
     ): string {
         const c = this.host.classes;
+        const richText = this.host.isRichTextEnabled();
         switch (field.kind) {
             case "switch":
                 return switchRowHtml(
@@ -587,6 +590,7 @@ export class PanelRender {
                     disabled,
                     isChild,
                     field.className,
+                    richText,
                 );
             case "select":
                 return selectRowHtml(
@@ -599,6 +603,7 @@ export class PanelRender {
                     disabled,
                     isChild,
                     field.className,
+                    richText,
                 );
             case "segmented":
                 return segmentedRowHtml(
@@ -613,13 +618,15 @@ export class PanelRender {
                         layout: field.layout ?? "block",
                         isChild,
                         className: field.className,
+                        richText,
                     },
                 );
-            case "note":
+            case "note": {
+                const noteFormat = field.format ?? (richText ? "rich" : "plain");
                 return noteRowHtml(
                     c,
                     bindKey(item.id, field.key),
-                    noteBodyHtml(this.host.t(field.text), field.values, field.labels),
+                    noteBodyHtml(c, this.host.t(field.text), field.values, field.labels, noteFormat),
                     (field.actions ?? [])
                         .map((action) =>
                             actionButtonHtml(
@@ -637,7 +644,9 @@ export class PanelRender {
                         .join(""),
                     isChild,
                     field.className,
+                    noteFormat === "rich",
                 );
+            }
             case "button":
                 return buttonRowHtml(
                     c,
@@ -653,6 +662,7 @@ export class PanelRender {
                         iconSvg: field.iconSvg,
                         isChild,
                         rowClassName: field.className,
+                        richText,
                     },
                 );
             case "number":
@@ -670,6 +680,7 @@ export class PanelRender {
                         disabled,
                         isChild,
                         className: field.className,
+                        richText,
                     },
                 );
             case "slider": {
@@ -689,6 +700,7 @@ export class PanelRender {
                         showValue: field.showValue,
                         isChild,
                         className: field.className,
+                        richText,
                     },
                 );
             }
@@ -704,6 +716,7 @@ export class PanelRender {
                         disabled,
                         isChild,
                         className: field.className,
+                        richText,
                     },
                 );
             case "textarea":
@@ -719,6 +732,7 @@ export class PanelRender {
                         rows: field.rows,
                         isChild,
                         className: field.className,
+                        richText,
                     },
                 );
             case "custom":
@@ -728,6 +742,7 @@ export class PanelRender {
                     layout: field.layout ?? "row",
                     isChild,
                     className: field.className,
+                    richText,
                 });
         }
     }

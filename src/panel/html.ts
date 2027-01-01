@@ -1,20 +1,14 @@
 /**
  * 思源原生风格的面板 HTML 基元构造器（支持分组主行/缩进子行与独立顶层行）。
  */
+import {
+    escapeHtml,
+    renderRichBlock,
+    renderRichInline,
+} from "../core/rich-text";
 import type {PanelClasses} from "./classes";
 
-const HTML_ESCAPES: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-};
-
-const HTML_ESCAPE_PATTERN = /[&"'<>]/g;
-
-export const escapeHtml = (value: string): string =>
-    value.replace(HTML_ESCAPE_PATTERN, (char) => HTML_ESCAPES[char]);
+export {escapeHtml};
 
 const extraClass = (className?: string): string => {
     const trimmed = className?.trim();
@@ -49,9 +43,18 @@ export interface ActionButtonOptions {
     className?: string;
 }
 
-export const mainHtml = (title: string, description?: string): string =>
+export const mainHtml = (
+    c: PanelClasses,
+    title: string,
+    description?: string,
+    richText = true,
+): string =>
     `<div class="fn__flex-1 config-item__main"><div class="config-name">${escapeHtml(title)}</div>${
-        description ? `<div class="b3-label__text">${escapeHtml(description)}</div>` : ""
+        description ?
+            `<div class="b3-label__text${richText ? ` ${c.richText}` : ""}">${
+                richText ? renderRichInline(description) : escapeHtml(description)
+            }</div>` :
+            ""
     }</div>`;
 
 export const markLastChildRow = (rowsHtml: string, c: PanelClasses): string => {
@@ -191,6 +194,7 @@ export const subtitleRowHtml = (
     description?: string,
     control?: {key: string; html: string; toggles?: boolean;},
     collapse?: SubtitleCollapseOptions,
+    richText = true,
 ): string => {
     const collapseButton = collapse ?
         `<button class="${c.collapseBtn}" type="button" data-psp-collapse-toggle="${
@@ -199,13 +203,16 @@ export const subtitleRowHtml = (
             escapeHtml(collapse.label)
         }"><svg aria-hidden="true"><use xlink:href="#iconRight"></use></svg></button>` :
         "";
+    const descHtml = description ?
+        `<div class="b3-label__text${richText ? ` ${c.richText}` : ""}">${
+            richText ? renderRichInline(description) : escapeHtml(description)
+        }</div>` :
+        "";
     const main = collapse ?
         `<div class="fn__flex-1 config-item__main"><div class="${c.titleRow}"><div class="config-name">${
             escapeHtml(title)
-        }</div>${collapseButton}</div>${
-            description ? `<div class="b3-label__text">${escapeHtml(description)}</div>` : ""
-        }</div>` :
-        mainHtml(title, description);
+        }</div>${collapseButton}</div>${descHtml}</div>` :
+        mainHtml(c, title, description, richText);
     const collapseClasses = collapse ?
         ` ${c.collapsibleSub}${collapse.collapsed ? ` ${c.collapsedSub}` : ""}` :
         "";
@@ -243,11 +250,12 @@ export const switchRowHtml = (
     disabled = false,
     isChild = true,
     className?: string,
+    richText = true,
 ): string =>
     `<label class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.interactiveRow}${extraClass(className)}" data-psp-row="${
         escapeHtml(key)
     }">
-    ${mainHtml(title, description)}
+    ${mainHtml(c, title, description, richText)}
     <span class="fn__space"></span>
     ${switchControlHtml(key, title, checked, disabled)}
 </label>`;
@@ -300,23 +308,25 @@ export const segmentedRowHtml = (
         layout?: "row" | "block";
         isChild?: boolean;
         className?: string;
+        richText?: boolean;
     } = {},
 ): string => {
     const control = segmentedControlHtml(c, key, title, options, current, rowOptions.disabled);
     const isChild = rowOptions.isChild !== false;
+    const richText = rowOptions.richText !== false;
     const extra = extraClass(rowOptions.className);
     if ((rowOptions.layout ?? "block") === "block") {
         return `<div class="b3-label config-item${childCls(c, isChild)} ${c.segmentedRow} ${c.segmentedBlock}${extra}" data-psp-row="${
             escapeHtml(key)
         }">
-    ${mainHtml(title, rowOptions.description)}
+    ${mainHtml(c, title, rowOptions.description, richText)}
     ${control}
 </div>`;
     }
     return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.segmentedRow}${extra}" data-psp-row="${
         escapeHtml(key)
     }">
-    ${mainHtml(title, rowOptions.description)}
+    ${mainHtml(c, title, rowOptions.description, richText)}
     <span class="fn__space"></span>
     ${control}
 </div>`;
@@ -332,9 +342,10 @@ export const selectRowHtml = (
     disabled = false,
     isChild = true,
     className?: string,
+    richText = true,
 ): string =>
     `<div class="fn__flex b3-label config-item${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
-    ${mainHtml(title, description)}
+    ${mainHtml(c, title, description, richText)}
     <span class="fn__space"></span>
     ${selectControlHtml(key, options, current, disabled)}
 </div>`;
@@ -381,12 +392,13 @@ export const sliderRowHtml = (
         description?: string;
         isChild?: boolean;
         className?: string;
+        richText?: boolean;
     },
 ): string =>
     `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.sliderRow}${
         extraClass(options.className)
     }" data-psp-row="${escapeHtml(key)}">
-    ${mainHtml(title, options.description)}
+    ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
     ${sliderControlHtml(c, key, title, value, options)}
 </div>`;
@@ -405,6 +417,7 @@ export const numberRowHtml = (
         disabled?: boolean;
         isChild?: boolean;
         className?: string;
+        richText?: boolean;
     } = {},
 ): string => {
     const input = `<input class="b3-text-field ${options.unit ? "fn__flex-1" : "fn__flex-center fn__size200"}"
@@ -420,7 +433,7 @@ export const numberRowHtml = (
     return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${
         escapeHtml(key)
     }">
-    ${mainHtml(title, options.description)}
+    ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
     ${control}
 </div>`;
@@ -431,12 +444,19 @@ export const textRowHtml = (
     key: string,
     title: string,
     value: string,
-    options: {placeholder?: string; description?: string; disabled?: boolean; isChild?: boolean; className?: string;} = {},
+    options: {
+        placeholder?: string;
+        description?: string;
+        disabled?: boolean;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    } = {},
 ): string =>
     `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${
         escapeHtml(key)
     }">
-    ${mainHtml(title, options.description)}
+    ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
     <input class="b3-text-field fn__flex-center fn__size200" type="text" data-psp-text="${escapeHtml(key)}"
     spellcheck="false" value="${escapeHtml(value)}"${
@@ -456,12 +476,13 @@ export const textareaRowHtml = (
         rows?: number;
         isChild?: boolean;
         className?: string;
+        richText?: boolean;
     } = {},
 ): string =>
     `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${
         escapeHtml(key)
     }">
-    ${mainHtml(title, options.description)}
+    ${mainHtml(c, title, options.description, options.richText !== false)}
     <textarea class="b3-text-field fn__block ${c.textarea}" data-psp-textarea="${escapeHtml(key)}"
     rows="${options.rows ?? 6}" spellcheck="false"${
         options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
@@ -492,7 +513,12 @@ export const buttonRowHtml = (
     key: string,
     title: string,
     label: string,
-    options: ActionButtonOptions & {description?: string; isChild?: boolean; rowClassName?: string;} = {},
+    options: ActionButtonOptions & {
+        description?: string;
+        isChild?: boolean;
+        rowClassName?: string;
+        richText?: boolean;
+    } = {},
 ): string => {
     const button = options.appearance === "block" ?
         actionButtonHtml(key, label, {...options, className: "fn__block"}) :
@@ -503,30 +529,25 @@ export const buttonRowHtml = (
     return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.rowClassName)}" data-psp-row="${
         escapeHtml(key)
     }">
-    ${mainHtml(title, options.description)}
+    ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
     ${control}
 </div>`;
 };
 
 export const noteBodyHtml = (
+    c: PanelClasses,
     text: string,
     values: Record<string, string> = {},
     labels: Record<string, string> = {},
+    format: "rich" | "plain" = "rich",
 ): string =>
-    escapeHtml(text).replace(/\{(\w+)\}/g, (placeholder: string, name: string) => {
-        const value = values[name];
-        if (typeof value !== "string") {
-            return placeholder;
-        }
-        const safe = escapeHtml(value);
-        return /^https?:\/\//i.test(value) ?
-            `<a href="${safe}" target="_blank" rel="noopener noreferrer">${escapeHtml(labels[name] ?? value)}</a>` :
-            safe;
-    }).split("\n")
-        .filter((line) => line.trim() !== "")
-        .map((line) => `<div class="b3-label__text">${line}</div>`)
-        .join("");
+    renderRichBlock(text, {
+        values,
+        labels,
+        format,
+        tableWrapperClass: c.richTable,
+    });
 
 export const noteRowHtml = (
     c: PanelClasses,
@@ -535,9 +556,10 @@ export const noteRowHtml = (
     actionsHtml = "",
     isChild = true,
     className?: string,
+    richText = true,
 ): string =>
     `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
-    <div class="${c.noteBody}">${bodyHtml}</div>${
+    <div class="${c.noteBody}${richText ? ` ${c.richText}` : ""}">${bodyHtml}</div>${
         actionsHtml ? `<div class="${c.noteActions}">${actionsHtml}</div>` : ""
     }
 </div>`;
@@ -551,6 +573,7 @@ export const customRowHtml = (
         layout?: "row" | "block";
         isChild?: boolean;
         className?: string;
+        richText?: boolean;
     } = {},
 ): string => {
     const escapedKey = escapeHtml(key);
@@ -561,7 +584,7 @@ export const customRowHtml = (
 </div>`;
     }
     return `<div class="fn__flex b3-label config-item ${c.customRow}${childCls(c, options.isChild !== false)}${extra}" data-psp-row="${escapedKey}" data-psp-custom="${escapedKey}">
-    ${mainHtml(options.title ?? "", options.description)}
+    ${mainHtml(c, options.title ?? "", options.description, options.richText !== false)}
     <span class="fn__space"></span>
     <div class="${c.customSlot}" data-psp-custom-slot="${escapedKey}"></div>
 </div>`;

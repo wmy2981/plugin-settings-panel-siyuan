@@ -105,6 +105,8 @@ export interface PanelClasses {
     readonly note: string;
     readonly noteBody: string;
     readonly noteActions: string;
+    readonly richText: string;
+    readonly richTable: string;
     readonly textareaRow: string;
     readonly textarea: string;
     readonly segmentedRow: string;
@@ -360,6 +362,8 @@ export type SettingField =
         text: string;
         values?: Record<string, string>;
         labels?: Record<string, string>;
+        /** 渲染模式：`"rich"`（默认，启用安全富文本排版）或 `"plain"`（仅纯文本与占位符链接）。 */
+        format?: "rich" | "plain";
         actions?: NoteAction[];
         className?: string;
     }
@@ -667,6 +671,8 @@ export interface SettingsPanelConfig {
     i18n?: PanelI18nOptions;
     /** 样式与隔离配置。 */
     style?: PanelStyleOptions;
+    /** 是否默认启用展示型富文本渲染（对 `description` 与未显式指定 `format` 的 `note` 生效，默认 `true`）。 */
+    richText?: boolean;
     /** 是否禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中，默认 `false`）。 */
     disableTextSelection?: boolean;
     /** 自定义日志器（详细日志输出开关由插件自行实现并注入；未提供时默认仅输出 error）。 */

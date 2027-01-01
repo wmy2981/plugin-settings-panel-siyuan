@@ -76,6 +76,8 @@ export const createPanelClasses = (classPrefix?: string): PanelClasses => {
         note: `${p}__note`,
         noteBody: `${p}__note-body`,
         noteActions: `${p}__note-actions`,
+        richText: `${p}__rich-text`,
+        richTable: `${p}__rich-table`,
         textareaRow: `${p}__textarea-row`,
         textarea: `${p}__textarea`,
         segmentedRow: `${p}__segmented-row`,

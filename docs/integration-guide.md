@@ -236,11 +236,11 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 9. Read-only note block (supports \n paragraphs, {var} placeholders, auto http(s) links, short labels, and paired actions)
+    // 9. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
     {
         kind: "note",
         key: "about",
-        text: "Version: {version}\nRepository: {repo}",
+        text: "Version: **{version}**\nRepository: {repo}\n\n> [!TIP] Tip\n> Press <kbd>Ctrl</kbd>+<kbd>F</kbd> to search settings.",
         values: {version: "1.0.0", repo: "https://github.com/wmy2981/demo"},
         labels: {repo: "wmy2981/demo"},
         actions: [
@@ -324,6 +324,7 @@ defineGroupItem({
 | `preheatLayer` | `true` | Preheat GPU layer before dialog entry to prevent mobile flicker |
 | `i18n` | Auto-matched from `window.siyuan.config.lang` | `{ locale, resolver, messages }` locale override, custom resolver, and partial message overrides |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, `--psp-*` CSS variable overrides, extra CSS, and custom root/dialog classes |
+| `richText` | `true` | Enable safe display rich-text rendering for `description`s and `note` blocks (unless a `note` sets `format: "plain"`) |
 | `disableTextSelection` | `false` | Disable accidental text selection inside the panel (inputs, textareas, and editable fields stay selectable) |
 | `logger` / `onError` / `onChange` | — | Custom instance-scoped logger (plugins manage verbose logging themselves; errors still log by default), error callback, and persisted change hook |
 | `onOpen` / `onClose` / `onRender` / `onTabChange` | — | Lifecycle & extension hooks invoked when the panel opens, closes, finishes rendering, or switches tabs |

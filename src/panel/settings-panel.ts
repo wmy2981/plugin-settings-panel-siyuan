@@ -137,6 +137,7 @@ interface ResolvedConfig {
     styleVars: Record<string, string>;
     styleClassName: string;
     dialogClassName: string;
+    richText: boolean;
     disableTextSelection: boolean;
     onChange?: (itemId: string, config: ItemConfig) => void;
     onOpen?: (context: PanelLifecycleContext) => void;
@@ -208,6 +209,7 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
         styleVars: options.style?.vars ? {...options.style.vars} : {},
         styleClassName: options.style?.className ?? "",
         dialogClassName: options.style?.dialogClassName ?? "",
+        richText: options.richText !== false,
         disableTextSelection: options.disableTextSelection === true,
         onChange: options.onChange,
         onOpen: options.onOpen,
@@ -429,6 +431,10 @@ export class SettingsPanel {
 
     isSwipeEnabled(): boolean {
         return this.config.mobileNewTabBar && this.config.mobileSwipeToSwitch;
+    }
+
+    isRichTextEnabled(): boolean {
+        return this.config.richText;
     }
 
     isTextSelectionDisabled(): boolean {
@@ -877,6 +883,10 @@ export class SettingsPanel {
             if (this.dialog) {
                 this.applyCustomStyles();
             }
+        }
+        if (patch.richText !== undefined && patch.richText !== this.config.richText) {
+            this.config.richText = patch.richText;
+            needRerender = true;
         }
         if (patch.disableTextSelection !== undefined) {
             this.setDisableTextSelection(patch.disableTextSelection);
