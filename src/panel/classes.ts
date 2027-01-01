@@ -139,3 +139,4 @@ export const createPanelClasses = (classPrefix?: string): PanelClasses => {
 export const SCOPE_ATTR = "data-psp-scope";
 export const DIALOG_SCOPE_ATTR = "data-psp-dialog-scope";
 export const TABBAR_HEIGHT_VAR = "--psp-tabbar-height";
+export const MOBILE_VIEWS_MIN_HEIGHT_VAR = "--psp-mobile-views-min-height";

@@ -15,6 +15,10 @@ import type {
     PanelLogger,
 } from "../types";
 import type {PanelClasses} from "./classes";
+import {
+    alignMobileScrollAfterTabSwitch,
+    computeMobileStickyThreshold,
+} from "./layout";
 
 const EDGE_TOLERANCE = 1;
 const TAB_BAR_SCROLL_RATIO = 0.7;
@@ -213,6 +217,17 @@ export class PanelTabs {
         }
         this.host.cancelSwipe?.();
         const previousId = this.currentTab;
+        const mobile = isMobileFrontend();
+        const c = this.host.classes;
+        const scrollContainer = mobile ? root.querySelector<HTMLElement>(".b3-dialog__content") : null;
+        const stickyThreshold = mobile && previousId && previousId !== id ?
+            computeMobileStickyThreshold(
+                root.querySelector<HTMLElement>(`.${c.panes}`),
+                root.querySelector<HTMLElement>(`.${c.mobile} > .layout-tab-bar`),
+                scrollContainer,
+                c,
+            ) :
+            undefined;
         const tabItems = [...root.querySelectorAll<HTMLElement>("[data-psp-tab]")];
         const prevIndex = previousId ? tabItems.findIndex((item) => item.dataset.pspTab === previousId) : -1;
         const nextIndex = tabItems.findIndex((item) => item.dataset.pspTab === id);
@@ -225,12 +240,15 @@ export class PanelTabs {
                 targetPane = pane;
             }
         });
+        if (stickyThreshold !== undefined) {
+            alignMobileScrollAfterTabSwitch(scrollContainer, stickyThreshold);
+        }
         this.currentTab = id;
         this.lastTab = id;
         const shouldAnimate = Boolean(options.animate) && !this.prefersReducedMotion(root.ownerDocument);
         if (
             shouldAnimate &&
-            isMobileFrontend() &&
+            mobile &&
             this.host.isMobileNewTabBarEnabled() &&
             targetPane &&
             prevIndex >= 0 &&

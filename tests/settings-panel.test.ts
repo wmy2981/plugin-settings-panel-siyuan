@@ -685,4 +685,53 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain("scrollbar-gutter: stable;");
         expect(css).toContain("scrollbar-gutter: auto;");
     });
+
+    it("keeps mobile search collapsible on short tabs and preserves tucked scroll on tab switch", async () => {
+        mockState.frontend = "mobile";
+        const {plugin} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const root = panel.root!;
+        const content = root.querySelector<HTMLElement>(".b3-dialog__content")!;
+        const panelEl = root.querySelector<HTMLElement>(".siyuan-settings-panel")!;
+        const search = root.querySelector<HTMLElement>(".siyuan-settings-panel__search")!;
+        const tabBar = root.querySelector<HTMLElement>(".layout-tab-bar")!;
+        const panes = root.querySelector<HTMLElement>(".siyuan-settings-panel__panes")!;
+
+        Object.defineProperty(content, "clientHeight", {configurable: true, value: 640});
+        Object.defineProperty(search, "offsetHeight", {configurable: true, value: 48});
+        Object.defineProperty(tabBar, "offsetHeight", {configurable: true, value: 42});
+        content.getBoundingClientRect = () => ({top: 0, height: 640} as DOMRect);
+        tabBar.getBoundingClientRect = () => ({top: Math.max(0, 48 - content.scrollTop), height: 42} as DOMRect);
+        panes.getBoundingClientRect = () => ({top: 90 - content.scrollTop, height: 120} as DOMRect);
+
+        // 触发视口尺寸变化同步最小高度：640 - 42 = 598px（允许未满屏时向上滚动收起搜索框）
+        window.dispatchEvent(new Event("resize"));
+        expect(panelEl.style.getPropertyValue("--psp-mobile-views-min-height")).toBe("598px");
+
+        // 模拟深滚后切页，滚动位置应停留在搜索框恰好收起的吸顶临界点 48px，而非跳回 0 突现搜索框
+        content.scrollTop = 260;
+        panel.activateTab("editor");
+        expect(content.scrollTop).toBe(48);
+
+        // 停用搜索后清除收起占位高度
+        panel.setSearchEnabled(false);
+        expect(panelEl.style.getPropertyValue("--psp-mobile-views-min-height")).toBe("");
+
+        // 重新启用搜索后恢复收起占位高度
+        panel.setSearchEnabled(true);
+        expect(panelEl.style.getPropertyValue("--psp-mobile-views-min-height")).toBe("598px");
+
+        panel.dispose();
+    });
 });

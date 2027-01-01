@@ -4,6 +4,10 @@
 import {isMobileFrontend} from "../core/frontend";
 import type {PanelLogger} from "../types";
 import type {PanelClasses} from "./classes";
+import {
+    alignMobileScrollAfterTabSwitch,
+    computeMobileStickyThreshold,
+} from "./layout";
 
 const LOCK_DISTANCE = 5;
 const VERTICAL_LOCK_DISTANCE = 8;
@@ -132,26 +136,6 @@ const shouldIgnoreTouchTarget = (target: EventTarget | null, boundary: HTMLEleme
     return false;
 };
 
-const computeStickyThreshold = (
-    panes: HTMLElement,
-    tabBar: HTMLElement | null,
-    scrollContainer: HTMLElement | null,
-    c: PanelClasses,
-): number => {
-    if (!scrollContainer) {
-        return 0;
-    }
-    const panesRect = panes.getBoundingClientRect();
-    const containerRect = scrollContainer.getBoundingClientRect();
-    const tabBarHeight = tabBar ? (tabBar.getBoundingClientRect().height || tabBar.offsetHeight) : 0;
-    if (panesRect.height > 0 || containerRect.height > 0) {
-        const panesTop = Math.max(0, Math.round(panesRect.top - containerRect.top + scrollContainer.scrollTop));
-        return Math.max(0, Math.round(panesTop - tabBarHeight));
-    }
-    const search = scrollContainer.querySelector<HTMLElement>(`.${c.search}`);
-    return search && !search.classList.contains("fn__none") ? search.offsetHeight : 0;
-};
-
 const measureHeight = (element: HTMLElement): number =>
     Math.max(element.offsetHeight, element.scrollHeight, Math.round(element.getBoundingClientRect().height));
 
@@ -253,7 +237,7 @@ export class PanelSwipe {
         const now = Date.now();
         const scrollContainer = root.querySelector<HTMLElement>(".b3-dialog__content");
         const tabBar = root.querySelector<HTMLElement>(`.${c.mobile} > .layout-tab-bar`);
-        const stickyThreshold = computeStickyThreshold(panes, tabBar, scrollContainer, c);
+        const stickyThreshold = computeMobileStickyThreshold(panes, tabBar, scrollContainer, c);
         const stickyOffset = scrollContainer ? Math.max(0, scrollContainer.scrollTop - stickyThreshold) : 0;
         const width = panes.clientWidth || surface.clientWidth || root.clientWidth || 320;
         this.drag = {
@@ -572,11 +556,6 @@ export class PanelSwipe {
     }
 
     private alignScrollAfterCommit(scrollContainer: HTMLElement | null, stickyThreshold: number): void {
-        if (!scrollContainer) {
-            return;
-        }
-        if (scrollContainer.scrollTop > stickyThreshold) {
-            scrollContainer.scrollTop = stickyThreshold;
-        }
+        alignMobileScrollAfterTabSwitch(scrollContainer, stickyThreshold);
     }
 }

@@ -6,6 +6,7 @@
  */
 import {
     DIALOG_SCOPE_ATTR,
+    MOBILE_VIEWS_MIN_HEIGHT_VAR,
     SCOPE_ATTR,
     TABBAR_HEIGHT_VAR,
     type PanelClasses,
@@ -306,6 +307,9 @@ ${R}.${c.mobile} > .${c.views} {
     position: static;
     flex: 0 0 auto;
     overflow: visible;
+}
+${R}.${c.mobile}:not(.${c.searchActive}) > .${c.views} {
+    min-height: var(${MOBILE_VIEWS_MIN_HEIGHT_VAR}, 0px);
 }
 ${R}.${c.mobile} > .${c.views} > .${c.panes} {
     position: static;

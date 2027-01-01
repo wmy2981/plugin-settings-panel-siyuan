@@ -1003,6 +1003,9 @@ export class SettingsPanel {
         this.search.bind(panel);
         this.applySearchAvailability();
         this.collapse.syncCollapseActionButtons();
+        if (isMobileFrontend()) {
+            this.layoutManager.refreshMobileLayout();
+        }
     }
 
     private applySearchAvailability(): void {
@@ -1019,6 +1022,9 @@ export class SettingsPanel {
             }
             this.search.updateSearch("");
         }
+        if (isMobileFrontend()) {
+            this.layoutManager.syncMobileSearchCollapseSpace();
+        }
     }
 
     private applyMobileTabBarStyle(): void {
@@ -1032,6 +1038,9 @@ export class SettingsPanel {
         }
         panel.classList.toggle(this.classes.mobileNewTabBar, enabled);
         this.tabs.refreshTabBarEdges();
+        if (isMobileFrontend()) {
+            this.layoutManager.syncMobileSearchCollapseSpace();
+        }
     }
 
     private applyPanelLayout(): void {
