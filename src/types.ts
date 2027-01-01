@@ -362,7 +362,7 @@ export interface PanelDesktopLayoutOptions {
 
 /** 移动端交互配置。 */
 export interface PanelMobileOptions {
-    /** 是否启用新版移动端页签交互（默认 `false`）。 */
+    /** 是否启用新版移动端页签交互（默认 `true`）。 */
     newTabBar?: boolean;
     /** 开启新版页签交互时是否启用内容区左右滑动切页（默认 `true`）。 */
     swipeToSwitch?: boolean;

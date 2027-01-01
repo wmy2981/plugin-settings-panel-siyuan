@@ -264,7 +264,7 @@ defineGroupItem({
 | `windowMode` | `"follow"` | 打开方式：`"follow"`（跟随思源设置）/ `"window"` / `"dialog"` |
 | `windowDialogTimeoutMs` / `windowDialogPollMs` | `30000` / `50` | 独立窗口模式下等待宿主建出对话框的超时与轮询间隔（ms） |
 | `desktopLayout` | `{ maxWidth: 900, minWidth: 280, narrowBreakpoint: 750, narrowGutter: 24, wideGutter: 48, viewportPollMs: 250 }` | 桌面端弹窗宽度策略与视口轮询间隔（设为 `0` 关闭轮询） |
-| `mobile.newTabBar` | `false` | 是否启用新版移动端页签栏（自适应宽度、更强渐隐、左右箭头） |
+| `mobile.newTabBar` | `true` | 是否启用新版移动端页签栏（自适应宽度、更强渐隐、左右箭头） |
 | `mobile.swipeToSwitch` | `true` | 开启新版移动端页签时是否启用内容区左右滑动切页 |
 | `mobile.preventInputAutoFocus` | `true` | 移动端打开面板时是否拦截自动聚焦输入框，防止顶起软键盘 |
 | `search` | `true` | `boolean` 或 `{ enabled, shortcuts: { find, slash, escape }, locales }` |

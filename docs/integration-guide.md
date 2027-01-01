@@ -264,7 +264,7 @@ defineGroupItem({
 | `windowMode` | `"follow"` | Open mode: `"follow"` (follow SiYuan setting) / `"window"` / `"dialog"` |
 | `windowDialogTimeoutMs` / `windowDialogPollMs` | `30000` / `50` | Timeout and polling interval (ms) while waiting for a detached window dialog |
 | `desktopLayout` | `{ maxWidth: 900, minWidth: 280, narrowBreakpoint: 750, narrowGutter: 24, wideGutter: 48, viewportPollMs: 250 }` | Desktop dialog width sizing and viewport polling interval (`0` disables polling) |
-| `mobile.newTabBar` | `false` | Enable the new mobile tab bar (content-sized tabs, wider edge fade, quick-scroll arrows) |
+| `mobile.newTabBar` | `true` | Enable the new mobile tab bar (content-sized tabs, wider edge fade, quick-scroll arrows) |
 | `mobile.swipeToSwitch` | `true` | Enable horizontal swipe-to-switch panes when `mobile.newTabBar` is active |
 | `mobile.preventInputAutoFocus` | `true` | Suppress programmatic input focus during mobile open to avoid popping the soft keyboard |
 | `search` | `true` | `boolean` or `{ enabled, shortcuts: { find, slash, escape }, locales }` |

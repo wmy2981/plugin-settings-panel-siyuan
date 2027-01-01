@@ -233,7 +233,7 @@ export const createPanelSettingsItems = (
                     key: "enabled",
                     title: "common.enabled",
                     description: "feature.mobileNewTabBar.enabledTip",
-                    default: defaults.mobileNewTabBar ?? false,
+                    default: defaults.mobileNewTabBar ?? true,
                 },
             ],
         });
@@ -299,7 +299,7 @@ export const createPanelSettingsItems = (
         }
         if (include.has("mobileNewTabBar")) {
             watch(ids.mobileNewTabBar, () => {
-                panel.setMobileNewTabBar(store.get(ids.mobileNewTabBar).enabled === true);
+                panel.setMobileNewTabBar(store.get(ids.mobileNewTabBar).enabled !== false);
             });
         }
         if (include.has("showUnavailable")) {

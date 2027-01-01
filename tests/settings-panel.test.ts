@@ -618,13 +618,21 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const root = panel.root!;
         expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--mobile"))
             .toBe(true);
+        // 新版移动端页签交互默认开启
         expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--mobile-new-tabbar"))
-            .toBe(false);
+            .toBe(true);
 
-        // 在面板中开启新版移动端页签交互，实时加类
+        // 在面板中关闭再重新开启新版移动端页签交互，实时同步类名
         const mobileSwitch = root.querySelector<HTMLInputElement>(
             `[data-psp-switch="${builtin.ids.mobileNewTabBar}::enabled"]`,
         )!;
+        expect(mobileSwitch.checked).toBe(true);
+        mobileSwitch.checked = false;
+        mobileSwitch.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--mobile-new-tabbar"))
+            .toBe(false);
+
         mobileSwitch.checked = true;
         mobileSwitch.dispatchEvent(new Event("change", {bubbles: true}));
         await flushMicrotasks();

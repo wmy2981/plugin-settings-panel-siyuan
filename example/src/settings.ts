@@ -191,7 +191,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             collapse: "expanded",
             layout: "tabs",
             windowMode: "follow",
-            mobileNewTabBar: false,
+            mobileNewTabBar: true,
             showUnavailable: false,
         },
     });

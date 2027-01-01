@@ -171,7 +171,7 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
             wideGutter: options.desktopLayout?.wideGutter ?? 48,
             viewportPollMs: options.desktopLayout?.viewportPollMs ?? 250,
         },
-        mobileNewTabBar: options.mobile?.newTabBar === true,
+        mobileNewTabBar: options.mobile?.newTabBar !== false,
         mobileSwipeToSwitch: options.mobile?.swipeToSwitch !== false,
         mobilePreventInputAutoFocus: options.mobile?.preventInputAutoFocus !== false,
         searchEnabled: options.search === false ? false : (searchObj?.enabled !== false),
