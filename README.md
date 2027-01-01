@@ -59,7 +59,7 @@ export default class MyPlugin extends Plugin {
 
         const builtin = createPanelSettingsItems({
             category: "panel",
-            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable", "disableTextSelection"],
         });
 
         const items: SettingsItemInput[] = [

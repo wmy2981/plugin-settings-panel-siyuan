@@ -73,6 +73,7 @@ export interface PanelRenderHost {
     isShowUnavailable(): boolean;
     isFlatEffective(): boolean;
     isMobileNewTabBarEnabled(): boolean;
+    isTextSelectionDisabled(): boolean;
     visibleItemsAll(): NormalizedSettingsItem[];
     visibleItems(category: string): NormalizedSettingsItem[];
     unavailableItemsAll(): NormalizedSettingsItem[];
@@ -104,6 +105,7 @@ export class PanelRender {
         panel.classList.toggle(c.showUnavailable, showUnavailable);
         panel.classList.toggle(c.collapseDisabled, !this.collapse.store.isEnabled());
         panel.classList.toggle(c.mobileNewTabBar, mobile && this.host.isMobileNewTabBarEnabled());
+        panel.classList.toggle(c.noSelect, this.host.isTextSelectionDisabled());
 
         const tabs: RenderedTab[] = [];
         const panes: string[] = [];

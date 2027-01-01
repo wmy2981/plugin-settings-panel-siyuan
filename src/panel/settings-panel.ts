@@ -127,6 +127,7 @@ interface ResolvedConfig {
     preheatLayer: boolean;
     injectCss: boolean;
     customCss: string;
+    disableTextSelection: boolean;
     onChange?: (itemId: string, config: ItemConfig) => void;
 }
 
@@ -190,6 +191,7 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
         preheatLayer: options.preheatLayer !== false,
         injectCss: options.style?.injectCss !== false,
         customCss: options.style?.customCss ?? "",
+        disableTextSelection: options.disableTextSelection === true,
         onChange: options.onChange,
     };
 };
@@ -384,6 +386,10 @@ export class SettingsPanel {
         return this.config.mobileNewTabBar && this.config.mobileSwipeToSwitch;
     }
 
+    isTextSelectionDisabled(): boolean {
+        return this.config.disableTextSelection;
+    }
+
     isFrozen(): boolean {
         return this.edits.isFrozen;
     }
@@ -565,6 +571,18 @@ export class SettingsPanel {
         }
         this.config.mobileNewTabBar = enabled;
         this.applyMobileTabBarStyle();
+    }
+
+    /** 启用或禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中）。 */
+    setDisableTextSelection(disabled: boolean): void {
+        if (this.config.disableTextSelection === disabled) {
+            return;
+        }
+        this.config.disableTextSelection = disabled;
+        this.root?.querySelector<HTMLElement>(`.${this.classes.root}`)?.classList.toggle(
+            this.classes.noSelect,
+            disabled,
+        );
     }
 
     /** 启用或禁用不可用条目灰显，打开状态下立即显隐并按需读取磁盘旧值。 */
@@ -752,6 +770,9 @@ export class SettingsPanel {
                 this.config.customCss = patch.style.customCss;
                 needCssRefresh = true;
             }
+        }
+        if (patch.disableTextSelection !== undefined) {
+            this.setDisableTextSelection(patch.disableTextSelection);
         }
         if (patch.onError !== undefined) {
             this.reporter.setOnError(patch.onError);

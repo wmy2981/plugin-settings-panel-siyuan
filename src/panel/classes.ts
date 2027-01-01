@@ -12,6 +12,7 @@ export interface PanelClasses {
     readonly searchActive: string;
     readonly showUnavailable: string;
     readonly collapseDisabled: string;
+    readonly noSelect: string;
     readonly side: string;
     readonly tabs: string;
     readonly tab: string;
@@ -85,6 +86,7 @@ export const createPanelClasses = (classPrefix?: string): PanelClasses => {
         searchActive: `${p}--search`,
         showUnavailable: `${p}--show-unavailable`,
         collapseDisabled: `${p}--collapse-disabled`,
+        noSelect: `${p}--no-select`,
         side: `${p}__side`,
         tabs: `${p}__tabs`,
         tab: `${p}__tab`,

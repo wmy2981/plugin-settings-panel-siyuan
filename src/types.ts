@@ -438,6 +438,8 @@ export interface SettingsPanelConfig {
     i18n?: PanelI18nOptions;
     /** 样式与隔离配置。 */
     style?: PanelStyleOptions;
+    /** 是否禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中，默认 `false`）。 */
+    disableTextSelection?: boolean;
     /** 自定义日志器（详细日志输出开关由插件自行实现并注入；未提供时默认仅输出 error）。 */
     logger?: PanelLogger;
     /** 错误回调（默认同时通过独立窗口安全 toast 提示用户）。 */

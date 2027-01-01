@@ -185,7 +185,15 @@ export interface ExampleSettingsBundle {
 export function createExampleSettings(resolveDynamicScopes: () => SettingOption[]): ExampleSettingsBundle {
     const builtin = createPanelSettingsItems({
         category: "panel",
-        include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+        include: [
+            "search",
+            "collapse",
+            "layout",
+            "windowMode",
+            "mobileNewTabBar",
+            "showUnavailable",
+            "disableTextSelection",
+        ],
         defaults: {
             search: true,
             collapse: "expanded",
@@ -193,6 +201,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             windowMode: "follow",
             mobileNewTabBar: true,
             showUnavailable: false,
+            disableTextSelection: false,
         },
     });
 

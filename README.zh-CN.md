@@ -60,7 +60,7 @@ export default class MyPlugin extends Plugin {
         // 可选：把面板自身功能按需暴露给终端用户
         const builtin = createPanelSettingsItems({
             category: "panel",
-            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable", "disableTextSelection"],
         });
 
         const items: SettingsItemInput[] = [

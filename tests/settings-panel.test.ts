@@ -742,4 +742,49 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("supports disableTextSelection option, runtime toggle, CSS input exception, and builtin switch", async () => {
+        const {plugin} = createMemoryPlugin();
+        const builtin = createPanelSettingsItems({
+            category: "plugin",
+            include: ["disableTextSelection"],
+        });
+        const items: SettingsItemInput[] = [...createBaseItems(), ...builtin.items];
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        const unbind = builtin.bind(panel, store);
+        panel.open();
+
+        const panelEl = panel.root!.querySelector<HTMLElement>(".siyuan-settings-panel")!;
+        expect(panel.isTextSelectionDisabled()).toBe(false);
+        expect(panelEl.classList.contains("siyuan-settings-panel--no-select")).toBe(false);
+
+        const toggle = panel.root!.querySelector<HTMLInputElement>(
+            `[data-psp-switch="${builtin.ids.disableTextSelection}::enabled"]`,
+        )!;
+        expect(toggle.checked).toBe(false);
+        toggle.checked = true;
+        toggle.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(panel.isTextSelectionDisabled()).toBe(true);
+        expect(panelEl.classList.contains("siyuan-settings-panel--no-select")).toBe(true);
+
+        panel.updateConfig({disableTextSelection: false});
+        expect(panelEl.classList.contains("siyuan-settings-panel--no-select")).toBe(false);
+
+        const css = buildPanelCss(createPanelClasses(), "noselect-test");
+        expect(css).toContain(".siyuan-settings-panel--no-select");
+        expect(css).toContain("user-select: none;");
+        expect(css).toContain("user-select: text;");
+
+        unbind();
+        panel.dispose();
+    });
 });

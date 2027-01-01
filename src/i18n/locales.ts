@@ -64,7 +64,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "يتبع افتراضيًا خيار سييوان «فتح الإعدادات في نافذة منفصلة»؛ يسري عند الفتح التالي للوحة. النافذة المنفصلة تتطلب تطبيق سطح المكتب — على الجوال وفي المتصفح تكون اللوحة دائمًا مربع حوار",
         "feature.settingsWindow.mode.follow": "اتباع إعدادات سييوان",
         "feature.settingsWindow.mode.window": "نافذة منفصلة",
-        "feature.settingsWindow.mode.dialog": "النافذة الرئيسية (مربع حوار)"
+        "feature.settingsWindow.mode.dialog": "النافذة الرئيسية (مربع حوار)",
+        "feature.disableTextSelection.title": "تعطيل تحديد النص",
+        "feature.disableTextSelection.description": "يمنع تحديد النص عرضيًا داخل لوحة الإعدادات.",
+        "feature.disableTextSelection.enabledTip": "معطّل افتراضيًا، ويسري مفعوله فورًا؛ تظل حقول الإدخال ومناطق النص قابلة للتحديد"
     },
     "de": {
         "panel.empty": "Derzeit ist kein Einstellungseintrag sichtbar.",
@@ -126,7 +129,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Folgt standardmäßig SiYuans eigener Einstellung „Einstellungen in separatem Fenster öffnen“; greift beim nächsten Öffnen des Bereichs. Ein separates Fenster erfordert die Desktop-App – auf Mobilgeräten und im Browser ist der Bereich immer ein Dialog",
         "feature.settingsWindow.mode.follow": "SiYuan folgen",
         "feature.settingsWindow.mode.window": "Separates Fenster",
-        "feature.settingsWindow.mode.dialog": "Hauptfenster (Dialog)"
+        "feature.settingsWindow.mode.dialog": "Hauptfenster (Dialog)",
+        "feature.disableTextSelection.title": "Textauswahl deaktivieren",
+        "feature.disableTextSelection.description": "Verhindert versehentliches Markieren von Text im Einstellungspanel.",
+        "feature.disableTextSelection.enabledTip": "Standardmäßig aus, wirkt sofort; Eingabefelder und Textbereiche bleiben auswählbar"
     },
     "en": {
         "panel.empty": "No setting item is visible right now.",
@@ -188,7 +194,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Follows SiYuan's own \"Open settings in a separate window\" by default; takes effect the next time the panel opens. A separate window needs the desktop app — on mobile and in the browser the panel is always a dialog",
         "feature.settingsWindow.mode.follow": "Follow SiYuan",
         "feature.settingsWindow.mode.window": "Separate window",
-        "feature.settingsWindow.mode.dialog": "Main window (dialog)"
+        "feature.settingsWindow.mode.dialog": "Main window (dialog)",
+        "feature.disableTextSelection.title": "Disable text selection",
+        "feature.disableTextSelection.description": "Prevents accidental text selection inside the settings panel.",
+        "feature.disableTextSelection.enabledTip": "Off by default, takes effect immediately; text inputs and editable fields remain selectable"
     },
     "es": {
         "panel.empty": "Ahora mismo no hay ningún ajuste visible.",
@@ -250,7 +259,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "De forma predeterminada sigue el ajuste de SiYuan «Abrir los ajustes en una ventana aparte»; se aplica la próxima vez que se abra el panel. La ventana aparte requiere la aplicación de escritorio; en el móvil y en el navegador el panel es siempre un cuadro de diálogo",
         "feature.settingsWindow.mode.follow": "Seguir los ajustes de SiYuan",
         "feature.settingsWindow.mode.window": "Ventana aparte",
-        "feature.settingsWindow.mode.dialog": "Ventana principal (cuadro de diálogo)"
+        "feature.settingsWindow.mode.dialog": "Ventana principal (cuadro de diálogo)",
+        "feature.disableTextSelection.title": "Desactivar selección de texto",
+        "feature.disableTextSelection.description": "Evita seleccionar texto por accidente dentro del panel de ajustes.",
+        "feature.disableTextSelection.enabledTip": "Desactivado por defecto, surte efecto de inmediato; los campos de texto siguen siendo seleccionables"
     },
     "fr": {
         "panel.empty": "Aucun paramètre n’est visible pour le moment.",
@@ -312,7 +324,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Par défaut, suit le paramètre de SiYuan « Ouvrir les paramètres dans une fenêtre séparée » ; s’applique à la prochaine ouverture du panneau. Une fenêtre séparée nécessite l’application de bureau — sur mobile et dans le navigateur, le panneau reste une boîte de dialogue",
         "feature.settingsWindow.mode.follow": "Suivre le paramètre de SiYuan",
         "feature.settingsWindow.mode.window": "Fenêtre séparée",
-        "feature.settingsWindow.mode.dialog": "Fenêtre principale (boîte de dialogue)"
+        "feature.settingsWindow.mode.dialog": "Fenêtre principale (boîte de dialogue)",
+        "feature.disableTextSelection.title": "Désactiver la sélection de texte",
+        "feature.disableTextSelection.description": "Empêche la sélection accidentelle de texte dans le panneau des paramètres.",
+        "feature.disableTextSelection.enabledTip": "Désactivé par défaut, effet immédiat ; les champs de saisie restent sélectionnables"
     },
     "he": {
         "panel.empty": "אין כרגע פריט הגדרה להצגה.",
@@ -374,7 +389,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "כברירת מחדל עוקב אחר ההגדרה של SiYuan «פתיחת ההגדרות בחלון נפרד»; נכנס לתוקף בפתיחה הבאה של הלוח. חלון נפרד דורש את אפליקציית שולחן העבודה — בנייד ובדפדפן הלוח תמיד ייפתח כתיבת דו-שיח",
         "feature.settingsWindow.mode.follow": "לעקוב אחר הגדרות SiYuan",
         "feature.settingsWindow.mode.window": "חלון נפרד",
-        "feature.settingsWindow.mode.dialog": "החלון הראשי (תיבת דו-שיח)"
+        "feature.settingsWindow.mode.dialog": "החלון הראשי (תיבת דו-שיח)",
+        "feature.disableTextSelection.title": "השבת בחירת טקסט",
+        "feature.disableTextSelection.description": "מונע בחירת טקסט מקרית בתוך לוח ההגדרות.",
+        "feature.disableTextSelection.enabledTip": "כבוי כברירת מחדל ונכנס לתוקף מיד; שדות קלט ותיבות טקסט נשארים ניתנים לבחירה"
     },
     "hi": {
         "panel.empty": "अभी कोई सेटिंग आइटम दिखाई नहीं दे रहा है।",
@@ -436,7 +454,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "डिफ़ॉल्ट रूप से SiYuan की अपनी «सेटिंग्स को अलग विंडो में खोलें» सेटिंग का पालन करता है; पैनल के अगले खुलने पर लागू होता है। अलग विंडो के लिए डेस्कटॉप ऐप ज़रूरी है — मोबाइल और ब्राउज़र में पैनल हमेशा डायलॉग रहता है",
         "feature.settingsWindow.mode.follow": "SiYuan की सेटिंग का पालन करें",
         "feature.settingsWindow.mode.window": "अलग विंडो",
-        "feature.settingsWindow.mode.dialog": "मुख्य विंडो (डायलॉग)"
+        "feature.settingsWindow.mode.dialog": "मुख्य विंडो (डायलॉग)",
+        "feature.disableTextSelection.title": "टेक्स्ट चयन अक्षम करें",
+        "feature.disableTextSelection.description": "सेटिंग्स पैनल के भीतर अनजाने में टेक्स्ट चयन होने से रोकता है।",
+        "feature.disableTextSelection.enabledTip": "डिफ़ॉल्ट रूप से बंद, तुरंत लागू होता है; इनपुट बॉक्स और टेक्स्ट फ़ील्ड में चयन जारी रहता है"
     },
     "id": {
         "panel.empty": "Saat ini tidak ada item pengaturan yang terlihat.",
@@ -498,7 +519,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Secara default mengikuti pengaturan SiYuan “Buka pengaturan di jendela terpisah”; berlaku saat panel dibuka berikutnya. Jendela terpisah memerlukan aplikasi desktop — di ponsel dan di browser panel selalu berupa dialog",
         "feature.settingsWindow.mode.follow": "Ikuti pengaturan SiYuan",
         "feature.settingsWindow.mode.window": "Jendela terpisah",
-        "feature.settingsWindow.mode.dialog": "Jendela utama (dialog)"
+        "feature.settingsWindow.mode.dialog": "Jendela utama (dialog)",
+        "feature.disableTextSelection.title": "Nonaktifkan pemilihan teks",
+        "feature.disableTextSelection.description": "Mencegah pemilihan teks secara tidak sengaja di dalam panel pengaturan.",
+        "feature.disableTextSelection.enabledTip": "Nonaktif secara default, langsung berlaku; kolom input dan area teks tetap dapat dipilih"
     },
     "it": {
         "panel.empty": "Al momento non è visibile alcuna impostazione.",
@@ -560,7 +584,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Per impostazione predefinita segue l’opzione di SiYuan “Apri le impostazioni in una finestra separata”; ha effetto alla prossima apertura del pannello. La finestra separata richiede l’app desktop — su mobile e nel browser il pannello è sempre una finestra di dialogo",
         "feature.settingsWindow.mode.follow": "Segui le impostazioni di SiYuan",
         "feature.settingsWindow.mode.window": "Finestra separata",
-        "feature.settingsWindow.mode.dialog": "Finestra principale (dialogo)"
+        "feature.settingsWindow.mode.dialog": "Finestra principale (dialogo)",
+        "feature.disableTextSelection.title": "Disattiva selezione del testo",
+        "feature.disableTextSelection.description": "Impedisce la selezione accidentale del testo nel pannello delle impostazioni.",
+        "feature.disableTextSelection.enabledTip": "Disattivato per impostazione predefinita, ha effetto immediato; i campi di testo restano selezionabili"
     },
     "ja": {
         "panel.empty": "現在表示できる設定項目はありません。",
@@ -622,7 +649,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "既定では SiYuan の「設定画面を独立ウィンドウで開く」に従います。変更は次にパネルを開いたときに反映されます。独立ウィンドウはデスクトップ版のみで利用でき、モバイルとブラウザでは常にダイアログで開きます",
         "feature.settingsWindow.mode.follow": "SiYuan の設定に従う",
         "feature.settingsWindow.mode.window": "独立ウィンドウ",
-        "feature.settingsWindow.mode.dialog": "メインウィンドウ（ダイアログ）"
+        "feature.settingsWindow.mode.dialog": "メインウィンドウ（ダイアログ）",
+        "feature.disableTextSelection.title": "テキスト選択を無効化",
+        "feature.disableTextSelection.description": "設定パネル内での誤ったテキスト選択を防ぎます。",
+        "feature.disableTextSelection.enabledTip": "デフォルトではオフ、即座に反映されます。入力欄やテキストエリア内は引き続き選択できます"
     },
     "ko": {
         "panel.empty": "지금 표시할 수 있는 설정 항목이 없습니다.",
@@ -684,7 +714,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "기본적으로 SiYuan의 '설정을 별도 창에서 열기' 설정을 따르며, 다음에 패널을 열 때 적용됩니다. 별도 창은 데스크톱 앱에서만 가능하며 모바일과 브라우저에서는 항상 대화상자로 열립니다",
         "feature.settingsWindow.mode.follow": "SiYuan 설정 따르기",
         "feature.settingsWindow.mode.window": "별도 창",
-        "feature.settingsWindow.mode.dialog": "기본 창 (대화상자)"
+        "feature.settingsWindow.mode.dialog": "기본 창 (대화상자)",
+        "feature.disableTextSelection.title": "텍스트 선택 비활성화",
+        "feature.disableTextSelection.description": "설정 패널 내부에서 의도치 않은 텍스트 선택을 방지합니다.",
+        "feature.disableTextSelection.enabledTip": "기본값은 꺼짐이며 즉시 적용됩니다. 입력 상자와 텍스트 영역에서는 계속 선택할 수 있습니다"
     },
     "nl": {
         "panel.empty": "Er is op dit moment geen instelling zichtbaar.",
@@ -746,7 +779,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Volgt standaard SiYuans eigen instelling ‘Instellingen in een apart venster openen’; geldt vanaf de volgende keer dat het paneel opent. Een apart venster vereist de desktopapp — op mobiel en in de browser is het paneel altijd een dialoogvenster",
         "feature.settingsWindow.mode.follow": "SiYuan-instelling volgen",
         "feature.settingsWindow.mode.window": "Apart venster",
-        "feature.settingsWindow.mode.dialog": "Hoofdvenster (dialoogvenster)"
+        "feature.settingsWindow.mode.dialog": "Hoofdvenster (dialoogvenster)",
+        "feature.disableTextSelection.title": "Tekstselectie uitschakelen",
+        "feature.disableTextSelection.description": "Voorkomt per ongeluk selecteren van tekst in het instellingenpaneel.",
+        "feature.disableTextSelection.enabledTip": "Standaard uit en direct actief; invoervelden en tekstvakken blijven selecteerbaar"
     },
     "pl": {
         "panel.empty": "Teraz nie jest widoczny żaden element ustawień.",
@@ -808,7 +844,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Domyślnie zgadza się z ustawieniem SiYuan „Otwieraj ustawienia w osobnym oknie”; działa od następnego otwarcia panelu. Osobne okno wymaga aplikacji na komputer — na urządzeniach mobilnych i w przeglądarce panel jest zawsze oknem dialogowym",
         "feature.settingsWindow.mode.follow": "Zgodnie z ustawieniem SiYuan",
         "feature.settingsWindow.mode.window": "Osobne okno",
-        "feature.settingsWindow.mode.dialog": "Okno główne (okno dialogowe)"
+        "feature.settingsWindow.mode.dialog": "Okno główne (okno dialogowe)",
+        "feature.disableTextSelection.title": "Wyłącz zaznaczanie tekstu",
+        "feature.disableTextSelection.description": "Zapobiega przypadkowemu zaznaczaniu tekstu w panelu ustawień.",
+        "feature.disableTextSelection.enabledTip": "Domyślnie wyłączone, działa od razu; pola tekstowe i edytowalne pozostają możliwe do zaznaczenia"
     },
     "pt-BR": {
         "panel.empty": "Nenhum item de configuração está visível no momento.",
@@ -870,7 +909,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Por padrão segue a própria configuração do SiYuan “Abrir as configurações em uma janela separada”; entra em vigor na próxima vez que o painel abrir. A janela separada exige o aplicativo de desktop — no celular e no navegador o painel é sempre uma caixa de diálogo",
         "feature.settingsWindow.mode.follow": "Seguir a configuração do SiYuan",
         "feature.settingsWindow.mode.window": "Janela separada",
-        "feature.settingsWindow.mode.dialog": "Janela principal (caixa de diálogo)"
+        "feature.settingsWindow.mode.dialog": "Janela principal (caixa de diálogo)",
+        "feature.disableTextSelection.title": "Desativar seleção de texto",
+        "feature.disableTextSelection.description": "Evita a seleção acidental de texto dentro do painel de configurações.",
+        "feature.disableTextSelection.enabledTip": "Desativado por padrão, entra em vigor imediatamente; campos de entrada continuam selecionáveis"
     },
     "ru": {
         "panel.empty": "Сейчас нет видимых элементов настроек.",
@@ -932,7 +974,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "По умолчанию следует настройке самого SiYuan «Открывать настройки в отдельном окне»; применяется при следующем открытии панели. Отдельное окно требует настольного приложения — на мобильных устройствах и в браузере панель всегда открывается диалогом",
         "feature.settingsWindow.mode.follow": "По настройке SiYuan",
         "feature.settingsWindow.mode.window": "Отдельное окно",
-        "feature.settingsWindow.mode.dialog": "Главное окно (диалог)"
+        "feature.settingsWindow.mode.dialog": "Главное окно (диалог)",
+        "feature.disableTextSelection.title": "Отключить выделение текста",
+        "feature.disableTextSelection.description": "Предотвращает случайное выделение текста в панели настроек.",
+        "feature.disableTextSelection.enabledTip": "По умолчанию выключено, применяется сразу; поля ввода и редактируемые области остаются доступными для выделения"
     },
     "sk": {
         "panel.empty": "Momentálne nie je viditeľná žiadna položka nastavení.",
@@ -994,7 +1039,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Predvolene sa riadi nastavením SiYuan „Otvárať nastavenia v samostatnom okne“; platí od najbližšieho otvorenia panela. Samostatné okno vyžaduje desktopovú aplikáciu — na mobile a v prehliadači je panel vždy dialógom",
         "feature.settingsWindow.mode.follow": "Podľa nastavenia SiYuan",
         "feature.settingsWindow.mode.window": "Samostatné okno",
-        "feature.settingsWindow.mode.dialog": "Hlavné okno (dialóg)"
+        "feature.settingsWindow.mode.dialog": "Hlavné okno (dialóg)",
+        "feature.disableTextSelection.title": "Zakázať výber textu",
+        "feature.disableTextSelection.description": "Zabraňuje náhodnému označovaniu textu v paneli nastavení.",
+        "feature.disableTextSelection.enabledTip": "Predvolene vypnuté, platí okamžite; vstupné a textové polia zostávajú označiteľné"
     },
     "sr": {
         "panel.empty": "Trenutno nema vidljivih stavki podešavanja.",
@@ -1056,7 +1104,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Подразумевано прати подешавање самог SiYuan-а „Отвори подешавања у посебном прозору“; важи при следећем отварању панела. Посебан прозор захтева десктоп апликацију — на мобилном и у прегледачу панел је увек дијалог",
         "feature.settingsWindow.mode.follow": "Према подешавању SiYuan-а",
         "feature.settingsWindow.mode.window": "Посебан прозор",
-        "feature.settingsWindow.mode.dialog": "Главни прозор (дијалог)"
+        "feature.settingsWindow.mode.dialog": "Главни прозор (дијалог)",
+        "feature.disableTextSelection.title": "Онемогући избор текста",
+        "feature.disableTextSelection.description": "Спречава случајно означавање текста унутар панела подешавања.",
+        "feature.disableTextSelection.enabledTip": "Подразумевано искључено, примењује се одмах; поља за унос текста остају доступна за избор"
     },
     "th": {
         "panel.empty": "ขณะนี้ไม่มีการตั้งค่าที่แสดงอยู่",
@@ -1118,7 +1169,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "ค่าเริ่มต้นจะตามการตั้งค่าของ SiYuan เองว่า “เปิดการตั้งค่าในหน้าต่างแยก” และมีผลเมื่อเปิดแผงครั้งถัดไป หน้าต่างแยกใช้ได้เฉพาะแอปเดสก์ท็อป บนมือถือและเบราว์เซอร์แผงจะเป็นกล่องโต้ตอบเสมอ",
         "feature.settingsWindow.mode.follow": "ตามการตั้งค่าของ SiYuan",
         "feature.settingsWindow.mode.window": "หน้าต่างแยก",
-        "feature.settingsWindow.mode.dialog": "หน้าต่างหลัก (กล่องโต้ตอบ)"
+        "feature.settingsWindow.mode.dialog": "หน้าต่างหลัก (กล่องโต้ตอบ)",
+        "feature.disableTextSelection.title": "ปิดการเลือกข้อความ",
+        "feature.disableTextSelection.description": "ป้องกันการลากคลุมเลือกข้อความโดยไม่ตั้งใจภายในแผงการตั้งค่า",
+        "feature.disableTextSelection.enabledTip": "ปิดไว้เป็นค่าเริ่มต้นและมีผลทันที ช่องกรอกข้อความและพื้นที่แก้ไขยังคงเลือกข้อความได้ตามปกติ"
     },
     "tr": {
         "panel.empty": "Şu anda görünür ayar öğesi yok.",
@@ -1180,7 +1234,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Varsayılan olarak SiYuan'ın kendi “Ayarları ayrı pencerede aç” ayarını izler; panel bir sonraki açılışında geçerli olur. Ayrı pencere masaüstü uygulaması gerektirir — mobilde ve tarayıcıda panel her zaman iletişim kutusudur",
         "feature.settingsWindow.mode.follow": "SiYuan ayarını izle",
         "feature.settingsWindow.mode.window": "Ayrı pencere",
-        "feature.settingsWindow.mode.dialog": "Ana pencere (iletişim kutusu)"
+        "feature.settingsWindow.mode.dialog": "Ana pencere (iletişim kutusu)",
+        "feature.disableTextSelection.title": "Metin seçimini devre dışı bırak",
+        "feature.disableTextSelection.description": "Ayarlar paneli içinde yanlışlıkla metin seçilmesini önler.",
+        "feature.disableTextSelection.enabledTip": "Varsayılan olarak kapalıdır, anında uygulanır; metin giriş alanlarında seçim yapılabilir"
     },
     "uk": {
         "panel.empty": "Зараз немає видимих параметрів налаштувань.",
@@ -1242,7 +1299,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Типово слідує налаштуванню самого SiYuan «Відкривати налаштування в окремому вікні»; застосовується під час наступного відкриття панелі. Окреме вікно потребує настільного застосунку — на мобільних пристроях і в браузері панель завжди є діалогом",
         "feature.settingsWindow.mode.follow": "За налаштуванням SiYuan",
         "feature.settingsWindow.mode.window": "Окреме вікно",
-        "feature.settingsWindow.mode.dialog": "Головне вікно (діалог)"
+        "feature.settingsWindow.mode.dialog": "Головне вікно (діалог)",
+        "feature.disableTextSelection.title": "Вимкнути виділення тексту",
+        "feature.disableTextSelection.description": "Запобігає випадковому виділенню тексту в панелі налаштувань.",
+        "feature.disableTextSelection.enabledTip": "За замовчуванням вимкнено, діє одразу; поля введення та редаговані області залишаються доступними для виділення"
     },
     "vi": {
         "panel.empty": "Hiện không có mục cài đặt nào hiển thị.",
@@ -1304,7 +1364,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "Mặc định theo thiết lập riêng của SiYuan “Mở giao diện cài đặt trong cửa sổ riêng”; có hiệu lực lần mở bảng tiếp theo. Cửa sổ riêng cần ứng dụng máy tính — trên di động và trong trình duyệt, bảng luôn là hộp thoại",
         "feature.settingsWindow.mode.follow": "Theo thiết lập của SiYuan",
         "feature.settingsWindow.mode.window": "Cửa sổ riêng",
-        "feature.settingsWindow.mode.dialog": "Cửa sổ chính (hộp thoại)"
+        "feature.settingsWindow.mode.dialog": "Cửa sổ chính (hộp thoại)",
+        "feature.disableTextSelection.title": "Tắt chọn văn bản",
+        "feature.disableTextSelection.description": "Ngăn việc vô tình bôi đen văn bản trong bảng cài đặt.",
+        "feature.disableTextSelection.enabledTip": "Mặc định tắt và áp dụng ngay; các ô nhập liệu và vùng văn bản vẫn có thể chọn bình thường"
     },
     "zh-CN": {
         "panel.empty": "当前没有可见的设置项。",
@@ -1366,7 +1429,10 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "默认跟随思源自己的「在独立窗口中打开设置界面」；改完下次打开面板时生效。独立窗口只在桌面客户端可用，移动端与浏览器上始终是弹窗",
         "feature.settingsWindow.mode.follow": "跟随思源设置",
         "feature.settingsWindow.mode.window": "独立窗口",
-        "feature.settingsWindow.mode.dialog": "非独立（弹窗）"
+        "feature.settingsWindow.mode.dialog": "非独立（弹窗）",
+        "feature.disableTextSelection.title": "禁用文字选择",
+        "feature.disableTextSelection.description": "禁止在设置面板内选中文字，避免操作控件或滑动时误选文本。",
+        "feature.disableTextSelection.enabledTip": "默认关闭，即刻生效；搜索框、输入框、多行文本框与可编辑区域内仍允许选中文字"
     },
     "zh-TW": {
         "panel.empty": "目前沒有可見的設定項目。",
@@ -1428,6 +1494,9 @@ export const BUILTIN_LOCALES: Record<BuiltinLocaleCode, Readonly<Record<string, 
         "feature.settingsWindow.modeTip": "預設跟隨思源自己的「在獨立視窗中開啟設定介面」；改完下次開啟面板時生效。獨立視窗只在桌面用戶端可用，行動端與瀏覽器上始終是彈窗",
         "feature.settingsWindow.mode.follow": "跟隨思源設定",
         "feature.settingsWindow.mode.window": "獨立視窗",
-        "feature.settingsWindow.mode.dialog": "非獨立（彈窗）"
+        "feature.settingsWindow.mode.dialog": "非獨立（彈窗）",
+        "feature.disableTextSelection.title": "停用文字選取",
+        "feature.disableTextSelection.description": "禁止在設定面板內選取文字，避免操作控制項或滑動時誤選文本。",
+        "feature.disableTextSelection.enabledTip": "預設關閉，即刻生效；搜尋框、輸入框、多行文字框與可編輯區域內仍允許選取文字"
     }
 };

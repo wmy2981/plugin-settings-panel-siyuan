@@ -275,6 +275,7 @@ defineGroupItem({
 | `preheatLayer` | `true` | Preheat GPU layer before dialog entry to prevent mobile flicker |
 | `i18n` | Auto-matched from `window.siyuan.config.lang` | `{ locale, resolver, messages }` locale override, custom resolver, and partial message overrides |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, and extra custom CSS |
+| `disableTextSelection` | `false` | Disable accidental text selection inside the panel (inputs, textareas, and editable fields stay selectable) |
 | `logger` / `onError` / `onChange` | — | Custom instance-scoped logger (plugins manage verbose logging themselves; errors still log by default), error callback, and persisted change hook |
 
 ### 5.2 Live Runtime Hot-Update Methods
@@ -302,7 +303,7 @@ import {createPanelSettingsItems} from "@wmy2981/plugin-settings-panel-siyuan";
 
 const builtin = createPanelSettingsItems({
     category: "plugin",
-    include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+    include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable", "disableTextSelection"],
     defaults: {
         search: true,
         collapse: "collapsed",

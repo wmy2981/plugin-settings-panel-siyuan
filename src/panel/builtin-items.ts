@@ -19,7 +19,8 @@ export type BuiltinPanelSettingKind =
     | "layout"
     | "windowMode"
     | "mobileNewTabBar"
-    | "showUnavailable";
+    | "showUnavailable"
+    | "disableTextSelection";
 
 export interface BuiltinPanelItemsOptions {
     /** 这些内置设置项要挂载到哪个（或哪些）分类页签下；无分类模式可省略。 */
@@ -36,6 +37,7 @@ export interface BuiltinPanelItemsOptions {
         windowMode?: SettingsWindowMode;
         mobileNewTabBar?: boolean;
         showUnavailable?: boolean;
+        disableTextSelection?: boolean;
     };
     /** 自定义「面板布局」项的适用前端（默认 `["electron-desktop"]`；传 `undefined` 或 `[]` 覆盖）。 */
     layoutFrontends?: PanelFrontend[] | null;
@@ -62,6 +64,7 @@ const DEFAULT_IDS: Record<BuiltinPanelSettingKind, string> = {
     windowMode: "settings-window",
     mobileNewTabBar: "mobile-new-tab-bar",
     showUnavailable: "show-unavailable-settings",
+    disableTextSelection: "disable-text-selection",
 };
 
 const ALL_KINDS: readonly BuiltinPanelSettingKind[] = [
@@ -71,6 +74,7 @@ const ALL_KINDS: readonly BuiltinPanelSettingKind[] = [
     "windowMode",
     "mobileNewTabBar",
     "showUnavailable",
+    "disableTextSelection",
 ];
 
 export const createPanelSettingsItems = (
@@ -259,6 +263,26 @@ export const createPanelSettingsItems = (
         });
     }
 
+    if (include.has("disableTextSelection")) {
+        items.push({
+            kind: "group",
+            id: ids.disableTextSelection,
+            category: options.category,
+            enabled: true,
+            title: "feature.disableTextSelection.title",
+            description: "feature.disableTextSelection.description",
+            settings: [
+                {
+                    kind: "switch",
+                    key: "enabled",
+                    title: "common.enabled",
+                    description: "feature.disableTextSelection.enabledTip",
+                    default: defaults.disableTextSelection ?? false,
+                },
+            ],
+        });
+    }
+
     const bind = (panel: SettingsPanel, store: SettingsStoreAdapter): () => void => {
         const unsubscribers: (() => void)[] = [];
         const watch = (id: string, apply: () => void): void => {
@@ -305,6 +329,11 @@ export const createPanelSettingsItems = (
         if (include.has("showUnavailable")) {
             watch(ids.showUnavailable, () => {
                 panel.setShowUnavailable(store.get(ids.showUnavailable).enabled === true);
+            });
+        }
+        if (include.has("disableTextSelection")) {
+            watch(ids.disableTextSelection, () => {
+                panel.setDisableTextSelection(store.get(ids.disableTextSelection).enabled === true);
             });
         }
 

@@ -28,6 +28,16 @@ ${R} {
     display: flex;
     height: 100%;
 }
+${R}.${c.noSelect} {
+    -webkit-user-select: none;
+    user-select: none;
+}
+${R}.${c.noSelect} input,
+${R}.${c.noSelect} textarea,
+${R}.${c.noSelect} [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+}
 ${R}.${c.mobile} {
     flex-direction: column;
     height: auto;
