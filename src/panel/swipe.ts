@@ -8,6 +8,7 @@ import {
     alignMobileScrollAfterTabSwitch,
     computeMobileStickyThreshold,
 } from "./layout";
+import {escapeAttrValue} from "./rows";
 
 const LOCK_DISTANCE = 5;
 const VERTICAL_LOCK_DISTANCE = 8;
@@ -234,7 +235,7 @@ export class PanelSwipe {
             return;
         }
         const panes = root.querySelector<HTMLElement>(`.${c.panes}`);
-        const currentPane = panes?.querySelector<HTMLElement>(`[data-psp-tab-panel="${currentId}"]`);
+        const currentPane = panes?.querySelector<HTMLElement>(`[data-psp-tab-panel="${escapeAttrValue(currentId)}"]`);
         if (!panes || !currentPane) {
             return;
         }
@@ -423,7 +424,7 @@ export class PanelSwipe {
             drag.panes.style.minHeight = "";
             return;
         }
-        const pane = drag.panes.querySelector<HTMLElement>(`[data-psp-tab-panel="${targetId}"]`);
+        const pane = drag.panes.querySelector<HTMLElement>(`[data-psp-tab-panel="${escapeAttrValue(targetId)}"]`);
         if (!pane) {
             drag.adjacentId = undefined;
             drag.panes.style.minHeight = "";

@@ -19,6 +19,7 @@ import {
     alignMobileScrollAfterTabSwitch,
     computeMobileStickyThreshold,
 } from "./layout";
+import {escapeAttrValue} from "./rows";
 
 const EDGE_TOLERANCE = 1;
 const TAB_BAR_SCROLL_RATIO = 0.7;
@@ -80,7 +81,7 @@ export class PanelTabs {
 
     restoreLastTab(): void {
         const root = this.host.root;
-        if (!this.lastTab || !root?.querySelector(`[data-psp-tab="${this.lastTab}"]`)) {
+        if (!this.lastTab || !root?.querySelector(`[data-psp-tab="${escapeAttrValue(this.lastTab)}"]`)) {
             return;
         }
         this.activateTab(this.lastTab);
@@ -345,7 +346,7 @@ export class PanelTabs {
 
     private putTabInView(id: string, options: ActivateTabOptions = {}): boolean {
         const root = this.host.root;
-        const item = root?.querySelector<HTMLElement>(`[data-psp-tab="${id}"]`);
+        const item = root?.querySelector<HTMLElement>(`[data-psp-tab="${escapeAttrValue(id)}"]`);
         if (!root || !item) {
             return true;
         }
@@ -418,7 +419,7 @@ export class PanelTabs {
             return;
         }
         const stored = await readStoredFile(this.host.plugin, this.host.rememberTabStorageName, this.host.logger);
-        if (!this.host.isCurrentGeneration(generation) || !this.host.isOpen || this.tabTouched) {
+        if (!this.host.isCurrentGeneration(generation) || !this.host.isOpen || this.tabTouched || this.host.isFlatEffective()) {
             return;
         }
         const tab = typeof stored === "object" && stored !== null && !Array.isArray(stored) ?

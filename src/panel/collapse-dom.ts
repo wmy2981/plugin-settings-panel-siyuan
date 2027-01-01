@@ -8,6 +8,7 @@ import type {PanelLogger} from "../types";
 import type {PanelClasses} from "./classes";
 import {
     bindKey,
+    escapeAttrValue,
     refreshChildMarks,
     refreshItemChildMarks,
     refreshLastRow,
@@ -108,7 +109,7 @@ export class PanelCollapse {
         for (const itemId of this.host.collapseActionItemIds) {
             for (const key of ["collapseAll", "expandAll"]) {
                 const encoded = bindKey(itemId, key);
-                root.querySelectorAll<HTMLButtonElement>(`[data-psp-button="${encoded}"]`).forEach((button) => {
+                root.querySelectorAll<HTMLButtonElement>(`[data-psp-button="${escapeAttrValue(encoded)}"]`).forEach((button) => {
                     button.disabled = disabled;
                 });
             }
