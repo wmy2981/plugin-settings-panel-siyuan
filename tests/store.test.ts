@@ -1,0 +1,270 @@
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import {
+    CollapseStateStore,
+    defaultConfig,
+    describeMismatch,
+    MultiFileConfigStore,
+    normalizeConfig,
+    sameConfig,
+    SingleFileConfigStore,
+    type SettingsItemInput,
+} from "../src/index";
+import {createMemoryPlugin} from "./mocks/siyuan";
+
+const sampleItems: SettingsItemInput[] = [
+    {
+        id: "blur",
+        category: "appearance",
+        title: "Blur",
+        settings: [
+            {kind: "switch", key: "enabled", title: "Enable", default: false},
+            {kind: "number", key: "radius", title: "Radius", default: 8, min: 0, max: 30},
+            {
+                kind: "select",
+                key: "mode",
+                title: "Mode",
+                default: "soft",
+                options: [
+                    {value: "soft", label: "Soft"},
+                    {value: "hard", label: "Hard"},
+                ],
+            },
+            {kind: "text", key: "selector", title: "Selector", default: ""},
+            {kind: "textarea", key: "notes", title: "Notes", default: ""},
+            {kind: "button", key: "reset", title: "Reset", label: "Reset", onClick: () => undefined},
+            {kind: "note", key: "info", text: "Info"},
+        ],
+    },
+    {
+        kind: "field",
+        id: "endpoint",
+        category: "connection",
+        field: {kind: "text", key: "url", title: "URL", default: "https://example.com"},
+    },
+];
+
+describe("config normalization helpers", () => {
+    it("normalizes invalid types, clamps numbers, and skips button/note fields", () => {
+        const warnings: string[] = [];
+        const settings = sampleItems[0].kind === "field" ? [sampleItems[0].field] : sampleItems[0].settings;
+        const result = normalizeConfig(
+            settings,
+            {
+                enabled: "yes",
+                radius: 99,
+                mode: "unknown",
+                selector: 123,
+                notes: "ok",
+                reset: "ignored",
+                info: "ignored",
+            },
+            (msg) => warnings.push(msg),
+        );
+        expect(result).toEqual({
+            enabled: false,
+            radius: 30,
+            mode: "soft",
+            selector: "",
+            notes: "ok",
+        });
+        expect(warnings.length).toBe(3);
+        expect(defaultConfig(settings)).toEqual({
+            enabled: false,
+            radius: 8,
+            mode: "soft",
+            selector: "",
+            notes: "",
+        });
+    });
+
+    it("compares configs and describes read-back mismatches", () => {
+        expect(sameConfig({a: 1, b: "x"}, {b: "x", a: 1})).toBe(true);
+        expect(sameConfig({a: 1}, {a: 2})).toBe(false);
+        expect(describeMismatch({a: 1}, {a: 1, extra: true})).toBe("");
+        expect(describeMismatch({a: 1}, {a: 2})).toContain("a: wrote 1 / read back 2");
+        expect(describeMismatch({a: 1}, null)).toContain("not an object");
+    });
+});
+
+describe("SingleFileConfigStore", () => {
+    it("loads, patches, preserves foreign keys, exports, imports, and clears", async () => {
+        const {plugin, files} = createMemoryPlugin();
+        files.set("my-settings", {
+            blur: {enabled: true, radius: 12},
+            legacy: {foo: "bar"},
+        });
+
+        const store = new SingleFileConfigStore(plugin as never, {storageName: "my-settings"});
+        await store.load(sampleItems);
+
+        expect(store.get("blur")).toEqual({
+            enabled: true,
+            radius: 12,
+            mode: "soft",
+            selector: "",
+            notes: "",
+        });
+        expect(store.get("endpoint")).toEqual({url: "https://example.com"});
+
+        const specific = vi.fn();
+        const wildcard = vi.fn();
+        store.subscribe("blur", specific);
+        store.subscribe("*", wildcard);
+
+        await store.patch("blur", {radius: 20});
+        expect(store.get("blur").radius).toBe(20);
+        expect(specific).toHaveBeenCalledTimes(1);
+        expect(wildcard).toHaveBeenCalledTimes(1);
+        // 保留未注册的 foreign 条目
+        expect((files.get("my-settings") as Record<string, unknown>).legacy).toEqual({foo: "bar"});
+
+        // 无变更的 patch 不触发写入
+        const saveCalls = plugin.saveData.mock.calls.length;
+        await store.patch("blur", {radius: 20});
+        expect(plugin.saveData.mock.calls.length).toBe(saveCalls);
+
+        const exported = await store.exportAll();
+        expect(exported.blur).toMatchObject({enabled: true, radius: 20});
+        expect(exported.legacy).toEqual({foo: "bar"});
+
+        const outcome = await store.importMany({
+            blur: {enabled: false, radius: 5},
+            "bad/id": {x: 1},
+            future: {k: "v"},
+        });
+        expect(outcome.applied).toEqual(["blur", "future"]);
+        expect(outcome.skipped).toEqual(["bad/id"]);
+        expect(store.get("blur")).toMatchObject({enabled: false, radius: 5});
+
+        await store.clearAll();
+        expect(files.has("my-settings")).toBe(false);
+        expect(store.get("blur")).toMatchObject({enabled: false, radius: 8});
+    });
+
+    it("rolls back memory state when read-back verification fails", async () => {
+        const {plugin} = createMemoryPlugin();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(sampleItems);
+
+        // 模拟 saveData 返回成功，但读回内容不一致
+        plugin.loadData.mockResolvedValueOnce({blur: {enabled: false, radius: 8}});
+        await expect(store.patch("blur", {enabled: true})).rejects.toThrow(/read back/);
+        expect(store.get("blur").enabled).toBe(false);
+    });
+
+    it("skips read-back verification when verifyWrite is false", async () => {
+        const {plugin} = createMemoryPlugin();
+        const store = new SingleFileConfigStore(plugin as never, {verifyWrite: false});
+        await store.load(sampleItems);
+
+        const loadCallsBefore = plugin.loadData.mock.calls.length;
+        await store.patch("blur", {enabled: true});
+        expect(plugin.loadData.mock.calls.length).toBe(loadCallsBefore);
+        expect(store.get("blur").enabled).toBe(true);
+    });
+});
+
+describe("MultiFileConfigStore", () => {
+    it("stores each item in its own file with custom prefix and supports export/import/clear", async () => {
+        const {plugin, files} = createMemoryPlugin();
+        files.set("item-blur", {enabled: true, radius: 15});
+        files.set("collapse-state", {blur: true});
+
+        const store = new MultiFileConfigStore(plugin as never, {
+            filePrefix: "item-",
+            allItems: sampleItems,
+        });
+        await store.load(sampleItems);
+        expect(store.get("blur")).toMatchObject({enabled: true, radius: 15});
+
+        await store.patch("blur", {mode: "hard"});
+        expect(files.get("item-blur")).toMatchObject({enabled: true, radius: 15, mode: "hard"});
+
+        const exported = await store.exportAll();
+        expect(Object.keys(exported)).toEqual(["blur"]);
+        expect(exported.blur).toMatchObject({mode: "hard"});
+
+        const imported = await store.importMany({
+            blur: {enabled: false, radius: 4, mode: "soft"},
+            retired: {legacy: 1},
+            "bad id": {a: 1},
+        });
+        expect(imported.applied).toEqual(["blur", "retired"]);
+        expect(imported.skipped).toEqual(["bad id"]);
+        expect(files.get("item-retired")).toEqual({legacy: 1});
+        expect(store.get("blur")).toMatchObject({enabled: false, radius: 4});
+
+        await store.clearAll();
+        expect(files.has("item-blur")).toBe(false);
+        expect(files.has("item-retired")).toBe(false);
+        // 内部状态文件不应被误删
+        expect(files.has("collapse-state")).toBe(true);
+        expect(store.get("blur")).toMatchObject({enabled: false, radius: 8});
+    });
+
+    it("restores previous files when import fails mid-way", async () => {
+        const {plugin, files} = createMemoryPlugin();
+        files.set("feature-blur", {enabled: true, radius: 10, mode: "soft", selector: "", notes: ""});
+        const store = new MultiFileConfigStore(plugin as never, {allItems: sampleItems});
+        await store.load(sampleItems);
+
+        const origSave = plugin.saveData.getMockImplementation()!;
+        plugin.saveData.mockImplementation(async (name: string, val: unknown) => {
+            if (name === "feature-endpoint") {
+                return {code: -1, msg: "disk full"};
+            }
+            return origSave(name, val);
+        });
+
+        await expect(store.importMany({
+            blur: {enabled: false, radius: 1},
+            endpoint: {url: "https://fail.test"},
+        })).rejects.toThrow(/disk full/);
+
+        // blur 应被回滚到导入前快照
+        expect(files.get("feature-blur")).toMatchObject({enabled: true, radius: 10});
+        expect(store.get("blur")).toMatchObject({enabled: true, radius: 10});
+    });
+});
+
+describe("CollapseStateStore", () => {
+    it("isolates state per instance, supports modes, and rolls back failed writes", async () => {
+        const {plugin: p1} = createMemoryPlugin({name: "plugin-a"});
+        const {plugin: p2} = createMemoryPlugin({name: "plugin-b"});
+
+        const s1 = new CollapseStateStore(p1 as never, {mode: "collapsed"});
+        const s2 = new CollapseStateStore(p2 as never, {mode: "expanded"});
+
+        expect(s1.isCollapsed("a")).toBe(true);
+        expect(s2.isCollapsed("a")).toBe(false);
+
+        await s1.setCollapsed("a", false);
+        expect(s1.isCollapsed("a")).toBe(false);
+
+        s1.setMode("disabled");
+        expect(s1.isEnabled()).toBe(false);
+        expect(s1.isCollapsed("a")).toBe(false);
+        expect(s1.isCollapsed("unrecorded")).toBe(false);
+
+        // 重新启用后保留之前记录
+        s1.setMode("collapsed");
+        expect(s1.isCollapsed("a")).toBe(false);
+        expect(s1.isCollapsed("unrecorded")).toBe(true);
+
+        // 写盘失败回滚
+        p1.saveData.mockResolvedValueOnce({code: -1, msg: "denied"});
+        await expect(s1.setCollapsed("a", true)).rejects.toThrow(/denied/);
+        expect(s1.isCollapsed("a")).toBe(false);
+
+        // 内存模式（persist: false）不触发任何存储 IO
+        const memStore = new CollapseStateStore(p2 as never, {persist: false, mode: "expanded"});
+        await memStore.setCollapsed("x", true);
+        expect(memStore.isCollapsed("x")).toBe(true);
+        expect(p2.saveData).not.toHaveBeenCalled();
+    });
+});

@@ -1,0 +1,758 @@
+/**
+ * 面板样式生成与按 `ownerDocument` 作用域隔离注入。
+ *
+ * 所有规则严格限定在 `.${classes.root}[data-psp-scope="${scopeId}"]` 下，
+ * 确保同一思源实例里多个插件同时使用不同版本依赖时互不覆盖、互不干扰。
+ */
+import {
+    DIALOG_SCOPE_ATTR,
+    SCOPE_ATTR,
+    TABBAR_HEIGHT_VAR,
+    type PanelClasses,
+} from "./classes";
+
+export const buildPanelCss = (
+    c: PanelClasses,
+    scopeId: string,
+    narrowBreakpoint = 750,
+    customCss = "",
+): string => {
+    const R = `.${c.root}[${SCOPE_ATTR}="${scopeId}"]`;
+    const D = `[${DIALOG_SCOPE_ATTR}="${scopeId}"]`;
+    const animNext = `${c.root}-${scopeId}-view-enter-next`;
+    const animPrev = `${c.root}-${scopeId}-view-enter-prev`;
+
+    const baseCss = `
+${R} {
+    display: flex;
+    height: 100%;
+}
+${R}.${c.mobile} {
+    flex-direction: column;
+    height: auto;
+}
+${R}.${c.mobile} > .layout-tab-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    background-color: var(--b3-theme-surface);
+    padding: 0;
+    box-sizing: border-box;
+    height: var(${TABBAR_HEIGHT_VAR}, auto);
+    transition: height .2s ease, opacity .12s ease, visibility 0s;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarScroll} {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarScroll}::-webkit-scrollbar {
+    display: none;
+}
+${R} .${c.tabBarMoreEnd} {
+    --psp-tabbar-mask: linear-gradient(to right, #000 0, #000 calc(100% - 1.5rem), transparent 100%);
+    -webkit-mask-image: var(--psp-tabbar-mask);
+    mask-image: var(--psp-tabbar-mask);
+}
+${R} .${c.tabBarMoreStart} {
+    --psp-tabbar-mask: linear-gradient(to right, transparent 0, #000 1.5rem);
+    -webkit-mask-image: var(--psp-tabbar-mask);
+    mask-image: var(--psp-tabbar-mask);
+}
+${R} .${c.tabBarMoreStart}.${c.tabBarMoreEnd} {
+    --psp-tabbar-mask: linear-gradient(to right, transparent 0, #000 1.5rem, #000 calc(100% - 1.5rem), transparent 100%);
+    -webkit-mask-image: var(--psp-tabbar-mask);
+    mask-image: var(--psp-tabbar-mask);
+}
+${R}.${c.mobile}.${c.mobileNewTabBar} .${c.tabBarMoreEnd} {
+    --psp-tabbar-mask: linear-gradient(to right, #000 0, #000 calc(100% - 3.25rem),
+        rgba(0, 0, 0, 0.35) calc(100% - 2.1rem), transparent calc(100% - 1.35rem), transparent 100%);
+}
+${R}.${c.mobile}.${c.mobileNewTabBar} .${c.tabBarMoreStart} {
+    --psp-tabbar-mask: linear-gradient(to right, transparent 0, transparent 1.35rem,
+        rgba(0, 0, 0, 0.35) 2.1rem, #000 3.25rem);
+}
+${R}.${c.mobile}.${c.mobileNewTabBar} .${c.tabBarMoreStart}.${c.tabBarMoreEnd} {
+    --psp-tabbar-mask: linear-gradient(to right, transparent 0, transparent 1.35rem,
+        rgba(0, 0, 0, 0.35) 2.1rem, #000 3.25rem, #000 calc(100% - 3.25rem),
+        rgba(0, 0, 0, 0.35) calc(100% - 2.1rem), transparent calc(100% - 1.35rem), transparent 100%);
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow} {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    display: none;
+    align-items: center;
+    box-sizing: border-box;
+    width: 28px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .16s ease, visibility 0s linear .16s, color .15s ease;
+}
+${R}.${c.mobile}.${c.mobileNewTabBar} > .layout-tab-bar > .${c.tabBarArrow} {
+    display: flex;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}.${c.tabBarArrowVisible} {
+    opacity: 0.85;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity .16s ease, visibility 0s, color .15s ease;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}:active {
+    color: var(--b3-theme-on-surface);
+}
+@media (hover: hover) {
+    ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}:hover {
+        color: var(--b3-theme-on-surface);
+        opacity: 1;
+    }
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow} svg {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+    flex: 0 0 auto;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrowStart} {
+    left: 0;
+    justify-content: flex-start;
+    padding-left: 4px;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrowEnd} {
+    right: 0;
+    justify-content: flex-end;
+    padding-right: 4px;
+}
+${R}.${c.searchActive}.${c.mobile} > .layout-tab-bar {
+    height: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: height .2s ease, opacity .12s ease, visibility 0s linear .2s;
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarScroll} > .${c.tab} {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 6.5rem;
+    padding: 0 10px;
+}
+${R}.${c.mobile}.${c.mobileNewTabBar} > .layout-tab-bar > .${c.tabBarScroll} > .${c.tab} {
+    min-width: auto;
+    padding: 0 12px;
+}
+${R} .${c.tabIcon} {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    margin-inline-end: 6px;
+    fill: currentColor;
+}
+${R} > .${c.side} {
+    flex: 0 0 auto;
+    width: 220px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 12px;
+    box-sizing: border-box;
+    border-right: 1px solid var(--b3-border-color);
+    user-select: none;
+    transition: width .2s ease, padding .2s ease, opacity .12s ease, border-right-color .2s ease, visibility 0s;
+}
+${R}.${c.searchActive} > .${c.side} {
+    width: 0;
+    padding-inline: 0;
+    opacity: 0;
+    border-right-color: transparent;
+    visibility: hidden;
+    pointer-events: none;
+    transition: width .2s ease, padding .2s ease, opacity .12s ease, border-right-color .2s ease, visibility 0s linear .2s;
+}
+@media (prefers-reduced-motion: reduce) {
+    ${R} > .${c.side},
+    ${R}.${c.searchActive} > .${c.side},
+    ${R}.${c.mobile} > .layout-tab-bar,
+    ${R}.${c.searchActive}.${c.mobile} > .layout-tab-bar,
+    ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow},
+    ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}.${c.tabBarArrowVisible},
+    ${R} .${c.collapseBtn},
+    ${R} .${c.collapseBtn} svg,
+    ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
+    ${R} .config-items > .${c.animatingChild} {
+        transition: none;
+    }
+    ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterNext},
+    ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterPrev} {
+        animation: none;
+    }
+}
+${R} .${c.tabs} {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+${R} > .${c.side} .b3-list-item {
+    line-height: 32px;
+    margin: 8px;
+}
+${R} > .${c.side} .b3-list-item__graphic {
+    padding: 0 6px 0 4px;
+}
+${R} .${c.search} {
+    flex: 0 0 auto;
+    padding: 16px 24px 8px 48px;
+}
+${R} .${c.searchField} {
+    position: relative;
+}
+${R}:not(.${c.mobile}) .${c.searchField} {
+    max-width: 22rem;
+}
+${R} .${c.searchField} .b3-text-field {
+    width: 100%;
+    box-sizing: border-box;
+    padding-inline-end: 28px;
+}
+${R} .${c.searchClear} {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: 5px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background-color: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+}
+${R} .${c.searchClear}:hover,
+${R} .${c.searchClear}:focus-visible {
+    color: var(--b3-theme-on-background);
+    background-color: var(--b3-list-hover);
+}
+${R} .${c.searchClear} svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+}
+${R}.${c.mobile} .${c.searchClear} {
+    width: 22px;
+    height: 22px;
+}
+${R}.${c.mobile} .${c.searchClear} svg {
+    width: 13px;
+    height: 13px;
+}
+${R}.${c.mobile} .${c.searchField} .b3-text-field {
+    padding-inline-end: 32px;
+}
+${R}.${c.mobile} > .${c.search} {
+    padding: 8px 8px 0;
+}
+${R} > .${c.views} {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+${R} > .${c.views} > .${c.panes} {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+${R} > .${c.views} > .${c.panes} > .${c.view} {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 4px 24px 24px;
+}
+${R}.${c.mobile} > .${c.views} {
+    position: static;
+    flex: 0 0 auto;
+    overflow: visible;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} {
+    position: static;
+    flex: 0 0 auto;
+    overflow: visible;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
+    position: static;
+    overflow: visible;
+    padding: 8px;
+}
+${R}.${c.mobile}.${c.mobileNewTabBar}.${c.tabsLayout}:not(.${c.searchActive}) {
+    touch-action: pan-y;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes}.${c.panesSwiping} {
+    position: relative;
+    overflow-x: hidden;
+    overflow-x: clip;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeActive} {
+    will-change: transform;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes}.${c.panesSwiping} > .${c.view} {
+    pointer-events: none;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeAdjacent} {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    height: auto;
+    box-sizing: border-box;
+    pointer-events: none;
+    will-change: transform;
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling} {
+    transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes ${animNext} {
+    from {
+        opacity: .72;
+        transform: translate3d(18px, 0, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+@keyframes ${animPrev} {
+    from {
+        opacity: .72;
+        transform: translate3d(-18px, 0, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterNext} {
+    animation: ${animNext} .18s cubic-bezier(.22, 1, .36, 1);
+}
+${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterPrev} {
+    animation: ${animPrev} .18s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .config-items {
+    background-color: transparent;
+    border-radius: 0;
+}
+${R}.${c.searchActive} > .${c.views} > .${c.panes},
+${R}.${c.flatLayout} > .${c.views} > .${c.panes} {
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+${R}.${c.searchActive} > .${c.views} > .${c.panes} > .${c.view},
+${R}.${c.flatLayout} > .${c.views} > .${c.panes} > .${c.view} {
+    position: static;
+    overflow: visible;
+    padding: 0 24px;
+}
+${R}.${c.searchActive}.${c.mobile} > .${c.views} > .${c.panes},
+${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} {
+    overflow: visible;
+}
+${R}.${c.searchActive}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view},
+${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
+    position: static;
+    overflow: visible;
+    padding: 0 8px;
+}
+${R} .${c.group} {
+    padding: 12px 24px 4px;
+    color: var(--b3-theme-on-surface);
+    opacity: .7;
+    font-size: .85em;
+    line-height: 1.6;
+    user-select: none;
+}
+${R} .${c.hit} {
+    background-color: var(--b3-theme-primary-lightest);
+    color: inherit;
+    border-radius: 2px;
+}
+${R} .config-items > .${c.child} {
+    position: relative;
+    padding-inline-start: 40px;
+}
+${R} .config-items > .${c.child}::before,
+${R} .config-items > .${c.child}::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background-color: var(--b3-border-color);
+}
+${R} .config-items > .${c.child}::before {
+    inset-inline-start: 20px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+}
+${R} .config-items > .${c.child}::after {
+    inset-inline-start: 20px;
+    top: 50%;
+    width: 10px;
+    height: 1px;
+}
+${R} .config-items > .${c.lastChild}::before {
+    bottom: 50%;
+}
+${R} .${c.titleRow} {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+${R} .${c.titleRow} > .config-name {
+    min-width: 0;
+}
+${R} .${c.collapseBtn} {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, transform .12s ease;
+}
+${R} .${c.collapseBtn}:active {
+    transform: scale(.9);
+}
+${R} .${c.collapseBtn}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -1px;
+}
+${R} .${c.collapseBtn} svg {
+    width: 10px;
+    height: 10px;
+    fill: currentColor;
+    transform: rotate(90deg);
+    transition: transform .2s cubic-bezier(.2, 0, 0, 1);
+}
+${R} .${c.collapsedSub} .${c.collapseBtn} svg {
+    transform: rotate(0deg);
+}
+[dir="rtl"] ${R} .${c.collapsedSub} .${c.collapseBtn} svg {
+    transform: rotate(180deg);
+}
+${R} .config-item.${c.collapsibleSub}:not(.${c.unavailable}) {
+    cursor: pointer;
+}
+${R}.${c.collapseDisabled} .${c.collapseBtn} {
+    display: none !important;
+}
+${R}.${c.collapseDisabled} .config-item.${c.collapsibleSub}:not(.${c.subSwitch}) {
+    cursor: default;
+}
+${R}.${c.mobile} .${c.collapseBtn} svg {
+    width: 11px;
+    height: 11px;
+}
+@media (hover: hover) {
+    ${R} .config-items > .${c.interactiveRow}:hover {
+        background-color: var(--b3-list-hover);
+        background-color: color-mix(in srgb, var(--b3-list-hover) 35%, transparent);
+    }
+}
+${R} .config-items > .${c.interactiveRow}:active {
+    background-color: var(--b3-list-hover);
+    background-color: color-mix(in srgb, var(--b3-list-hover) 65%, transparent);
+}
+${R}.${c.collapseDisabled} .config-items > .config-item.${c.collapsibleSub}:not(.${c.subSwitch}):hover,
+${R}.${c.collapseDisabled} .config-items > .config-item.${c.collapsibleSub}:not(.${c.subSwitch}):active {
+    background-color: transparent;
+}
+${R} .config-items > .${c.interactiveRow}.${c.unavailable}:hover,
+${R} .config-items > .${c.interactiveRow}.${c.unavailable}:active {
+    background-color: transparent;
+}
+${R} .config-item.${c.unavailable} .${c.collapseBtn} {
+    pointer-events: auto;
+    cursor: pointer;
+}
+${R} .config-items > .${c.collapsedChild} {
+    display: none !important;
+}
+${R} .config-items > .${c.animatingChild} {
+    overflow: hidden;
+    box-sizing: border-box;
+    will-change: height, opacity;
+    transition: height .2s cubic-bezier(.2, 0, 0, 1), opacity .16s ease,
+        padding-top .2s cubic-bezier(.2, 0, 0, 1), padding-bottom .2s cubic-bezier(.2, 0, 0, 1),
+        border-bottom-color .16s ease;
+}
+${R} .config-item__main .b3-label__text {
+    color: var(--b3-theme-on-surface);
+}
+${R} .config-item:last-child,
+${R} .config-item--last-visible {
+    border-bottom: 0;
+}
+${R} .${c.empty} {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 18px 12px;
+    text-align: center;
+    color: var(--b3-theme-on-surface);
+    opacity: .7;
+}
+${R} .config-item.${c.unavailable} {
+    opacity: .5;
+    pointer-events: none;
+}
+${R} .${c.unavailableReasonBody} {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+${R} .${c.unavailableReasonText} {
+    color: var(--b3-theme-on-surface);
+    font-size: .85em;
+    line-height: 1.6;
+}
+${R} .${c.unavailableReasonText} + .${c.unavailableReasonText} {
+    margin-top: 2px;
+}
+${R} .${c.categoryEmpty} {
+    padding: 18px 12px;
+    text-align: center;
+    color: var(--b3-theme-on-surface);
+    opacity: .7;
+}
+${R} .${c.note} .b3-label__text {
+    margin-top: 0;
+}
+${R} .${c.note} .b3-label__text + .b3-label__text {
+    margin-top: 6px;
+}
+${R} .${c.note} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+${R} .${c.noteBody} {
+    flex: 1 1 0;
+    min-width: 0;
+}
+${R} .${c.noteActions} {
+    display: flex;
+    flex: 0 0 200px;
+    width: 200px;
+    flex-direction: column;
+    gap: 8px;
+}
+${R} .${c.noteActions} .b3-button {
+    width: 100%;
+    box-sizing: border-box;
+}
+${R} .${c.note} a {
+    color: var(--b3-theme-primary);
+    word-break: break-all;
+}
+${D}.b3-dialog__container {
+    max-width: 100% !important;
+    min-width: 0;
+}
+${R} .config-item__unit {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+${R} .config-item,
+${R} .config-item__main {
+    min-width: 0;
+}
+${R} label.config-item > .config-item__main:first-child,
+${R} div.config-item > .config-item__main:first-child {
+    flex: 1 1 12rem;
+}
+${R} .config-item .fn__size200,
+${R} .config-item .config-item__number {
+    max-width: 100%;
+}
+${R} .config-item .b3-select,
+${R} .config-item .b3-text-field {
+    min-width: 0;
+}
+${R} .b3-switch {
+    margin-inline-start: auto;
+}
+${R} .${c.textarea} {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 8px;
+    resize: vertical;
+    line-height: 1.6;
+}
+${R} .config-items > .${c.textareaRow}::after {
+    top: 26px;
+}
+@media (max-width: ${narrowBreakpoint}px) {
+    ${D} .b3-dialog__action {
+        padding: 7px 8px;
+    }
+    .b3-dialog__body ${R} > .${c.views} > .${c.panes} > .${c.view} {
+        padding: 8px;
+    }
+    .b3-dialog__body ${R} > .${c.side} {
+        width: auto;
+        padding: 12px 4px;
+    }
+    .b3-dialog__body ${R} > .${c.side} .b3-list-item {
+        width: 24px;
+        margin: 8px auto;
+    }
+    .b3-dialog__body ${R} > .${c.side} .b3-list-item__text {
+        display: none;
+    }
+    .b3-dialog__body ${R} .${c.search} {
+        padding: 8px 10px 6px 18px;
+    }
+    .b3-dialog__body ${R}.${c.mobile} > .${c.search} {
+        padding: 8px 8px 6px;
+    }
+    .b3-dialog__body ${R} .${c.group} {
+        padding: 8px 10px 4px;
+    }
+    .b3-dialog__body ${R}.${c.searchActive} > .${c.views} > .${c.panes} > .${c.view},
+    .b3-dialog__body ${R}.${c.flatLayout} > .${c.views} > .${c.panes} > .${c.view} {
+        padding: 0 10px;
+    }
+    .b3-dialog__body ${R}.${c.searchActive}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view},
+    .b3-dialog__body ${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
+        padding: 0 8px;
+    }
+    .b3-dialog__body ${R} .b3-label.config-item,
+    .b3-dialog__body ${R} .config-item {
+        padding: 8px 10px;
+    }
+    .b3-dialog__body ${R} .${c.collapseBtn} {
+        width: 22px;
+        height: 22px;
+    }
+    .b3-dialog__body ${R} .${c.collapseBtn} svg {
+        width: 11px;
+        height: 11px;
+    }
+    .b3-dialog__body ${R} .b3-label.config-item.${c.child} {
+        padding-inline-start: 26px;
+    }
+    .b3-dialog__body ${R} .config-items > .${c.child}::before,
+    .b3-dialog__body ${R} .config-items > .${c.child}::after {
+        inset-inline-start: 12px;
+    }
+    .b3-dialog__body ${R} .config-items > .${c.child}::after {
+        width: 8px;
+    }
+    .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after {
+        top: 22px;
+    }
+    .b3-dialog__body ${R} .config-item__main {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+    .b3-dialog__body ${R} .config-item.${c.sub} > .config-item__main {
+        flex: 1 1 0;
+    }
+    .b3-dialog__body ${R} .config-item.${c.sub} > .b3-select {
+        flex: 0 1 auto;
+        width: auto;
+        min-width: 7rem;
+        max-width: 55%;
+        margin-top: 0;
+    }
+    .b3-dialog__body ${R} .config-item > .fn__space {
+        display: none;
+    }
+    .b3-dialog__body ${R} .config-item:not(.${c.sub}) > .fn__size200:not(.b3-switch),
+    .b3-dialog__body ${R} .config-item > .b3-text-field,
+    .b3-dialog__body ${R} .config-item > .b3-select {
+        width: 100%;
+        max-width: 100%;
+        margin-top: 6px;
+    }
+    .b3-dialog__body ${R} .${c.note} {
+        display: block;
+    }
+    .b3-dialog__body ${R} .${c.noteActions} {
+        width: auto;
+        margin-top: 12px;
+    }
+    .b3-dialog__body ${R} .${c.noteActions} .b3-button {
+        width: 100%;
+    }
+    .b3-dialog__body ${R} .config-item__number {
+        flex-wrap: nowrap;
+    }
+    .b3-dialog__body ${R} .config-item__number > .b3-text-field {
+        width: auto;
+        margin-top: 0;
+    }
+}
+`;
+    return customCss.trim() ? `${baseCss}\n${customCss}\n` : baseCss;
+};
+
+/**
+ * 在面板所属 `Document` 中注入或重写样式表（幂等，插件重载无需刷新页面即可生效）。
+ */
+export const ensurePanelCss = (
+    doc: Document,
+    classes: PanelClasses,
+    scopeId: string,
+    narrowBreakpoint = 750,
+    customCss = "",
+): void => {
+    const styleId = `${classes.root}-css-${scopeId}`;
+    const css = buildPanelCss(classes, scopeId, narrowBreakpoint, customCss);
+    let element = doc.getElementById(styleId) as HTMLStyleElement | null;
+    if (!element) {
+        element = doc.createElement("style");
+        element.id = styleId;
+        doc.head.append(element);
+    }
+    if (element.textContent !== css) {
+        element.textContent = css;
+    }
+};

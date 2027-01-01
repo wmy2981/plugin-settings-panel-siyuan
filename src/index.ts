@@ -1,0 +1,153 @@
+/**
+ * `@wmy2981/plugin-settings-panel-siyuan` 公开导出入口。
+ */
+
+// 核心面板与内置设置项工厂
+export {SettingsPanel} from "./panel/settings-panel";
+export {
+    createPanelSettingsItems,
+    type BuiltinPanelItemsBundle,
+    type BuiltinPanelItemsOptions,
+    type BuiltinPanelSettingKind,
+} from "./panel/builtin-items";
+
+// 双内置配置存储与折叠状态存储
+export {
+    attachProblems,
+    defaultConfig,
+    describeMismatch,
+    MultiFileConfigStore,
+    normalizeConfig,
+    sameConfig,
+    SingleFileConfigStore,
+} from "./core/store";
+export {
+    CollapseStateStore,
+    hasCollapsibleSettings,
+    parseCollapseStates,
+    resolveInlineField,
+    type CollapseStateMap,
+    type CollapseStoreOptions,
+} from "./core/collapse-store";
+export {
+    CONFIG_IO_CONCURRENCY,
+    isReadonlyHost,
+    listStoredFiles,
+    mapLimit,
+    readStoredFile,
+    removeStoredFile,
+    writeStoredFile,
+    type StorageStatus,
+} from "./core/storage-io";
+
+// 可用性、前端与版本判定
+export {
+    isItemAvailable,
+    unavailableReasons,
+    type UnavailableReason,
+} from "./core/availability";
+export {
+    currentFrontend,
+    currentFrontends,
+    isMobileFrontend,
+    supportsCurrentFrontend,
+    withoutMobileInputFocus,
+} from "./core/frontend";
+export {
+    compareVersion,
+    hostRangeProblem,
+    hostVersion,
+    parseVersion,
+    supportsCurrentHost,
+    type HostVersion,
+    type VersionRangeTarget,
+} from "./core/version";
+
+// 搜索纯逻辑
+export {
+    fieldOf,
+    highlightSegments,
+    matchField,
+    matchIndex,
+    parseQuery,
+    type HighlightSegment,
+    type SearchField,
+    type SearchHits,
+    type SearchIndex,
+    type SearchRecord,
+} from "./core/search";
+
+// 样式与国际化
+export {
+    buildPanelCss,
+    ensurePanelCss,
+} from "./panel/css";
+export {
+    createPanelClasses,
+    sanitizeClassPrefix,
+    sanitizeScopeId,
+    type PanelClasses,
+} from "./panel/classes";
+export {
+    BUILTIN_LOCALES,
+    getBuiltinMessages,
+    resolveBuiltinLocale,
+    TextResolver,
+    type BuiltinLocaleCode,
+} from "./i18n/index";
+
+// 配套 UI 与宿主工具
+export {
+    openSheetDialog,
+    showSheetConfirm,
+    type MobileSheetOptions,
+    type SheetConfirmOptions,
+    type SheetDialogOptions,
+} from "./core/dialog";
+export {preheatDialogLayer} from "./core/layer";
+export {openExternalLink} from "./core/link";
+export {
+    registerWindowShowMessage,
+    showMessageInDocument,
+    unregisterWindowShowMessage,
+    type MessageType,
+} from "./core/message";
+export {PendingClickGuard} from "./core/click";
+
+// 声明辅助函数与全部公开类型
+export {
+    defineFieldItem,
+    defineGroupItem,
+    normalizeItem,
+    type BuiltinStoreOptions,
+    type CollapseMode,
+    type ItemConfig,
+    type MultiFileStoreOptions,
+    type NormalizedSettingsItem,
+    type NoteAction,
+    type PanelActionContext,
+    type PanelCategory,
+    type PanelCollapseOptions,
+    type PanelDesktopLayoutOptions,
+    type PanelEditingOptions,
+    type PanelFrontend,
+    type PanelI18nOptions,
+    type PanelLayoutMode,
+    type PanelLogger,
+    type PanelMobileOptions,
+    type PanelRememberTabOptions,
+    type PanelSearchOptions,
+    type PanelStyleOptions,
+    type PanelUnavailableOptions,
+    type SettingField,
+    type SettingOption,
+    type SettingsFieldItem,
+    type SettingsGroupItem,
+    type SettingsItemBase,
+    type SettingsItemInput,
+    type SettingsPanelConfig,
+    type SettingsPanelOptions,
+    type SettingsStoreAdapter,
+    type SettingsWindowMode,
+    type SingleFileStoreOptions,
+} from "./types";

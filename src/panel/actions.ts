@@ -1,0 +1,269 @@
+/**
+ * 设置面板控件事件委托与动作行上下文。
+ */
+import type {Plugin} from "siyuan";
+import {PendingClickGuard} from "../core/click";
+import type {ErrorReporter} from "../core/error";
+import {openExternalLink} from "../core/link";
+import type {
+    ItemConfig,
+    NormalizedSettingsItem,
+    PanelActionContext,
+    PanelLogger,
+    SettingsStoreAdapter,
+} from "../types";
+import type {PanelClasses} from "./classes";
+import type {PanelCollapse} from "./collapse-dom";
+import type {PanelEdits} from "./edits";
+import {parseBindKey} from "./rows";
+
+export interface PanelActionsHost {
+    readonly root: HTMLElement | undefined;
+    readonly plugin: Plugin;
+    readonly classes: PanelClasses;
+    readonly logger: PanelLogger;
+    readonly reporter: ErrorReporter;
+    readonly items: readonly NormalizedSettingsItem[];
+    readonly store: SettingsStoreAdapter;
+    t(key: string, fallback?: string): string;
+    showMessage(text: string, timeout?: number, type?: "info" | "error"): void;
+    setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number>;
+    notifyChange(itemId: string, config: ItemConfig): void;
+}
+
+export class PanelActions {
+    private readonly unloadListeners = new Set<() => void>();
+    private readonly clickGuard: PendingClickGuard;
+
+    constructor(
+        private readonly host: PanelActionsHost,
+        private readonly edits: PanelEdits,
+        private readonly collapse: PanelCollapse,
+    ) {
+        this.clickGuard = new PendingClickGuard(host.reporter);
+    }
+
+    dispose(): void {
+        const listeners = [...this.unloadListeners];
+        this.unloadListeners.clear();
+        listeners.forEach((listener) => this.host.reporter.guardSilent("panel.unload", listener));
+    }
+
+    bindControls(scope: HTMLElement): void {
+        const c = this.host.classes;
+        scope.addEventListener("input", (event) => {
+            const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
+            const encoded = input?.dataset.pspNumber ?? input?.dataset.pspText ?? input?.dataset.pspTextarea;
+            if (input && encoded) {
+                this.edits.typeInput(encoded, input.value);
+            }
+        });
+        scope.addEventListener("change", (event) => {
+            const control = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+            if (!control) {
+                return;
+            }
+            const switchKey = control.dataset.pspSwitch;
+            if (switchKey) {
+                this.edits.commitControl(switchKey, (control as HTMLInputElement).checked);
+                return;
+            }
+            const selectKey = control.dataset.pspSelect;
+            if (selectKey) {
+                this.edits.commitControl(selectKey, control.value);
+                return;
+            }
+            const inputKey = control.dataset.pspNumber ?? control.dataset.pspText ?? control.dataset.pspTextarea;
+            if (inputKey) {
+                this.edits.commitInput(inputKey, control.value);
+            }
+        });
+        scope.addEventListener("keydown", (event) => {
+            if (event.isComposing || !this.collapse.store.isEnabled()) {
+                return;
+            }
+            const target = event.target as Element | null;
+            const collapseButton = target?.closest?.("[data-psp-collapse-toggle]") as
+                | HTMLButtonElement
+                | null
+                | undefined;
+            if (!collapseButton || !scope.contains(collapseButton)) {
+                return;
+            }
+            const itemId = collapseButton.dataset.pspCollapseToggle;
+            if (!itemId) {
+                return;
+            }
+            const currentlyCollapsed = collapseButton.getAttribute("aria-expanded") === "false";
+            const rtl = this.collapse.isRtlDirection(collapseButton);
+            const collapseKey = rtl ? "ArrowRight" : "ArrowLeft";
+            const expandKey = rtl ? "ArrowLeft" : "ArrowRight";
+            if (event.key === collapseKey && !currentlyCollapsed) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.collapse.setItemCollapse(itemId, true);
+            } else if (event.key === expandKey && currentlyCollapsed) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.collapse.setItemCollapse(itemId, false);
+            }
+        });
+        scope.addEventListener("click", (event) => {
+            const target = event.target as Element | null;
+            const collapseButton = target?.closest?.("[data-psp-collapse-toggle]") as
+                | HTMLButtonElement
+                | null
+                | undefined;
+            if (collapseButton && scope.contains(collapseButton)) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!this.collapse.store.isEnabled()) {
+                    return;
+                }
+                const itemId = collapseButton.dataset.pspCollapseToggle;
+                if (itemId) {
+                    const currentlyCollapsed = collapseButton.getAttribute("aria-expanded") === "false";
+                    this.collapse.setItemCollapse(itemId, !currentlyCollapsed);
+                }
+                return;
+            }
+            const collapsibleHeader = target?.closest?.(`.${c.collapsibleSub}`) as HTMLElement | null | undefined;
+            if (
+                collapsibleHeader &&
+                scope.contains(collapsibleHeader) &&
+                !collapsibleHeader.classList.contains(c.unavailable) &&
+                !target?.closest?.("a, button, input, select, textarea, label")
+            ) {
+                const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
+                if (selection && !selection.isCollapsed) {
+                    return;
+                }
+                if (!this.collapse.store.isEnabled()) {
+                    if (collapsibleHeader.classList.contains(c.subSwitch)) {
+                        const switchInput = collapsibleHeader.querySelector<HTMLInputElement>("[data-psp-switch]");
+                        if (switchInput && !switchInput.disabled) {
+                            switchInput.click();
+                        }
+                    }
+                    return;
+                }
+                const headerToggle = collapsibleHeader.querySelector<HTMLButtonElement>("[data-psp-collapse-toggle]");
+                const itemId = headerToggle?.dataset.pspCollapseToggle;
+                if (headerToggle && itemId) {
+                    const currentlyCollapsed = headerToggle.getAttribute("aria-expanded") === "false";
+                    this.collapse.setItemCollapse(itemId, !currentlyCollapsed);
+                    return;
+                }
+            }
+            const anchor = target?.closest?.(`.${c.note} a[href]`) as HTMLAnchorElement | null | undefined;
+            if (anchor && scope.contains(anchor)) {
+                event.preventDefault();
+                openExternalLink(anchor.href, event);
+                return;
+            }
+            const button = target?.closest?.("[data-psp-button]") as HTMLButtonElement | null | undefined;
+            if (!button || !scope.contains(button)) {
+                return;
+            }
+            const encoded = button.dataset.pspButton as string;
+            this.clickGuard.run(button, encoded, () => {
+                const [itemId, key] = parseBindKey(encoded);
+                const action = this.actionOf(itemId, key);
+                if (!action) {
+                    this.host.logger.warn(`action "${encoded}" has no matching onClick, ignoring it`);
+                    return;
+                }
+                return this.host.reporter.guardAsync(
+                    `${itemId}.${key}`,
+                    () => Promise.resolve(action.onClick(this.actionContext(itemId))),
+                    true,
+                    this.host.root?.ownerDocument,
+                );
+            }, this.host.root);
+        });
+    }
+
+    actionLabel(
+        label: string | ((context: PanelActionContext) => string),
+        itemId: string,
+    ): string {
+        return typeof label === "function" ? label(this.actionContext(itemId)) : this.host.t(label);
+    }
+
+    private actionOf(
+        itemId: string,
+        key: string,
+    ): {onClick: (context: PanelActionContext) => void | Promise<void>;} | undefined {
+        const item = this.host.items.find((entry) => entry.id === itemId);
+        for (const field of item?.settings ?? []) {
+            if (field.kind === "button" && field.key === key) {
+                return field;
+            }
+            if (field.kind === "note") {
+                const action = field.actions?.find((entry) => entry.key === key);
+                if (action) {
+                    return action;
+                }
+            }
+        }
+        return undefined;
+    }
+
+    actionContext(itemId: string): PanelActionContext {
+        return {
+            i18n: (key: string) => this.host.t(key),
+            itemId,
+            pluginName: this.host.plugin.name,
+            plugin: this.host.plugin,
+            onUnload: (listener: () => void) => {
+                this.unloadListeners.add(listener);
+                return () => this.unloadListeners.delete(listener);
+            },
+            configOf: (id: string) => ({...this.host.store.get(id)}),
+            updateConfig: async (id: string, patch: ItemConfig) => {
+                await this.host.store.patch(id, patch);
+                this.edits.syncControls(id);
+                this.host.notifyChange(id, {...this.host.store.get(id)});
+            },
+            clearAllConfigs: async () => {
+                if (!this.host.store.clearAll) {
+                    throw new Error("current storage adapter does not support clearAllConfigs()");
+                }
+                this.edits.discardAll();
+                this.edits.freeze();
+                try {
+                    await this.host.store.clearAll();
+                    await this.collapse.store.clearAll();
+                } catch (error) {
+                    this.edits.unfreeze();
+                    throw error;
+                }
+            },
+            exportConfigs: async () => {
+                if (!this.host.store.exportAll) {
+                    throw new Error("current storage adapter does not support exportConfigs()");
+                }
+                await this.edits.flushPending();
+                return this.host.store.exportAll();
+            },
+            importConfigs: async (config: Record<string, unknown>) => {
+                if (!this.host.store.importMany) {
+                    throw new Error("current storage adapter does not support importConfigs()");
+                }
+                this.edits.freeze();
+                try {
+                    await this.edits.flushPending();
+                    return await this.host.store.importMany(config);
+                } catch (error) {
+                    this.edits.unfreeze();
+                    throw error;
+                }
+            },
+            setAllCollapsed: (collapsed: boolean, excludeIds?: readonly string[]) =>
+                this.host.setAllCollapsed(collapsed, excludeIds),
+            showMessage: (text: string, timeout?: number, type?: "info" | "error") => {
+                this.host.showMessage(text, timeout, type);
+            },
+        };
+    }
+}

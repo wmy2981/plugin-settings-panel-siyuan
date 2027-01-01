@@ -1,0 +1,571 @@
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import {
+    createPanelSettingsItems,
+    defineFieldItem,
+    defineGroupItem,
+    MultiFileConfigStore,
+    SettingsPanel,
+    SingleFileConfigStore,
+    type PanelCategory,
+    type SettingsItemInput,
+} from "../src/index";
+import {
+    createMemoryPlugin,
+    mockState,
+} from "./mocks/siyuan";
+
+const flushMicrotasks = async (): Promise<void> => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+const baseCategories: PanelCategory[] = [
+    {id: "appearance", label: "外观", icon: "iconTheme"},
+    {id: "editor", label: "编辑器", icon: "iconEdit"},
+    {id: "plugin", label: "插件自身", icon: "iconPlugin"},
+];
+
+const createBaseItems = (onAction?: () => void | Promise<void>): SettingsItemInput[] => [
+    defineGroupItem({
+        id: "modal-blur",
+        category: "appearance",
+        title: "遮罩模糊",
+        description: "弹窗背景高斯模糊",
+        settings: [
+            {kind: "switch", key: "enabled", title: "启用", default: false},
+            {kind: "number", key: "radius", title: "模糊半径", default: 8, min: 0, max: 40, unit: "px"},
+            {kind: "text", key: "selector", title: "选择器", default: "", placeholder: ".b3-dialog"},
+            {kind: "textarea", key: "exclude", title: "排除列表", default: "", rows: 4, placeholder: "一行一个"},
+            {
+                kind: "select",
+                key: "preset",
+                title: "预设",
+                default: "standard",
+                options: [
+                    {value: "standard", label: "标准"},
+                    {value: "strong", label: "强效"},
+                ],
+            },
+            {
+                kind: "button",
+                key: "preview",
+                title: "预览动作",
+                label: () => "动态预览",
+                appearance: "block",
+                tone: "primary",
+                icon: "iconEye",
+                onClick: () => onAction?.(),
+            },
+            {
+                kind: "note",
+                key: "about",
+                text: "版本 {version}\n仓库 {repo}",
+                values: {version: "1.0.0", repo: "https://github.com/wmy2981/demo"},
+                labels: {repo: "wmy2981/demo"},
+                actions: [
+                    {
+                        key: "star",
+                        label: "点星",
+                        appearance: "block",
+                        tone: "pink",
+                        onClick: () => onAction?.(),
+                    },
+                ],
+            },
+        ],
+    }),
+    defineFieldItem({
+        id: "standalone-token",
+        category: "editor",
+        field: {
+            kind: "text",
+            key: "token",
+            title: "独立顶层文本框",
+            description: "不包主行、无子行缩进",
+            default: "init",
+        },
+    }),
+    defineGroupItem({
+        id: "select-as-toggle",
+        category: ["appearance", "editor"],
+        title: "下拉主控项",
+        isEnabled: (cfg) => cfg.mode !== "off",
+        settings: [
+            {
+                kind: "select",
+                key: "mode",
+                title: "模式",
+                default: "off",
+                optionsProvider: () => [
+                    {value: "off", label: "关闭"},
+                    {value: "auto", label: "自动"},
+                ],
+            },
+            {
+                kind: "button",
+                key: "sharedBtn",
+                title: "多分类共享动作",
+                label: "执行",
+                onClick: () => onAction?.(),
+            },
+        ],
+    }),
+    defineGroupItem({
+        id: "mobile-only",
+        category: "appearance",
+        title: "移动端专有功能",
+        frontends: ["mobile"],
+        unavailableReason: () => "需要启用同步",
+        settings: [
+            {kind: "switch", key: "enabled", title: "启用", default: false},
+            {kind: "number", key: "size", title: "尺寸", default: 12},
+        ],
+    }),
+    defineGroupItem({
+        id: "dev-disabled",
+        category: "editor",
+        title: "已禁用条目",
+        enabled: false,
+        settings: [{kind: "switch", key: "enabled", title: "启用", default: false}],
+    }),
+];
+
+describe("SettingsPanel core rendering, controls, and persistence", () => {
+    it("renders all 7 field kinds, grouped items, and standalone top-level rows with instant save and rollback", async () => {
+        vi.useFakeTimers();
+        try {
+            const {plugin} = createMemoryPlugin();
+            const actionSpy = vi.fn();
+            const changeSpy = vi.fn();
+            const items = createBaseItems(actionSpy);
+            const store = new SingleFileConfigStore(plugin as never);
+            await store.load(items);
+
+            const panel = new SettingsPanel({
+                plugin: plugin as never,
+                store,
+                categories: baseCategories,
+                items,
+                editing: {debounceMs: 200},
+                onChange: changeSpy,
+            });
+            panel.open();
+
+            expect(panel.isOpen).toBe(true);
+            const root = panel.root!;
+            expect(root.querySelectorAll("[data-psp-tab]").length).toBe(2);
+            expect(root.querySelector(".b3-dialog__action")?.classList.contains("fn__none")).toBe(true);
+
+            // 分组主行 + 缩进子行（含最后一个子行标记）
+            const blurSub = root.querySelector<HTMLElement>('[data-psp-item="modal-blur"].siyuan-settings-panel__sub');
+            expect(blurSub).not.toBeNull();
+            const blurChildren = root.querySelectorAll('[data-psp-item="modal-blur"].siyuan-settings-panel__child');
+            expect(blurChildren.length).toBe(6);
+            expect(blurChildren[blurChildren.length - 1].classList.contains("siyuan-settings-panel__child--last"))
+                .toBe(true);
+
+            // 说明块占位符与短写链接、动态按钮文案
+            const noteLink = root.querySelector<HTMLAnchorElement>(".siyuan-settings-panel__note a");
+            expect(noteLink?.getAttribute("href")).toBe("https://github.com/wmy2981/demo");
+            expect(noteLink?.textContent).toBe("wmy2981/demo");
+            expect(root.querySelector('[data-psp-button="modal-blur::preview"]')?.textContent).toContain("动态预览");
+
+            // 独立顶层行：无父主行、无子行缩进类
+            const standalone = root.querySelector<HTMLElement>('[data-psp-item="standalone-token"]');
+            expect(standalone).not.toBeNull();
+            expect(standalone?.classList.contains("siyuan-settings-panel__child")).toBe(false);
+            expect(standalone?.classList.contains("siyuan-settings-panel__sub")).toBe(false);
+
+            // 开关即时落盘
+            const toggle = root.querySelector<HTMLInputElement>('[data-psp-switch="modal-blur::enabled"]')!;
+            toggle.checked = true;
+            toggle.dispatchEvent(new Event("change", {bubbles: true}));
+            await vi.advanceTimersByTimeAsync(10);
+            expect(store.get("modal-blur").enabled).toBe(true);
+            expect(changeSpy).toHaveBeenCalledWith("modal-blur", expect.objectContaining({enabled: true}));
+
+            // 文本输入防抖合并写盘
+            const textInput = root.querySelector<HTMLInputElement>('[data-psp-text="modal-blur::selector"]')!;
+            textInput.value = ".foo";
+            textInput.dispatchEvent(new Event("input", {bubbles: true}));
+            expect(store.get("modal-blur").selector).toBe("");
+            await vi.advanceTimersByTimeAsync(220);
+            expect(store.get("modal-blur").selector).toBe(".foo");
+
+            // 数字超范围写盘后按归一化值回显
+            const numInput = root.querySelector<HTMLInputElement>('[data-psp-number="modal-blur::radius"]')!;
+            numInput.value = "999";
+            numInput.dispatchEvent(new Event("change", {bubbles: true}));
+            await vi.advanceTimersByTimeAsync(10);
+            expect(store.get("modal-blur").radius).toBe(40);
+            expect(numInput.value).toBe("40");
+
+            // 写盘失败时回滚控件到磁盘旧值
+            plugin.saveData.mockResolvedValueOnce({code: -1, msg: "write error"});
+            toggle.checked = false;
+            toggle.dispatchEvent(new Event("change", {bubbles: true}));
+            await vi.advanceTimersByTimeAsync(10);
+            expect(store.get("modal-blur").enabled).toBe(true);
+            expect(toggle.checked).toBe(true);
+            expect(mockState.messages.some((m) => m.type === "error")).toBe(true);
+
+            // 动作按钮防重（多分类共享按钮执行期间两份同时禁用）
+            let resolveAction!: () => void;
+            actionSpy.mockImplementationOnce(() => new Promise<void>((resolve) => {
+                resolveAction = resolve;
+            }));
+            const sharedButtons = [...root.querySelectorAll<HTMLButtonElement>(
+                '[data-psp-button="select-as-toggle::sharedBtn"]',
+            )];
+            expect(sharedButtons.length).toBe(2);
+            sharedButtons[0].click();
+            expect(sharedButtons.every((b) => b.disabled)).toBe(true);
+            sharedButtons[1].click();
+            expect(actionSpy).toHaveBeenCalledTimes(1);
+            resolveAction();
+            await vi.advanceTimersByTimeAsync(10);
+            expect(sharedButtons.every((b) => !b.disabled)).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("supports no-category single page, hideSingleTab, and flat/tabs hot switching", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        // 无分类单页模式
+        const noCatPanel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            items,
+        });
+        noCatPanel.open();
+        expect(noCatPanel.root?.querySelectorAll("[data-psp-tab]").length).toBe(0);
+        expect(noCatPanel.root?.querySelectorAll("[data-psp-search-group]:not(.fn__none)").length).toBe(0);
+        expect(noCatPanel.root?.querySelector('[data-psp-item="modal-blur"]')).not.toBeNull();
+        noCatPanel.close();
+
+        // 多页签 <-> 扁平化热切换，并恢复切换前页签
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+        panel.activateTab("editor");
+        expect(panel.currentTab).toBe("editor");
+
+        panel.setLayout("flat");
+        await flushMicrotasks();
+        expect(panel.root?.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--flat"))
+            .toBe(true);
+        expect(panel.root?.querySelectorAll("[data-psp-tab]").length).toBe(0);
+        expect(panel.root?.querySelector('[data-psp-search-group="editor"]')?.classList.contains("fn__none"))
+            .toBe(false);
+
+        panel.setLayout("tabs");
+        await flushMicrotasks();
+        expect(panel.currentTab).toBe("editor");
+        expect(panel.root?.querySelectorAll("[data-psp-tab]").length).toBe(2);
+    });
+});
+
+describe("SettingsPanel search, collapse, and unavailable items", () => {
+    it("filters with multi-locale index, highlights safely without XSS, handles shortcuts, and toggles search", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            search: {
+                enabled: true,
+                locales: [{"遮罩模糊": "Gaussian Mask Blur"}],
+            },
+        });
+        panel.open();
+        const root = panel.root!;
+        const searchInput = root.querySelector<HTMLInputElement>("[data-psp-search]")!;
+
+        // 跨语言关键词搜索 + 高亮
+        searchInput.value = "模糊";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(panel.isSearchActive()).toBe(true);
+        expect(root.querySelectorAll("mark.siyuan-settings-panel__hit").length).toBeGreaterThan(0);
+        expect(root.querySelector('[data-psp-tab-panel="editor"]')?.classList.contains("fn__none")).toBe(true);
+
+        // Esc 清空搜索并退出搜索视图
+        document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true}));
+        expect(panel.isSearchActive()).toBe(false);
+        expect(searchInput.value).toBe("");
+        expect(root.querySelectorAll("mark.siyuan-settings-panel__hit").length).toBe(0);
+
+        // XSS 安全：输入 HTML 标签不会注入节点
+        searchInput.value = "<img onerror=alert(1)>";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(root.querySelector("img")).toBeNull();
+        expect(root.querySelector(".siyuan-settings-panel__search-empty")?.classList.contains("fn__none")).toBe(false);
+
+        // 运行时关闭搜索
+        panel.setSearchEnabled(false);
+        expect(root.querySelector(".siyuan-settings-panel__search")?.classList.contains("fn__none")).toBe(true);
+        expect(panel.isSearchActive()).toBe(false);
+    });
+
+    it("supports collapse modes, auto-expand on enable, RTL arrow keys, and batch collapse", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            collapse: {mode: "collapsed", animate: false, persist: false},
+        });
+        panel.open();
+        const root = panel.root!;
+
+        expect(panel.isItemCollapsedInDom("modal-blur")).toBe(true);
+
+        // 从关拨到开时自动展开子项
+        const toggle = root.querySelector<HTMLInputElement>('[data-psp-switch="modal-blur::enabled"]')!;
+        toggle.checked = true;
+        toggle.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(panel.isItemCollapsedInDom("modal-blur")).toBe(false);
+
+        // 键盘 ArrowLeft 收起、ArrowRight 展开
+        const collapseBtn = root.querySelector<HTMLButtonElement>('[data-psp-collapse-toggle="modal-blur"]')!;
+        collapseBtn.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowLeft", bubbles: true, cancelable: true}));
+        expect(panel.isItemCollapsedInDom("modal-blur")).toBe(true);
+        collapseBtn.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true, cancelable: true}));
+        expect(panel.isItemCollapsedInDom("modal-blur")).toBe(false);
+
+        // 批量折叠与禁用折叠模式
+        const count = await panel.setAllCollapsed(true);
+        expect(count).toBeGreaterThanOrEqual(2);
+        expect(panel.isItemCollapsedInDom("modal-blur")).toBe(true);
+
+        panel.setCollapseMode("disabled");
+        expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--collapse-disabled"))
+            .toBe(true);
+        expect(panel.isItemCollapsedInDom("modal-blur")).toBe(false);
+    });
+
+    it("shows unavailable items with custom reasons, lazy-loads stored config, and searches dedicated group", async () => {
+        const {plugin, files} = createMemoryPlugin();
+        files.set("feature-mobile-only", {enabled: true, size: 28});
+        const items = createBaseItems();
+        const store = new MultiFileConfigStore(plugin as never, {allItems: items});
+        await store.load(items.filter((i) => i.id !== "mobile-only" && i.id !== "dev-disabled"));
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            unavailable: {show: false, loadStoredConfig: true},
+        });
+        panel.open();
+        const root = panel.root!;
+
+        const unavailRows = () =>
+            root.querySelectorAll('[data-psp-tab-panel="appearance"] [data-psp-unavailable="1"]');
+        expect([...unavailRows()].every((r) => r.classList.contains("fn__none"))).toBe(true);
+
+        panel.setShowUnavailable(true);
+        await flushMicrotasks();
+        expect([...unavailRows()].every((r) => !r.classList.contains("fn__none"))).toBe(true);
+
+        // 不可用项原因包含平台与自定义原因，且已读回磁盘旧值（只读 disabled）
+        const reasonText = root.querySelector('[data-psp-tab-panel="appearance"] .siyuan-settings-panel__unavailable-reason')
+            ?.textContent;
+        expect(reasonText).toContain("需要启用同步");
+        const sizeInput = root.querySelector<HTMLInputElement>('[data-psp-number="mobile-only::size"]')!;
+        expect(sizeInput.disabled).toBe(true);
+        expect(sizeInput.value).toBe("28");
+
+        // 搜索不可用分组
+        const searchInput = root.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "移动端专有";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        const unavailPane = root.querySelector<HTMLElement>('[data-psp-tab-panel="__unavailable"]')!;
+        expect(unavailPane.classList.contains("fn__none")).toBe(false);
+    });
+});
+
+describe("SettingsPanel independent window, mobile swipe, isolation, and builtin items", () => {
+    it("polls for async independent window dialog and injects scoped CSS into ownerDocument", async () => {
+        vi.useFakeTimers();
+        try {
+            const {plugin} = createMemoryPlugin({name: "win-plugin"});
+            const otherDoc = document.implementation.createHTMLDocument("settings-win");
+            otherDoc.body.innerHTML = `<div id="message"><div class="b3-snackbars"></div></div>`;
+            mockState.settingAsWindow = true;
+            mockState.settingWindowPending = true;
+            mockState.settingWindowDocument = otherDoc;
+
+            const items = createBaseItems();
+            const store = new SingleFileConfigStore(plugin as never);
+            await store.load(items);
+
+            const panel = new SettingsPanel({
+                plugin: plugin as never,
+                store,
+                categories: baseCategories,
+                items,
+                windowMode: "window",
+                windowDialogPollMs: 20,
+            });
+            panel.open();
+            panel.showMessage("Queued toast");
+            expect(panel.root).toBeUndefined();
+
+            mockState.settings[0].releaseDialog();
+            await vi.advanceTimersByTimeAsync(30);
+            expect(panel.root).toBeDefined();
+            expect(panel.root?.ownerDocument).toBe(otherDoc);
+            expect(otherDoc.getElementById("siyuan-settings-panel-css-win-plugin")).not.toBeNull();
+            expect(otherDoc.querySelector(".b3-snackbar__content")?.textContent).toBe("Queued toast");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("isolates CSS styles and class prefixes across multiple plugins in the same document", async () => {
+        const {plugin: pA} = createMemoryPlugin({name: "plugin-alpha"});
+        const {plugin: pB} = createMemoryPlugin({name: "plugin-beta"});
+        const items = createBaseItems();
+        const storeA = new SingleFileConfigStore(pA as never);
+        const storeB = new SingleFileConfigStore(pB as never);
+        await storeA.load(items);
+        await storeB.load(items);
+
+        const panelA = new SettingsPanel({
+            plugin: pA as never,
+            store: storeA,
+            categories: baseCategories,
+            items,
+            style: {classPrefix: "alpha-panel", customCss: ".alpha-custom { color: red; }"},
+        });
+        const panelB = new SettingsPanel({
+            plugin: pB as never,
+            store: storeB,
+            categories: baseCategories,
+            items,
+        });
+
+        panelA.open();
+        panelB.open();
+
+        const styleA = document.getElementById("alpha-panel-css-plugin-alpha");
+        const styleB = document.getElementById("siyuan-settings-panel-css-plugin-beta");
+        expect(styleA?.textContent).toContain('[data-psp-scope="plugin-alpha"]');
+        expect(styleA?.textContent).toContain(".alpha-custom");
+        expect(styleB?.textContent).toContain('[data-psp-scope="plugin-beta"]');
+        expect(styleB?.textContent).not.toContain(".alpha-custom");
+    });
+
+    it("switches mobile tabbar style and binds built-in panel settings items with live updates", async () => {
+        mockState.frontend = "mobile";
+        const {plugin} = createMemoryPlugin();
+        const builtin = createPanelSettingsItems({
+            category: "plugin",
+            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+            layoutFrontends: null,
+        });
+        const items: SettingsItemInput[] = [...createBaseItems(), ...builtin.items];
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            collapse: {animate: false, persist: false},
+        });
+        const unbind = builtin.bind(panel, store);
+        panel.open();
+
+        const root = panel.root!;
+        expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--mobile"))
+            .toBe(true);
+        expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--mobile-new-tabbar"))
+            .toBe(false);
+
+        // 在面板中开启新版移动端页签交互，实时加类
+        const mobileSwitch = root.querySelector<HTMLInputElement>(
+            `[data-psp-switch="${builtin.ids.mobileNewTabBar}::enabled"]`,
+        )!;
+        mobileSwitch.checked = true;
+        mobileSwitch.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(root.querySelector(".siyuan-settings-panel")?.classList.contains("siyuan-settings-panel--mobile-new-tabbar"))
+            .toBe(true);
+
+        // 切换内置搜索开关实时隐藏搜索框
+        const searchSwitch = root.querySelector<HTMLInputElement>(
+            `[data-psp-switch="${builtin.ids.search}::enabled"]`,
+        )!;
+        searchSwitch.checked = false;
+        searchSwitch.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(root.querySelector(".siyuan-settings-panel__search")?.classList.contains("fn__none")).toBe(true);
+
+        unbind();
+        panel.dispose();
+    });
+
+    it("remembers active tab across open/close and guards readonly mode", async () => {
+        const {plugin, files} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            rememberTab: {enabled: true, storageName: "my-tab-state"},
+        });
+        panel.open();
+        panel.activateTab("editor");
+        panel.close();
+        await flushMicrotasks();
+
+        expect(files.get("my-tab-state")).toEqual({tab: "editor"});
+
+        panel.open();
+        await flushMicrotasks();
+        expect(panel.currentTab).toBe("editor");
+        panel.close();
+
+        // 只读模式下禁用全部控件并弹出只读提示
+        window.siyuan.config!.readonly = true;
+        panel.open();
+        await flushMicrotasks();
+        const inputs = [...panel.root!.querySelectorAll<HTMLInputElement>("[data-psp-switch], [data-psp-text]")];
+        expect(inputs.length).toBeGreaterThan(0);
+        expect(inputs.every((el) => el.disabled)).toBe(true);
+        expect(mockState.messages.some((m) => m.text.includes("只读"))).toBe(true);
+    });
+});

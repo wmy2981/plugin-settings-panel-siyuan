@@ -1,0 +1,63 @@
+{
+  "name": "@wmy2981/plugin-settings-panel-siyuan",
+  "version": "0.1.0",
+  "description": "Reusable SiYuan native-style settings panel engine and pluggable storage layer for SiYuan plugins",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc -p tests/tsconfig.json --noEmit",
+    "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "siyuan",
+    "siyuan-plugin",
+    "settings",
+    "settings-panel",
+    "ui",
+    "思源笔记",
+    "思源插件"
+  ],
+  "author": "wmy2981",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wmy2981/plugin-settings-panel-siyuan.git"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "packageManager": "pnpm@12.18.0",
+  "peerDependencies": {
+    "siyuan": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "jsdom": "^31.0.1",
+    "siyuan": "1.3.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

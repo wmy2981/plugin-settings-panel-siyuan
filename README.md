@@ -1,0 +1,127 @@
+# @wmy2981/plugin-settings-panel-siyuan
+
+[简体中文](./README.zh-CN.md) | English
+
+A reusable, SiYuan native-style settings panel engine and pluggable storage layer for SiYuan Note plugins.
+
+## Features
+
+- **Native SiYuan UI**: Built on SiYuan's `Setting` dialog, `--b3-*` theme variables, and native controls (`b3-switch`, `b3-select`, `b3-text-field`, `b3-button`, `b3-label`). Automatically adapts to desktop dialogs, mobile bottom sheets (`AdaptiveDialog`), and Electron independent settings windows (`openInWindow`).
+- **Flexible Data Model & 7 Field Kinds**: Supports both **grouped items** (header row + inline `switch`/`select` + indented child rows with tree guide lines & collapsible sections) and **standalone top-level rows**, across `switch`, `text`, `textarea`, `number` (with unit), `select` (static & dynamic `optionsProvider`), `button` (`outline`/`block`, `primary`/`pink`, `icon`/`iconSvg`, dynamic label, duplicate-click guard), and `note` (placeholders, auto links & labels, paired action buttons).
+- **Dual Built-in Storage + Custom Adapter**: Ships with `SingleFileConfigStore` (single JSON file) and `MultiFileConfigStore` (one file per item), both with write-then-readback verification (configurable), failure rollback, export/import, and clear-all, plus a clean `SettingsStoreAdapter` interface.
+- **Developer-Configurable & Hot-Updatable**: Every panel feature is instance-scoped and configurable at initialization or updated live via methods (`setLayout`, `setWindowMode`, `setSearchEnabled`, `setCollapseMode`, `setMobileNewTabBar`, `setShowUnavailable`, `updateConfig`, etc.):
+  - Tabs / Flat / No-category single-page layouts (`hideSingleTab`)
+  - Global search with `Ctrl/Cmd+F`, `/`, `Esc` shortcuts, multi-locale indexing, safe DOM `<mark>` highlighting, and scroll restoration
+  - Collapsible child sections with smooth height/opacity animation, RTL arrow keys, auto-expand on enable, persistence, and batch collapse/expand
+  - Mobile horizontal tab bar with overflow fade, scroll arrows, and content-area swipe-to-switch
+  - Unavailable item gray-out (`enabled`, `frontends`, `minAppVersion`, `maxAppVersion`, custom `unavailableReason`), lazy read-only display of stored disk config, and dedicated search group
+  - Instant save with configurable debounce, in-flight input protection, write-failure rollback, and readonly/publish mode guard
+  - Optional `createPanelSettingsItems()` factory to expose any subset of panel-self controls to end users
+- **23 Built-in Locales**: Bundles 23 languages for all built-in panel texts, supports plain text or i18n keys seamlessly, and allows partial message overrides.
+- **Multi-Plugin CSS Isolation**: Automatically injects scoped `<style>` into `dialog.element.ownerDocument` (works in Electron independent settings windows and hot plugin reloads) isolated per plugin name, with customizable `classPrefix` and `customCss`.
+
+## Installation
+
+```bash
+pnpm add @wmy2981/plugin-settings-panel-siyuan
+```
+
+Peer dependency: `siyuan >= 1.0.0`.
+
+## Quick Start
+
+```ts
+import {Plugin} from "siyuan";
+import {
+    createPanelSettingsItems,
+    defineFieldItem,
+    defineGroupItem,
+    registerWindowShowMessage,
+    SettingsPanel,
+    SingleFileConfigStore,
+    unregisterWindowShowMessage,
+    type PanelCategory,
+    type SettingsItemInput,
+} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const categories: PanelCategory[] = [
+    {id: "general", label: "General", icon: "iconSettings"},
+    {id: "panel", label: "Panel", icon: "iconPlugin"},
+];
+
+export default class MyPlugin extends Plugin {
+    private store!: SingleFileConfigStore;
+    private panel!: SettingsPanel;
+    private unbindBuiltin?: () => void;
+
+    async onload(): Promise<void> {
+        registerWindowShowMessage();
+
+        const builtin = createPanelSettingsItems({
+            category: "panel",
+            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+        });
+
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "blur",
+                category: "general",
+                title: "Modal Blur",
+                description: "Add backdrop blur to modal masks",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "Enable", default: false},
+                    {kind: "number", key: "radius", title: "Radius", default: 8, min: 0, max: 40, unit: "px"},
+                ],
+            }),
+            defineFieldItem({
+                id: "endpoint",
+                category: "general",
+                field: {
+                    kind: "text",
+                    key: "url",
+                    title: "API Endpoint",
+                    default: "https://example.com",
+                },
+            }),
+            ...builtin.items,
+        ];
+
+        this.store = new SingleFileConfigStore(this, {storageName: "settings"});
+        await this.store.load(items);
+
+        this.panel = new SettingsPanel({
+            plugin: this,
+            store: this.store,
+            categories,
+            items,
+            layout: "tabs",
+            search: {enabled: true},
+            collapse: {mode: "collapsed"},
+            rememberTab: true,
+        });
+        this.unbindBuiltin = builtin.bind(this.panel, this.store);
+    }
+
+    openSetting(): void {
+        this.panel.open();
+    }
+
+    onunload(): void {
+        unregisterWindowShowMessage();
+        this.unbindBuiltin?.();
+        this.panel?.dispose();
+        this.store?.dispose();
+    }
+}
+```
+
+## Auxiliary Exports
+
+- `openSheetDialog(options)` / `showSheetConfirm(options)`: Mobile bottom sheet on SiYuan 3.9.0+, regular `Dialog` / `confirm` on desktop and older hosts.
+- `openExternalLink(href, event?)`: Dispatches `open-link` across loaded plugins before `window.open`.
+- `preheatDialogLayer(dialog, classPrefix?)`: Preheats GPU layer before dialog entry transition.
+- `showMessageInDocument(doc, text, timeout?, type?)` & `registerWindowShowMessage()` / `unregisterWindowShowMessage()`: Cross-window toast routing for independent settings windows.
+
+## License
+
+[MIT](./LICENSE)

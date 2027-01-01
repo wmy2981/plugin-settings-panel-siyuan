@@ -1,0 +1,1067 @@
+/**
+ * 思源插件设置面板主编排类。
+ *
+ * 完整支持：
+ * - 思源原生 `Setting` 弹窗 / 移动端底部抽屉 / Electron 独立设置窗口（异步轮询 + `ownerDocument` 样式与快捷键隔离）
+ * - 多页签 / 扁平化 / 无分类单页布局与实时热重排
+ * - 全局搜索（快捷键、多语联合索引、安全 `<mark>` 高亮、滚动位置保持）
+ * - 设置项折叠（动画、持久化、RTL 方向键、批量折叠/展开、开启自动展开）
+ * - 移动端新版页签交互（自适应宽度、边缘渐隐、左右箭头与内容区左右滑动切页）
+ * - 不可用设置灰显（按需只读回显磁盘旧配置 + 搜索末尾独立分组）
+ * - 改完即落盘、防抖合并、在途输入保护、失败回滚与只读保护
+ * - 所有面板自身能力均支持开发者初始化配置与运行时热更新，无全局单例
+ */
+import {Setting} from "siyuan";
+import type {
+    Dialog,
+    Plugin,
+} from "siyuan";
+import {unavailableReasons} from "../core/availability";
+import {
+    CollapseStateStore,
+    hasCollapsibleSettings,
+} from "../core/collapse-store";
+import {ErrorReporter} from "../core/error";
+import {
+    isMobileFrontend,
+    withoutMobileInputFocus,
+} from "../core/frontend";
+import {preheatDialogLayer} from "../core/layer";
+import {createPanelLogger} from "../core/logger";
+import {
+    showMessageInDocument,
+    type MessageType,
+} from "../core/message";
+import {isReadonlyHost} from "../core/storage-io";
+import {normalizeConfig} from "../core/store";
+import {TextResolver} from "../i18n/index";
+import {
+    normalizeItem,
+    type CollapseMode,
+    type ItemConfig,
+    type NormalizedSettingsItem,
+    type PanelActionContext,
+    type PanelCategory,
+    type PanelDesktopLayoutOptions,
+    type PanelLayoutMode,
+    type PanelLogger,
+    type SettingField,
+    type SettingsItemInput,
+    type SettingsPanelConfig,
+    type SettingsPanelOptions,
+    type SettingsStoreAdapter,
+    type SettingsWindowMode,
+} from "../types";
+import {PanelActions} from "./actions";
+import {
+    createPanelClasses,
+    DIALOG_SCOPE_ATTR,
+    sanitizeScopeId,
+    SCOPE_ATTR,
+    type PanelClasses,
+} from "./classes";
+import {PanelCollapse} from "./collapse-dom";
+import {ensurePanelCss} from "./css";
+import {PanelEdits} from "./edits";
+import {PanelLayout} from "./layout";
+import {PanelRender} from "./render";
+import {
+    refreshChildMarks,
+    refreshLastRow,
+    rowsByItem,
+    UNAVAILABLE_ATTR,
+    UNAVAILABLE_PANE_ID,
+} from "./rows";
+import {
+    PanelSearch,
+    type SearchShortcutsConfig,
+} from "./search-dom";
+import {PanelSwipe} from "./swipe";
+import {PanelTabs} from "./tabs";
+
+interface SettingOptions {
+    destroyCallback?: () => void;
+    openInWindow?: boolean;
+}
+
+type SettingWithDialog = Setting & {
+    dialog?: Dialog;
+    close?: () => void;
+};
+
+type SettingConstructor = new(options: SettingOptions) => SettingWithDialog;
+
+const createSetting = (options: SettingOptions): SettingWithDialog =>
+    new (Setting as unknown as SettingConstructor)(options);
+
+const ensureRegion = (parent: HTMLElement, className: string): HTMLElement => {
+    const existing = parent.querySelector<HTMLElement>(`.${className}`);
+    if (existing) {
+        return existing;
+    }
+    const element = parent.ownerDocument.createElement("div");
+    element.className = className;
+    parent.append(element);
+    return element;
+};
+
+interface ResolvedConfig {
+    title?: string;
+    hideSingleTab: boolean;
+    layout: PanelLayoutMode;
+    windowMode: SettingsWindowMode;
+    windowDialogTimeoutMs: number;
+    windowDialogPollMs: number;
+    desktopLayout: Required<PanelDesktopLayoutOptions>;
+    mobileNewTabBar: boolean;
+    mobileSwipeToSwitch: boolean;
+    mobilePreventInputAutoFocus: boolean;
+    searchEnabled: boolean;
+    searchShortcuts: SearchShortcutsConfig;
+    searchLocales: readonly Record<string, string>[];
+    collapseAnimate: boolean;
+    collapseAutoExpandOnEnable: boolean;
+    showUnavailable: boolean;
+    unavailableLoadStoredConfig: boolean;
+    rememberTabEnabled: boolean;
+    rememberTabStorageName: string;
+    rememberTabVerifyWrite: boolean;
+    debounceMs: number;
+    readonlyGuard: boolean;
+    readonlyNotice: boolean;
+    preheatLayer: boolean;
+    injectCss: boolean;
+    customCss: string;
+    onChange?: (itemId: string, config: ItemConfig) => void;
+}
+
+const resolveSearchShortcuts = (
+    raw: boolean | {find?: boolean; slash?: boolean; escape?: boolean;} | undefined,
+): SearchShortcutsConfig => {
+    if (raw === false) {
+        return {find: false, slash: false, escape: false};
+    }
+    if (typeof raw === "object" && raw !== null) {
+        return {
+            find: raw.find !== false,
+            slash: raw.slash !== false,
+            escape: raw.escape !== false,
+        };
+    }
+    return {find: true, slash: true, escape: true};
+};
+
+const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
+    const searchObj = typeof options.search === "object" && options.search !== null ? options.search : undefined;
+    const collapseObj = typeof options.collapse === "object" && options.collapse !== null ? options.collapse : undefined;
+    const unavailableObj = typeof options.unavailable === "object" && options.unavailable !== null ?
+        options.unavailable :
+        undefined;
+    const rememberObj = typeof options.rememberTab === "object" && options.rememberTab !== null ?
+        options.rememberTab :
+        undefined;
+
+    return {
+        title: options.title,
+        hideSingleTab: options.hideSingleTab === true,
+        layout: options.layout ?? "tabs",
+        windowMode: options.windowMode ?? "follow",
+        windowDialogTimeoutMs: options.windowDialogTimeoutMs ?? 30000,
+        windowDialogPollMs: options.windowDialogPollMs ?? 50,
+        desktopLayout: {
+            maxWidth: options.desktopLayout?.maxWidth ?? 900,
+            minWidth: options.desktopLayout?.minWidth ?? 280,
+            narrowBreakpoint: options.desktopLayout?.narrowBreakpoint ?? 750,
+            narrowGutter: options.desktopLayout?.narrowGutter ?? 24,
+            wideGutter: options.desktopLayout?.wideGutter ?? 48,
+            viewportPollMs: options.desktopLayout?.viewportPollMs ?? 250,
+        },
+        mobileNewTabBar: options.mobile?.newTabBar === true,
+        mobileSwipeToSwitch: options.mobile?.swipeToSwitch !== false,
+        mobilePreventInputAutoFocus: options.mobile?.preventInputAutoFocus !== false,
+        searchEnabled: options.search === false ? false : (searchObj?.enabled !== false),
+        searchShortcuts: resolveSearchShortcuts(searchObj?.shortcuts),
+        searchLocales: searchObj?.locales ?? [],
+        collapseAnimate: collapseObj?.animate !== false,
+        collapseAutoExpandOnEnable: collapseObj?.autoExpandOnEnable !== false,
+        showUnavailable: options.unavailable === true ? true : (unavailableObj?.show === true),
+        unavailableLoadStoredConfig: unavailableObj?.loadStoredConfig !== false,
+        rememberTabEnabled: options.rememberTab === false ? false : (rememberObj?.enabled !== false),
+        rememberTabStorageName: rememberObj?.storageName ?? "panel-state",
+        rememberTabVerifyWrite: rememberObj?.verifyWrite !== false,
+        debounceMs: options.editing?.debounceMs ?? 400,
+        readonlyGuard: options.editing?.readonlyGuard !== false,
+        readonlyNotice: options.editing?.readonlyNotice !== false,
+        preheatLayer: options.preheatLayer !== false,
+        injectCss: options.style?.injectCss !== false,
+        customCss: options.style?.customCss ?? "",
+        onChange: options.onChange,
+    };
+};
+
+export class SettingsPanel {
+    readonly plugin: Plugin;
+    readonly store: SettingsStoreAdapter;
+    readonly classes: PanelClasses;
+    readonly scopeId: string;
+    readonly logger: PanelLogger;
+    readonly reporter: ErrorReporter;
+    readonly resolver: TextResolver;
+    readonly collapseStore: CollapseStateStore;
+
+    private config: ResolvedConfig;
+    private categoryList: PanelCategory[];
+    private allItemsList: NormalizedSettingsItem[];
+    private readonly collapseActionItems = new Set<string>();
+
+    private setting?: SettingWithDialog;
+    private dialog?: Dialog;
+    private windowDialogTimer?: number;
+    private disposed = false;
+    private unavailableConfigs = new Map<string, ItemConfig>();
+    private unavailableConfigsLoaded = false;
+    private collapseUnsubscribe?: () => void;
+    private collapseModeUnsubscribe?: () => void;
+    private showGeneration = 0;
+    private pendingMessages: {text: string; timeout?: number; type?: MessageType;}[] = [];
+
+    private readonly layoutManager: PanelLayout;
+    private readonly edits: PanelEdits;
+    private readonly tabs: PanelTabs;
+    private readonly swipe: PanelSwipe;
+    private readonly search: PanelSearch;
+    private readonly collapse: PanelCollapse;
+    private readonly renderer: PanelRender;
+    private readonly actions: PanelActions;
+
+    constructor(options: SettingsPanelOptions) {
+        this.plugin = options.plugin;
+        this.store = options.store;
+        this.classes = createPanelClasses(options.style?.classPrefix);
+        this.scopeId = sanitizeScopeId(options.style?.scopeId ?? options.plugin.name);
+        this.logger = createPanelLogger(`${options.plugin.name}:settings-panel`, {
+            debug: options.debug,
+            logger: options.logger,
+        });
+        this.reporter = new ErrorReporter(options.plugin.name, this.logger, options.onError);
+        this.resolver = new TextResolver(options.plugin, options.i18n);
+        this.config = resolveConfig(options);
+        this.categoryList = [...(options.categories ?? [])];
+        this.allItemsList = options.items.map(normalizeItem);
+
+        const collapseObj = typeof options.collapse === "object" && options.collapse !== null ?
+            options.collapse :
+            undefined;
+        const initialCollapseMode: CollapseMode = options.collapse === false ?
+            "disabled" :
+            (collapseObj?.mode ?? "expanded");
+        this.collapseStore = new CollapseStateStore(options.plugin, {
+            mode: initialCollapseMode,
+            persist: collapseObj?.persist !== false,
+            storageName: collapseObj?.storageName ?? "collapse-state",
+            verifyWrite: collapseObj?.verifyWrite !== false,
+            logger: this.logger,
+        });
+
+        this.layoutManager = new PanelLayout(this);
+        this.edits = new PanelEdits(this);
+        this.tabs = new PanelTabs(this);
+        this.swipe = new PanelSwipe(this);
+        this.search = new PanelSearch(this);
+        this.collapse = new PanelCollapse(this, this.collapseStore);
+        this.renderer = new PanelRender(this, this.collapse);
+        this.actions = new PanelActions(this, this.edits, this.collapse);
+    }
+
+    // ------------------------------------------------------------ 公开状态与宿主能力
+
+    get isOpen(): boolean {
+        return Boolean(this.setting);
+    }
+
+    get root(): HTMLElement | undefined {
+        return this.dialog?.element;
+    }
+
+    get currentTab(): string | undefined {
+        return this.tabs.current;
+    }
+
+    get categories(): readonly PanelCategory[] {
+        return this.categoryList;
+    }
+
+    get hasCategories(): boolean {
+        return this.categoryList.length > 0;
+    }
+
+    get hideSingleTab(): boolean {
+        return this.config.hideSingleTab;
+    }
+
+    get desktopLayout(): Required<PanelDesktopLayoutOptions> {
+        return this.config.desktopLayout;
+    }
+
+    get debounceMs(): number {
+        return this.config.debounceMs;
+    }
+
+    get autoExpandOnEnable(): boolean {
+        return this.config.collapseAutoExpandOnEnable;
+    }
+
+    get collapseAnimate(): boolean {
+        return this.config.collapseAnimate;
+    }
+
+    get readonlyGuard(): boolean {
+        return this.config.readonlyGuard;
+    }
+
+    get rememberTabEnabled(): boolean {
+        return this.config.rememberTabEnabled;
+    }
+
+    get rememberTabStorageName(): string {
+        return this.config.rememberTabStorageName;
+    }
+
+    get rememberTabVerifyWrite(): boolean {
+        return this.config.rememberTabVerifyWrite;
+    }
+
+    get searchShortcuts(): SearchShortcutsConfig {
+        return this.config.searchShortcuts;
+    }
+
+    get searchLocales(): readonly Record<string, string>[] {
+        return this.config.searchLocales;
+    }
+
+    get collapseActionItemIds(): readonly string[] {
+        return [...this.collapseActionItems];
+    }
+
+    get items(): readonly NormalizedSettingsItem[] {
+        return this.visibleItemsAll();
+    }
+
+    t(key: string, fallback?: string): string {
+        return this.resolver.t(key, fallback);
+    }
+
+    isDisposed(): boolean {
+        return this.disposed;
+    }
+
+    isCurrentGeneration(generation: number): boolean {
+        return generation === this.showGeneration;
+    }
+
+    isSearchEnabled(): boolean {
+        return this.config.searchEnabled;
+    }
+
+    isSearchActive(): boolean {
+        return this.search.isActive;
+    }
+
+    isShowUnavailable(): boolean {
+        return this.config.showUnavailable;
+    }
+
+    isCollapseEnabled(): boolean {
+        return this.collapseStore.isEnabled();
+    }
+
+    isFlatEffective(): boolean {
+        if (!this.hasCategories) {
+            return true;
+        }
+        return this.config.layout === "flat";
+    }
+
+    isMobileNewTabBarEnabled(): boolean {
+        return this.config.mobileNewTabBar;
+    }
+
+    isSwipeEnabled(): boolean {
+        return this.config.mobileNewTabBar && this.config.mobileSwipeToSwitch;
+    }
+
+    isFrozen(): boolean {
+        return this.edits.isFrozen;
+    }
+
+    visibleItemsAll(): NormalizedSettingsItem[] {
+        return this.allItemsList.filter((item) => unavailableReasons(item, this.logger).length === 0);
+    }
+
+    visibleItems(category: string): NormalizedSettingsItem[] {
+        return this.visibleItemsAll().filter((item) => item.category.includes(category));
+    }
+
+    unavailableItemsAll(): NormalizedSettingsItem[] {
+        return this.allItemsList.filter((item) => unavailableReasons(item, this.logger).length > 0);
+    }
+
+    unavailableItems(category: string): NormalizedSettingsItem[] {
+        return this.unavailableItemsAll().filter((item) => item.category.includes(category));
+    }
+
+    unavailableConfigOf(item: NormalizedSettingsItem): ItemConfig | undefined {
+        return this.unavailableConfigs.get(item.id);
+    }
+
+    selectOptionsOf(field: Extract<SettingField, {kind: "select";}>): {value: string; label: string;}[] {
+        return this.renderer.selectOptionsOf(field);
+    }
+
+    actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string {
+        return this.actions.actionLabel(label, itemId);
+    }
+
+    isItemCollapsedInDom(itemId: string): boolean {
+        return this.collapse.isItemCollapsedInDom(itemId);
+    }
+
+    setItemCollapse(itemId: string, collapsed: boolean): void {
+        this.collapse.setItemCollapse(itemId, collapsed);
+    }
+
+    setItemDomCollapsed(
+        pane: HTMLElement,
+        itemId: string,
+        rows: HTMLElement[],
+        collapsed: boolean,
+        animate: boolean,
+    ): void {
+        this.collapse.setItemDomCollapsed(pane, itemId, rows, collapsed, animate);
+    }
+
+    syncAllCollapseStates(): void {
+        this.collapse.syncAllCollapseStates();
+    }
+
+    refilterSearch(): void {
+        this.search.refilter();
+    }
+
+    cancelSwipe(): void {
+        this.swipe.cancel();
+    }
+
+    activateTab(id: string): void {
+        this.tabs.activateTab(id);
+    }
+
+    commitSwipeTab(id: string): void {
+        this.tabs.commitSwipeTab(id);
+    }
+
+    notifyChange(itemId: string, config: ItemConfig): void {
+        this.config.onChange?.(itemId, config);
+    }
+
+    /** 登记包含「全部折叠 / 全部展开」按钮的条目 id（供内置设置项工厂调用）。 */
+    registerCollapseActionItem(itemId: string): void {
+        this.collapseActionItems.add(itemId);
+        this.collapse.syncCollapseActionButtons();
+    }
+
+    /** 在面板所属窗口中显示一条 toast（自动兼容 Electron 独立设置窗口）。 */
+    showMessage(text: string, timeout?: number, type?: MessageType): void {
+        if (this.dialog) {
+            showMessageInDocument(this.dialog.element.ownerDocument, text, timeout, type);
+            return;
+        }
+        if (this.setting) {
+            this.pendingMessages.push({text, timeout, type});
+            return;
+        }
+        showMessageInDocument(undefined, text, timeout, type);
+    }
+
+    // ------------------------------------------------------------ 运行时开发者配置热更新 API
+
+    /** 切换面板布局（多页签 / 扁平化），打开状态下立即重排并保留静默期输入。 */
+    setLayout(mode: PanelLayoutMode): void {
+        if (this.config.layout === mode) {
+            return;
+        }
+        this.config.layout = mode;
+        this.applyPanelLayout();
+    }
+
+    /** 设置打开方式（下次打开面板时生效）。 */
+    setWindowMode(mode: SettingsWindowMode): void {
+        this.config.windowMode = mode;
+    }
+
+    /** 启用或禁用面板全局搜索，打开状态下立即显隐搜索框与快捷键。 */
+    setSearchEnabled(enabled: boolean): void {
+        if (this.config.searchEnabled === enabled) {
+            return;
+        }
+        this.config.searchEnabled = enabled;
+        this.applySearchAvailability();
+    }
+
+    /** 切换设置项折叠模式（禁用 / 默认展开 / 默认折叠），打开状态下立即同步。 */
+    setCollapseMode(mode: CollapseMode): void {
+        this.collapseStore.setMode(mode);
+    }
+
+    /** 启用或禁用移动端新版页签交互（含自适应宽度、渐隐箭头与左右滑动切页）。 */
+    setMobileNewTabBar(enabled: boolean): void {
+        if (this.config.mobileNewTabBar === enabled) {
+            return;
+        }
+        this.config.mobileNewTabBar = enabled;
+        this.applyMobileTabBarStyle();
+    }
+
+    /** 启用或禁用不可用条目灰显，打开状态下立即显隐并按需读取磁盘旧值。 */
+    setShowUnavailable(show: boolean): void {
+        if (this.config.showUnavailable === show) {
+            return;
+        }
+        this.config.showUnavailable = show;
+        if (show && this.dialog) {
+            void this.loadUnavailableConfigs(this.showGeneration);
+        }
+        this.applyUnavailableVisibility();
+    }
+
+    /** 批量折叠或展开全部包含子项的条目，返回实际处理的条目数量。 */
+    async setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number> {
+        const excluded = new Set(excludeIds ?? []);
+        const ids = this.allItemsList
+            .filter((item) =>
+                !excluded.has(item.id) &&
+                (hasCollapsibleSettings(item) || (item.kind === "group" && unavailableReasons(item, this.logger).length > 0))
+            )
+            .map((item) => item.id);
+        const count = await this.collapseStore.setAllCollapsed(ids, collapsed);
+        if (this.search.isActive) {
+            this.collapse.syncAllCollapseStates(true);
+        }
+        return count;
+    }
+
+    /** 动态替换面板条目清单（打开状态下冲刷待写输入并重绘）。 */
+    setItems(items: readonly SettingsItemInput[]): void {
+        this.allItemsList = items.map(normalizeItem);
+        this.unavailableConfigs = new Map();
+        this.unavailableConfigsLoaded = false;
+        if (this.dialog) {
+            this.applyPanelLayout();
+            if (this.config.showUnavailable) {
+                void this.loadUnavailableConfigs(this.showGeneration);
+            }
+        }
+    }
+
+    /** 动态替换分类页签清单（打开状态下冲刷待写输入并重绘）。 */
+    setCategories(categories: readonly PanelCategory[]): void {
+        this.categoryList = [...categories];
+        if (this.dialog) {
+            this.applyPanelLayout();
+        }
+    }
+
+    /** 批量热更新面板开发者配置。 */
+    updateConfig(patch: Partial<SettingsPanelConfig>): void {
+        let needRerender = false;
+        let needCssRefresh = false;
+
+        if (patch.title !== undefined) {
+            this.config.title = patch.title;
+        }
+        if (patch.categories !== undefined) {
+            this.categoryList = [...patch.categories];
+            needRerender = true;
+        }
+        if (patch.hideSingleTab !== undefined && patch.hideSingleTab !== this.config.hideSingleTab) {
+            this.config.hideSingleTab = patch.hideSingleTab;
+            needRerender = true;
+        }
+        if (patch.layout !== undefined && patch.layout !== this.config.layout) {
+            this.config.layout = patch.layout;
+            needRerender = true;
+        }
+        if (patch.windowMode !== undefined) {
+            this.config.windowMode = patch.windowMode;
+        }
+        if (patch.windowDialogTimeoutMs !== undefined) {
+            this.config.windowDialogTimeoutMs = patch.windowDialogTimeoutMs;
+        }
+        if (patch.windowDialogPollMs !== undefined) {
+            this.config.windowDialogPollMs = patch.windowDialogPollMs;
+        }
+        if (patch.desktopLayout !== undefined) {
+            this.config.desktopLayout = {
+                ...this.config.desktopLayout,
+                ...patch.desktopLayout,
+            };
+            needCssRefresh = true;
+            if (this.dialog && !isMobileFrontend()) {
+                this.layoutManager.applyPanelWidth();
+            }
+        }
+        if (patch.mobile !== undefined) {
+            if (patch.mobile.newTabBar !== undefined) {
+                this.config.mobileNewTabBar = patch.mobile.newTabBar;
+                this.applyMobileTabBarStyle();
+            }
+            if (patch.mobile.swipeToSwitch !== undefined) {
+                this.config.mobileSwipeToSwitch = patch.mobile.swipeToSwitch;
+                if (!this.isSwipeEnabled()) {
+                    this.swipe.cancel();
+                }
+            }
+            if (patch.mobile.preventInputAutoFocus !== undefined) {
+                this.config.mobilePreventInputAutoFocus = patch.mobile.preventInputAutoFocus;
+            }
+        }
+        if (patch.search !== undefined) {
+            const searchObj = typeof patch.search === "object" && patch.search !== null ? patch.search : undefined;
+            this.config.searchEnabled = patch.search === false ? false : (searchObj?.enabled !== false);
+            if (searchObj?.shortcuts !== undefined) {
+                this.config.searchShortcuts = resolveSearchShortcuts(searchObj.shortcuts);
+            }
+            if (searchObj?.locales !== undefined) {
+                this.config.searchLocales = searchObj.locales;
+            }
+            this.applySearchAvailability();
+        }
+        if (patch.collapse !== undefined) {
+            if (patch.collapse === false) {
+                this.collapseStore.setMode("disabled");
+            } else if (patch.collapse === true) {
+                if (!this.collapseStore.isEnabled()) {
+                    this.collapseStore.setMode("expanded");
+                }
+            } else {
+                if (patch.collapse.mode !== undefined) {
+                    this.collapseStore.setMode(patch.collapse.mode);
+                }
+                if (patch.collapse.animate !== undefined) {
+                    this.config.collapseAnimate = patch.collapse.animate;
+                }
+                if (patch.collapse.autoExpandOnEnable !== undefined) {
+                    this.config.collapseAutoExpandOnEnable = patch.collapse.autoExpandOnEnable;
+                }
+                if (patch.collapse.persist !== undefined) {
+                    this.collapseStore.setPersist(patch.collapse.persist);
+                }
+            }
+        }
+        if (patch.unavailable !== undefined) {
+            const unavailableObj = typeof patch.unavailable === "object" && patch.unavailable !== null ?
+                patch.unavailable :
+                undefined;
+            if (unavailableObj?.loadStoredConfig !== undefined) {
+                this.config.unavailableLoadStoredConfig = unavailableObj.loadStoredConfig;
+            }
+            const nextShow = patch.unavailable === true ? true : (unavailableObj?.show ?? false);
+            this.setShowUnavailable(nextShow);
+        }
+        if (patch.rememberTab !== undefined) {
+            const rememberObj = typeof patch.rememberTab === "object" && patch.rememberTab !== null ?
+                patch.rememberTab :
+                undefined;
+            this.config.rememberTabEnabled = patch.rememberTab === false ? false : (rememberObj?.enabled !== false);
+            if (rememberObj?.storageName !== undefined) {
+                this.config.rememberTabStorageName = rememberObj.storageName;
+            }
+            if (rememberObj?.verifyWrite !== undefined) {
+                this.config.rememberTabVerifyWrite = rememberObj.verifyWrite;
+            }
+        }
+        if (patch.editing !== undefined) {
+            if (patch.editing.debounceMs !== undefined) {
+                this.config.debounceMs = patch.editing.debounceMs;
+            }
+            if (patch.editing.readonlyGuard !== undefined) {
+                this.config.readonlyGuard = patch.editing.readonlyGuard;
+                needRerender = true;
+            }
+            if (patch.editing.readonlyNotice !== undefined) {
+                this.config.readonlyNotice = patch.editing.readonlyNotice;
+            }
+        }
+        if (patch.preheatLayer !== undefined) {
+            this.config.preheatLayer = patch.preheatLayer;
+        }
+        if (patch.i18n !== undefined) {
+            this.resolver.updateOptions(patch.i18n);
+            needRerender = true;
+        }
+        if (patch.style !== undefined) {
+            if (patch.style.injectCss !== undefined) {
+                this.config.injectCss = patch.style.injectCss;
+            }
+            if (patch.style.customCss !== undefined) {
+                this.config.customCss = patch.style.customCss;
+                needCssRefresh = true;
+            }
+        }
+        if (patch.onError !== undefined) {
+            this.reporter.setOnError(patch.onError);
+        }
+        if (patch.onChange !== undefined) {
+            this.config.onChange = patch.onChange;
+        }
+        if (needCssRefresh && this.dialog && this.config.injectCss) {
+            ensurePanelCss(
+                this.dialog.element.ownerDocument,
+                this.classes,
+                this.scopeId,
+                this.config.desktopLayout.narrowBreakpoint,
+                this.config.customCss,
+            );
+        }
+        if (needRerender && this.dialog) {
+            this.applyPanelLayout();
+        }
+    }
+
+    // ------------------------------------------------------------ 生命周期
+
+    /** 打开设置面板（`show()` 的别名）。 */
+    open(): void {
+        this.show();
+    }
+
+    show(): void {
+        if (this.setting) {
+            return;
+        }
+        const openInWindow = this.shouldOpenInWindow();
+        const mobile = isMobileFrontend();
+        this.logger.info("opening settings panel", {
+            frontend: mobile ? "mobile" : "desktop",
+            items: this.allItemsList.length,
+            settingsWindow: openInWindow,
+            windowMode: this.config.windowMode,
+        });
+
+        const generation = ++this.showGeneration;
+        this.tabs.resetForShow();
+        this.unavailableConfigs = new Map();
+        this.unavailableConfigsLoaded = false;
+        this.swipe.dispose();
+        this.search.dispose();
+        this.pendingMessages = [];
+
+        const setting = createSetting({
+            openInWindow,
+            destroyCallback: () => {
+                void this.edits.flushPending();
+                void this.tabs.saveTab(generation);
+                this.setting = undefined;
+                this.dialog = undefined;
+                this.pendingMessages = [];
+                this.edits.reset();
+                this.layoutManager.stopViewportWatch();
+                this.swipe.dispose();
+                this.tabs.cancelRevealFrame();
+                this.tabs.unwatchTabBarEdges();
+                this.search.dispose();
+                this.collapseUnsubscribe?.();
+                this.collapseUnsubscribe = undefined;
+                this.collapseModeUnsubscribe?.();
+                this.collapseModeUnsubscribe = undefined;
+                this.collapse.clearAllCollapseAnimations();
+            },
+        });
+        this.setting = setting;
+
+        const title = this.config.title ?
+            this.t(this.config.title) :
+            (this.plugin.displayName || this.plugin.name);
+
+        const openDialog = () => {
+            setting.open(title);
+        };
+
+        try {
+            if (this.config.mobilePreventInputAutoFocus) {
+                withoutMobileInputFocus(openDialog);
+            } else {
+                openDialog();
+            }
+        } catch (error) {
+            this.setting = undefined;
+            this.reporter.report("settings.open", error);
+            return;
+        }
+
+        const dialog = setting.dialog;
+        if (dialog) {
+            this.attachDialog(dialog, generation);
+            return;
+        }
+        if (openInWindow) {
+            this.waitForWindowDialog(setting, generation);
+            return;
+        }
+        this.setting = undefined;
+        this.reporter.report("settings.open", new Error("the host did not create a settings dialog"));
+    }
+
+    private shouldOpenInWindow(): boolean {
+        if (this.config.windowMode === "window") {
+            return true;
+        }
+        if (this.config.windowMode === "dialog") {
+            return false;
+        }
+        return (window.siyuan?.config?.system as {settingsWindow?: boolean;} | undefined)?.settingsWindow === true;
+    }
+
+    private waitForWindowDialog(setting: SettingWithDialog, generation: number): void {
+        const started = Date.now();
+        this.clearWindowDialogTimer();
+        this.windowDialogTimer = window.setInterval(() => {
+            if (this.disposed || generation !== this.showGeneration || this.setting !== setting) {
+                this.clearWindowDialogTimer();
+                return;
+            }
+            const dialog = setting.dialog;
+            if (!dialog) {
+                if (Date.now() - started < this.config.windowDialogTimeoutMs) {
+                    return;
+                }
+                this.clearWindowDialogTimer();
+                this.reporter.report("settings.open", new Error("the settings window did not create a dialog"));
+                this.close();
+                return;
+            }
+            this.clearWindowDialogTimer();
+            this.logger.info("settings window created dialog", {elapsedMs: Date.now() - started});
+            this.attachDialog(dialog, generation);
+        }, this.config.windowDialogPollMs);
+    }
+
+    private clearWindowDialogTimer(): void {
+        if (this.windowDialogTimer === undefined) {
+            return;
+        }
+        window.clearInterval(this.windowDialogTimer);
+        this.windowDialogTimer = undefined;
+    }
+
+    private attachDialog(dialog: Dialog, generation: number): void {
+        this.dialog = dialog;
+        const mobile = isMobileFrontend();
+        const ownerDoc = dialog.element.ownerDocument;
+
+        if (this.config.injectCss) {
+            ensurePanelCss(
+                ownerDoc,
+                this.classes,
+                this.scopeId,
+                this.config.desktopLayout.narrowBreakpoint,
+                this.config.customCss,
+            );
+        }
+        if (this.config.preheatLayer) {
+            preheatDialogLayer(dialog, this.classes.root);
+        }
+        dialog.element.querySelector<HTMLElement>(".b3-dialog__container")
+            ?.setAttribute(DIALOG_SCOPE_ATTR, this.scopeId);
+
+        const body = dialog.element.querySelector<HTMLElement>(".b3-dialog__body");
+        if (!body) {
+            this.reporter.report("settings.open", new Error("the settings dialog has no body"));
+            this.close();
+            return;
+        }
+        const content = ensureRegion(body, "b3-dialog__content");
+        content.innerHTML = `<div class="config ${this.classes.root}${
+            mobile ? ` ${this.classes.mobile}` : ""
+        }" ${SCOPE_ATTR}="${this.scopeId}"></div>`;
+
+        if (mobile) {
+            this.layoutManager.applySheetLayout();
+        } else {
+            this.layoutManager.applyDesktopLayout();
+        }
+
+        this.render();
+        this.hideActionBar();
+
+        this.collapseUnsubscribe?.();
+        this.collapseUnsubscribe = this.collapseStore.subscribe(() => {
+            this.collapse.syncAllCollapseStates();
+        });
+        this.collapseModeUnsubscribe?.();
+        this.collapseModeUnsubscribe = this.collapseStore.subscribeMode(() => {
+            this.collapse.applyCollapseAvailability();
+        });
+        if (!this.collapseStore.isLoaded) {
+            void this.collapse.loadCollapseStates(generation);
+        }
+        if (this.config.showUnavailable) {
+            void this.loadUnavailableConfigs(generation);
+        }
+        void this.tabs.restoreTab(generation);
+
+        if (this.config.readonlyGuard && this.config.readonlyNotice && isReadonlyHost()) {
+            this.showMessage(this.t("panel.readonlyTip"), 5000);
+        }
+        const queued = this.pendingMessages.splice(0);
+        queued.forEach((item) => {
+            showMessageInDocument(ownerDoc, item.text, item.timeout, item.type);
+        });
+    }
+
+    close(): void {
+        if (this.setting) {
+            this.logger.info("closing settings panel");
+        }
+        this.clearWindowDialogTimer();
+        this.pendingMessages = [];
+        this.setting?.close?.();
+    }
+
+    dispose(): void {
+        this.disposed = true;
+        this.close();
+        this.swipe.dispose();
+        this.collapse.clearAllCollapseAnimations();
+        this.collapseUnsubscribe?.();
+        this.collapseUnsubscribe = undefined;
+        this.collapseModeUnsubscribe?.();
+        this.collapseModeUnsubscribe = undefined;
+        this.collapseStore.dispose();
+        this.actions.dispose();
+    }
+
+    // ------------------------------------------------------------ 渲染与同步
+
+    private render(): void {
+        this.tabs.setCurrent(this.renderer.render());
+    }
+
+    bindPanel(panel: HTMLElement, full: boolean): void {
+        this.actions.bindControls(panel);
+        if (!full) {
+            return;
+        }
+        this.tabs.bindTabs(panel);
+        this.swipe.bind(panel);
+        this.search.bind(panel);
+        this.applySearchAvailability();
+        this.collapse.syncCollapseActionButtons();
+    }
+
+    private applySearchAvailability(): void {
+        const root = this.root;
+        if (!root) {
+            return;
+        }
+        const enabled = this.config.searchEnabled;
+        root.querySelector<HTMLElement>(`.${this.classes.search}`)?.classList.toggle("fn__none", !enabled);
+        if (!enabled) {
+            const input = root.querySelector<HTMLInputElement>("[data-psp-search]");
+            if (input) {
+                input.value = "";
+            }
+            this.search.updateSearch("");
+        }
+    }
+
+    private applyMobileTabBarStyle(): void {
+        const panel = this.root?.querySelector<HTMLElement>(`.${this.classes.root}`);
+        if (!panel) {
+            return;
+        }
+        const enabled = isMobileFrontend() && this.config.mobileNewTabBar;
+        if (!enabled) {
+            this.swipe.cancel();
+        }
+        panel.classList.toggle(this.classes.mobileNewTabBar, enabled);
+        this.tabs.refreshTabBarEdges();
+    }
+
+    private applyPanelLayout(): void {
+        if (!this.root) {
+            return;
+        }
+        void this.edits.flushPending().then(() => {
+            if (!this.dialog) {
+                return;
+            }
+            this.swipe.dispose();
+            this.search.dispose();
+            this.render();
+            if (!this.isFlatEffective()) {
+                this.tabs.restoreLastTab();
+            }
+        });
+    }
+
+    applyUnavailableVisibility(): void {
+        const root = this.root;
+        if (!root) {
+            return;
+        }
+        const c = this.classes;
+        const show = this.config.showUnavailable;
+        root.querySelector<HTMLElement>(`.${c.root}`)?.classList.toggle(c.showUnavailable, show);
+        if (this.search.isActive) {
+            this.search.refilter();
+            return;
+        }
+        root.querySelectorAll<HTMLElement>("[data-psp-tab-panel]").forEach((pane) => {
+            const dedicated = pane.dataset.pspTabPanel === UNAVAILABLE_PANE_ID;
+            pane.querySelectorAll<HTMLElement>(`[${UNAVAILABLE_ATTR}]`).forEach((row) => {
+                row.classList.toggle("fn__none", !show);
+            });
+            pane.querySelector<HTMLElement>(`.${c.categoryEmpty}`)?.classList.toggle("fn__none", show);
+            refreshLastRow(pane, c);
+            refreshChildMarks(rowsByItem(pane), c);
+            if (dedicated) {
+                pane.classList.add("fn__none");
+            }
+        });
+    }
+
+    private async loadUnavailableConfigs(generation: number): Promise<void> {
+        const items = this.unavailableItemsAll();
+        if (
+            !this.dialog ||
+            !this.config.unavailableLoadStoredConfig ||
+            !this.store.readRaw ||
+            items.length === 0 ||
+            this.unavailableConfigsLoaded
+        ) {
+            return;
+        }
+        this.unavailableConfigsLoaded = true;
+        const reads = await Promise.all(items.map(async (item) => ({
+            item,
+            stored: await this.store.readRaw?.(item.id),
+        })));
+        if (generation !== this.showGeneration || !this.dialog) {
+            return;
+        }
+        reads.forEach(({item, stored}) => {
+            const config = normalizeConfig(
+                item.settings,
+                stored,
+                (message) => this.logger.warn(`${item.id}: ${message}`),
+            );
+            this.unavailableConfigs.set(item.id, config);
+            this.edits.applyConfig(item.id, config);
+        });
+    }
+
+    private hideActionBar(): void {
+        this.dialog?.element.querySelector<HTMLElement>(".b3-dialog__action")?.classList.add("fn__none");
+    }
+}

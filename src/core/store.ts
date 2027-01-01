@@ -1,0 +1,764 @@
+/**
+ * 配置归一化与双内置存储引擎（单文件存储 + 按条目分文件存储）。
+ */
+import type {Plugin} from "siyuan";
+import {
+    normalizeItem,
+    type ItemConfig,
+    type MultiFileStoreOptions,
+    type NormalizedSettingsItem,
+    type PanelLogger,
+    type SettingField,
+    type SettingsItemInput,
+    type SettingsStoreAdapter,
+    type SingleFileStoreOptions,
+} from "../types";
+import {createPanelLogger} from "./logger";
+import {
+    CONFIG_IO_CONCURRENCY,
+    listStoredFiles,
+    mapLimit,
+    readStoredFile,
+    removeStoredFile,
+    writeStoredFile,
+} from "./storage-io";
+
+/** 允许的条目 id 字符集（用于安全映射文件名与存储键）。 */
+const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
+
+/** 给错误挂上可读的问题清单，供调用方一次性展示。 */
+export const attachProblems = (problems: string[]): Error & {problems: string[];} => {
+    const error = new Error(problems.join("; ")) as Error & {problems: string[];};
+    error.problems = problems;
+    return error;
+};
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** 比较两份配置是否在值语义上完全一致。 */
+export const sameConfig = (left: ItemConfig, right: ItemConfig): boolean => {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    return [...keys].every((key) => JSON.stringify(left[key]) === JSON.stringify(right[key]));
+};
+
+/** 比较写入值与读回值，一致时返回空串，不一致时返回差异说明。 */
+export const describeMismatch = (written: ItemConfig, readBack: unknown): string => {
+    if (!isPlainObject(readBack)) {
+        return `read back is not an object (${JSON.stringify(readBack)})`;
+    }
+    const diffs = Object.keys(written)
+        .filter((key) => JSON.stringify(readBack[key]) !== JSON.stringify(written[key]))
+        .map((key) => `${key}: wrote ${JSON.stringify(written[key])} / read back ${JSON.stringify(readBack[key])}`);
+    return diffs.join("; ");
+};
+
+const clampNumber = (value: number, field: Extract<SettingField, {kind: "number";}>): number => {
+    let next = value;
+    if (typeof field.min === "number" && next < field.min) {
+        next = field.min;
+    }
+    if (typeof field.max === "number" && next > field.max) {
+        next = field.max;
+    }
+    return next;
+};
+
+/** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
+export const normalizeConfig = (
+    settings: readonly SettingField[],
+    input: unknown,
+    warn?: (message: string) => void,
+): ItemConfig => {
+    const source: Record<string, unknown> = isPlainObject(input) ? input : {};
+    const result: ItemConfig = {};
+
+    for (const field of settings) {
+        if (field.kind === "button" || field.kind === "note") {
+            continue;
+        }
+        const value = source[field.key];
+        if (typeof value === "undefined") {
+            result[field.key] = field.default;
+            continue;
+        }
+        switch (field.kind) {
+            case "switch":
+                if (typeof value === "boolean") {
+                    result[field.key] = value;
+                } else {
+                    warn?.(`"${field.key}" should be boolean, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = field.default;
+                }
+                break;
+            case "text":
+            case "textarea":
+                if (typeof value === "string") {
+                    result[field.key] = value;
+                } else {
+                    warn?.(`"${field.key}" should be string, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = field.default;
+                }
+                break;
+            case "number":
+                if (typeof value === "number" && Number.isFinite(value)) {
+                    result[field.key] = clampNumber(value, field);
+                } else {
+                    warn?.(`"${field.key}" should be number, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = field.default;
+                }
+                break;
+            case "select":
+                if (
+                    typeof value === "string" &&
+                    (!field.options || field.optionsProvider || field.options.some((option) => option.value === value))
+                ) {
+                    result[field.key] = value;
+                } else {
+                    warn?.(
+                        `"${field.key}" should be one of ${(field.options ?? []).map((o) => o.value).join("/")}, got ${
+                            JSON.stringify(value)
+                        }, falling back to default`,
+                    );
+                    result[field.key] = field.default;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+    return result;
+};
+
+/** 仅按 schema 取默认值。 */
+export const defaultConfig = (settings: readonly SettingField[]): ItemConfig => normalizeConfig(settings, {});
+
+interface StoreEntry {
+    item: NormalizedSettingsItem;
+    config: ItemConfig;
+}
+
+/**
+ * 单文件存储引擎：所有条目的配置以 `{ [itemId]: ItemConfig }` 形式存在同一个文件中。
+ * 适合大多数思源插件（如 `settings` / `config.json`）。
+ */
+export class SingleFileConfigStore implements SettingsStoreAdapter {
+    private readonly plugin: Plugin;
+    private readonly storageName: string;
+    private readonly verifyWrite: boolean;
+    private readonly log: PanelLogger;
+    private readonly entries = new Map<string, StoreEntry>();
+    private readonly listeners = new Map<string, Set<() => void>>();
+    /** 磁盘上存在但当前未注册的条目配置，保证保存/导出时不丢失历史或跨端配置。 */
+    private foreignData: Record<string, ItemConfig> = {};
+    private writeQueue: Promise<void> = Promise.resolve();
+    private exclusive?: Promise<void>;
+
+    constructor(plugin: Plugin, options: SingleFileStoreOptions = {}) {
+        this.plugin = plugin;
+        this.storageName = options.storageName ?? "settings";
+        this.verifyWrite = options.verifyWrite !== false;
+        this.log = createPanelLogger(`${plugin.name}:single-store`, options);
+    }
+
+    /** 一次性注册并加载全部条目配置（只执行一次 `loadData`）。 */
+    async load(items: readonly SettingsItemInput[]): Promise<void> {
+        const normalized = items.map(normalizeItem);
+        const raw = await readStoredFile(this.plugin, this.storageName, this.log);
+        const disk = isPlainObject(raw) ? raw : {};
+        const knownIds = new Set<string>();
+
+        for (const item of normalized) {
+            knownIds.add(item.id);
+            const warnings: string[] = [];
+            const config = normalizeConfig(item.settings, disk[item.id], (msg) => warnings.push(msg));
+            this.entries.set(item.id, {item, config});
+            warnings.forEach((warning) => this.log.warn(`${item.id}: ${warning}`));
+        }
+        this.foreignData = {};
+        for (const [id, value] of Object.entries(disk)) {
+            if (!knownIds.has(id) && SAFE_ID_PATTERN.test(id) && isPlainObject(value)) {
+                this.foreignData[id] = value;
+            }
+        }
+        this.log.info(`loaded ${normalized.length} item(s) from ${this.storageName}`);
+    }
+
+    /** 单独注册一个条目（以内存已有或默认值初始化）。 */
+    register(input: SettingsItemInput): ItemConfig {
+        const item = normalizeItem(input);
+        const existing = this.foreignData[item.id];
+        if (existing) {
+            delete this.foreignData[item.id];
+        }
+        const config = normalizeConfig(item.settings, existing ?? {});
+        this.entries.set(item.id, {item, config});
+        return config;
+    }
+
+    get(itemId: string): ItemConfig {
+        return this.entries.get(itemId)?.config ?? {};
+    }
+
+    subscribe(itemId: string, listener: () => void): () => void {
+        const set = this.listeners.get(itemId) ?? new Set<() => void>();
+        set.add(listener);
+        this.listeners.set(itemId, set);
+        return () => set.delete(listener);
+    }
+
+    private notify(itemId: string): void {
+        this.listeners.get(itemId)?.forEach((listener) => listener());
+        if (itemId !== "*") {
+            this.listeners.get("*")?.forEach((listener) => listener());
+        }
+    }
+
+    async readRaw(itemId: string): Promise<unknown> {
+        const raw = await readStoredFile(this.plugin, this.storageName, this.log);
+        if (isPlainObject(raw) && itemId in raw) {
+            return raw[itemId];
+        }
+        return null;
+    }
+
+    private buildDocument(): Record<string, ItemConfig> {
+        const doc: Record<string, ItemConfig> = {...this.foreignData};
+        for (const [id, entry] of this.entries.entries()) {
+            doc[id] = entry.config;
+        }
+        return doc;
+    }
+
+    private async persistDocument(doc: Record<string, ItemConfig>, verifyIds?: readonly string[]): Promise<void> {
+        const status = await writeStoredFile(this.plugin, this.storageName, doc, this.log);
+        if (!status.ok) {
+            throw attachProblems([`${this.storageName}: ${status.detail}`]);
+        }
+        if (!this.verifyWrite) {
+            return;
+        }
+        const readBack = await readStoredFile(this.plugin, this.storageName, this.log);
+        if (!isPlainObject(readBack)) {
+            throw attachProblems([`${this.storageName}: read back is not an object (${JSON.stringify(readBack)})`]);
+        }
+        const ids = verifyIds ?? Object.keys(doc);
+        const problems: string[] = [];
+        for (const id of ids) {
+            const detail = describeMismatch(doc[id], readBack[id]);
+            if (detail) {
+                problems.push(`${this.storageName}[${id}]: ${detail}`);
+            }
+        }
+        if (problems.length > 0) {
+            throw attachProblems(problems);
+        }
+    }
+
+    async patch(itemId: string, patch: ItemConfig): Promise<void> {
+        const queued = this.writeQueue.catch((): void => undefined).then(async () => {
+            if (this.exclusive) {
+                this.log.warn(`${itemId}: store is in exclusive operation, dropping patch`, patch);
+                return;
+            }
+            const entry = this.entries.get(itemId);
+            if (!entry) {
+                return;
+            }
+            const previous = entry.config;
+            const warnings: string[] = [];
+            const next = normalizeConfig(
+                entry.item.settings,
+                {...previous, ...patch},
+                (warning) => warnings.push(warning),
+            );
+            warnings.forEach((warning) => this.log.warn(`${itemId}: ${warning}`));
+            if (sameConfig(previous, next)) {
+                return;
+            }
+            entry.config = next;
+            try {
+                await this.persistDocument(this.buildDocument(), [itemId]);
+            } catch (error) {
+                if (entry.config === next) {
+                    entry.config = previous;
+                }
+                throw error;
+            }
+            this.notify(itemId);
+        });
+        this.writeQueue = queued;
+        await queued;
+    }
+
+    async exportAll(): Promise<Record<string, ItemConfig>> {
+        const raw = await readStoredFile(this.plugin, this.storageName, this.log);
+        const result: Record<string, ItemConfig> = {};
+        if (isPlainObject(raw)) {
+            for (const [id, value] of Object.entries(raw)) {
+                if (SAFE_ID_PATTERN.test(id) && isPlainObject(value)) {
+                    result[id] = value;
+                }
+            }
+        }
+        return result;
+    }
+
+    async importMany(input: Record<string, unknown>): Promise<{applied: string[]; skipped: string[];}> {
+        return this.withExclusive(async () => {
+            await this.writeQueue.catch((): void => undefined);
+            const applied: string[] = [];
+            const skipped: string[] = [];
+            const problems: string[] = [];
+            const nextEntries = new Map<string, ItemConfig>();
+            const nextForeign: Record<string, ItemConfig> = {...this.foreignData};
+
+            for (const id of Object.keys(input)) {
+                const rawValue = input[id];
+                if (!SAFE_ID_PATTERN.test(id) || !isPlainObject(rawValue)) {
+                    skipped.push(id);
+                    continue;
+                }
+                const entry = this.entries.get(id);
+                if (entry) {
+                    const warnings: string[] = [];
+                    const normalized = normalizeConfig(entry.item.settings, rawValue, (w) => warnings.push(w));
+                    warnings.forEach((w) => problems.push(`${id}: ${w}`));
+                    nextEntries.set(id, normalized);
+                } else {
+                    nextForeign[id] = rawValue;
+                }
+                applied.push(id);
+            }
+            if (problems.length > 0) {
+                throw attachProblems(problems);
+            }
+            const nextDoc: Record<string, ItemConfig> = {...nextForeign};
+            for (const [id, entry] of this.entries.entries()) {
+                nextDoc[id] = nextEntries.get(id) ?? entry.config;
+            }
+            await this.persistDocument(nextDoc, applied);
+            this.foreignData = nextForeign;
+            for (const [id, value] of nextEntries.entries()) {
+                const entry = this.entries.get(id);
+                if (entry) {
+                    entry.config = value;
+                    this.notify(id);
+                }
+            }
+            return {applied, skipped};
+        });
+    }
+
+    async clearAll(): Promise<void> {
+        return this.withExclusive(async () => {
+            await this.writeQueue.catch((): void => undefined);
+            const status = await removeStoredFile(this.plugin, this.storageName, this.log);
+            if (!status.ok) {
+                throw attachProblems([`${this.storageName}: ${status.detail}`]);
+            }
+            this.foreignData = {};
+            for (const [id, entry] of this.entries.entries()) {
+                entry.config = defaultConfig(entry.item.settings);
+                this.notify(id);
+            }
+        });
+    }
+
+    private async withExclusive<T>(task: () => Promise<T>): Promise<T> {
+        while (this.exclusive) {
+            await this.exclusive;
+        }
+        const running = task();
+        const gate = running.then((): void => undefined, (): void => undefined);
+        this.exclusive = gate;
+        void gate.then(() => {
+            if (this.exclusive === gate) {
+                this.exclusive = undefined;
+            }
+        });
+        return running;
+    }
+
+    dispose(): void {
+        this.listeners.clear();
+    }
+}
+
+/**
+ * 按条目分文件存储引擎：每个条目独立存储为 `${filePrefix}${itemId}`（默认 `feature-<id>`）。
+ * 与 `some-settings-siyuan` 的 `ConfigStore` 语义完全一致，支持并发预读、写后读回校验与原子导入回滚。
+ */
+export class MultiFileConfigStore implements SettingsStoreAdapter {
+    private readonly plugin: Plugin;
+    private readonly filePrefix: string;
+    private readonly verifyWrite: boolean;
+    private readonly internalFiles: Set<string>;
+    private readonly allItemsMap = new Map<string, NormalizedSettingsItem>();
+    private readonly log: PanelLogger;
+    private readonly entries = new Map<string, StoreEntry>();
+    private readonly listeners = new Map<string, Set<() => void>>();
+    private readonly patchQueues = new Map<string, Promise<void>>();
+    private readonly prefetched = new Map<string, Promise<{stored?: unknown; error?: unknown;}>>();
+    private exclusive?: Promise<void>;
+    private clearing?: Promise<void>;
+
+    constructor(plugin: Plugin, options: MultiFileStoreOptions = {}) {
+        this.plugin = plugin;
+        this.filePrefix = options.filePrefix ?? "feature-";
+        this.verifyWrite = options.verifyWrite !== false;
+        this.internalFiles = new Set(options.internalFiles ?? ["collapse-state", "panel-state"]);
+        this.log = createPanelLogger(`${plugin.name}:multi-store`, options);
+        for (const item of options.allItems ?? []) {
+            const normalized = normalizeItem(item);
+            this.allItemsMap.set(normalized.id, normalized);
+        }
+    }
+
+    storageNameOf(itemId: string): string {
+        return `${this.filePrefix}${itemId}`;
+    }
+
+    private idOfStoredFile(fileName: string): string | undefined {
+        const base = fileName.endsWith(".json") ? fileName.slice(0, -".json".length) : fileName;
+        const id = base.startsWith(this.filePrefix) ? base.slice(this.filePrefix.length) : "";
+        return SAFE_ID_PATTERN.test(id) ? id : undefined;
+    }
+
+    /** 并发预读一批条目的配置文件。 */
+    async prefetch(items: readonly SettingsItemInput[]): Promise<void> {
+        const normalized = items.map(normalizeItem);
+        const pending = new Map<string, (read: {stored?: unknown; error?: unknown;}) => void>();
+        for (const item of normalized) {
+            this.allItemsMap.set(item.id, item);
+            let resolve: (read: {stored?: unknown; error?: unknown;}) => void = () => undefined;
+            const promise = new Promise<{stored?: unknown; error?: unknown;}>((done) => {
+                resolve = done;
+            });
+            pending.set(item.id, resolve);
+            this.prefetched.set(item.id, promise);
+        }
+        void mapLimit(normalized, CONFIG_IO_CONCURRENCY, async (item) => {
+            const done = pending.get(item.id);
+            try {
+                done?.({stored: await this.plugin.loadData(this.storageNameOf(item.id))});
+            } catch (error) {
+                done?.({error});
+            }
+        }).catch((error: unknown) => {
+            pending.forEach((done) => done({error}));
+        });
+    }
+
+    /** 批量并发预读并注册全部条目。 */
+    async load(items: readonly SettingsItemInput[]): Promise<void> {
+        await this.prefetch(items);
+        for (const item of items) {
+            await this.register(item);
+        }
+    }
+
+    /** 注册单个条目并加载其磁盘配置。 */
+    async register(input: SettingsItemInput): Promise<ItemConfig> {
+        const item = normalizeItem(input);
+        this.allItemsMap.set(item.id, item);
+        const entry: StoreEntry = {item, config: defaultConfig(item.settings)};
+        this.entries.set(item.id, entry);
+        await this.reload(item.id);
+        return entry.config;
+    }
+
+    private async reload(id: string): Promise<void> {
+        const entry = this.entries.get(id);
+        if (!entry) {
+            return;
+        }
+        let stored: unknown = null;
+        const prefetched = this.prefetched.get(id);
+        this.prefetched.delete(id);
+        if (prefetched) {
+            const read = await prefetched;
+            if ("error" in read) {
+                this.log.warn(`cannot read ${this.storageNameOf(id)}; using defaults`, read.error);
+            } else {
+                stored = read.stored;
+            }
+        } else {
+            try {
+                stored = await this.plugin.loadData(this.storageNameOf(id));
+            } catch (error) {
+                this.log.warn(`cannot read ${this.storageNameOf(id)}; using defaults`, error);
+            }
+        }
+        if (typeof stored === "string") {
+            stored = null;
+        }
+        const warnings: string[] = [];
+        entry.config = normalizeConfig(entry.item.settings, stored, (msg) => warnings.push(msg));
+        warnings.forEach((warning) => this.log.warn(`${id}: ${warning}`));
+    }
+
+    get(itemId: string): ItemConfig {
+        return this.entries.get(itemId)?.config ?? {};
+    }
+
+    subscribe(itemId: string, listener: () => void): () => void {
+        const set = this.listeners.get(itemId) ?? new Set<() => void>();
+        set.add(listener);
+        this.listeners.set(itemId, set);
+        return () => set.delete(listener);
+    }
+
+    private notify(itemId: string): void {
+        this.listeners.get(itemId)?.forEach((listener) => listener());
+        if (itemId !== "*") {
+            this.listeners.get("*")?.forEach((listener) => listener());
+        }
+    }
+
+    async readRaw(itemId: string): Promise<unknown> {
+        return readStoredFile(this.plugin, this.storageNameOf(itemId), this.log);
+    }
+
+    private async storedFiles(): Promise<{id: string; storageName: string;}[]> {
+        const files: {id: string; storageName: string;}[] = [];
+        for (const storageName of await listStoredFiles(this.plugin, this.log)) {
+            if (this.internalFiles.has(storageName)) {
+                continue;
+            }
+            const id = this.idOfStoredFile(storageName);
+            if (id === undefined) {
+                continue;
+            }
+            files.push({id, storageName});
+        }
+        return files;
+    }
+
+    private itemOfAny(id: string): NormalizedSettingsItem | undefined {
+        return this.entries.get(id)?.item ?? this.allItemsMap.get(id);
+    }
+
+    private async writeFiles(files: {storageName: string; value: ItemConfig;}[]): Promise<void> {
+        const problems = await mapLimit(files, CONFIG_IO_CONCURRENCY, async ({storageName, value}) => {
+            const status = await writeStoredFile(this.plugin, storageName, value, this.log);
+            if (!status.ok) {
+                return `${storageName}: ${status.detail}`;
+            }
+            if (!this.verifyWrite) {
+                return "";
+            }
+            const readBack = await readStoredFile(this.plugin, storageName, this.log);
+            const detail = describeMismatch(value, readBack);
+            if (detail) {
+                return `${storageName}: ${detail}`;
+            }
+            return "";
+        });
+        const failed = problems.filter(Boolean);
+        if (failed.length > 0) {
+            throw attachProblems(failed);
+        }
+    }
+
+    async patch(itemId: string, patch: ItemConfig): Promise<void> {
+        const previousQueue = this.patchQueues.get(itemId) ?? Promise.resolve();
+        const queued = previousQueue.catch((): void => undefined).then(() => this.applyPatch(itemId, patch));
+        this.patchQueues.set(itemId, queued);
+        try {
+            await queued;
+        } finally {
+            if (this.patchQueues.get(itemId) === queued) {
+                this.patchQueues.delete(itemId);
+            }
+        }
+    }
+
+    private async applyPatch(itemId: string, patch: ItemConfig): Promise<void> {
+        if (this.exclusive) {
+            this.log.warn(`${itemId}: store is in exclusive operation, dropping patch`, patch);
+            return;
+        }
+        const entry = this.entries.get(itemId);
+        if (!entry) {
+            return;
+        }
+        const previous = entry.config;
+        const warnings: string[] = [];
+        const next = normalizeConfig(
+            entry.item.settings,
+            {...previous, ...patch},
+            (msg) => warnings.push(msg),
+        );
+        warnings.forEach((warning) => this.log.warn(`${itemId}: ${warning}`));
+        if (sameConfig(previous, next)) {
+            return;
+        }
+        entry.config = next;
+        try {
+            await this.writeFiles([{storageName: this.storageNameOf(itemId), value: next}]);
+        } catch (error) {
+            if (entry.config === next) {
+                entry.config = previous;
+            }
+            throw error;
+        }
+        this.notify(itemId);
+    }
+
+    clearAll(): Promise<void> {
+        if (this.clearing) {
+            return this.clearing;
+        }
+        const running = this.withExclusive(() => this.runClearAll()).finally(() => {
+            if (this.clearing === running) {
+                this.clearing = undefined;
+            }
+        });
+        this.clearing = running;
+        return running;
+    }
+
+    private async runClearAll(): Promise<void> {
+        await this.drainPatches();
+        const files = await this.storedFiles();
+        const outcomes = await mapLimit(
+            files,
+            CONFIG_IO_CONCURRENCY,
+            async ({storageName}) => ({storageName, status: await removeStoredFile(this.plugin, storageName, this.log)}),
+        );
+        const failed: string[] = [];
+        const cleared: string[] = [];
+        outcomes.forEach(({storageName, status}, index) => {
+            if (status.ok) {
+                cleared.push(files[index].id);
+                return;
+            }
+            failed.push(`${storageName}: ${status.detail}`);
+        });
+        for (const id of cleared) {
+            const entry = this.entries.get(id);
+            if (!entry) {
+                continue;
+            }
+            entry.config = defaultConfig(entry.item.settings);
+            this.notify(id);
+        }
+        if (failed.length > 0) {
+            throw attachProblems(failed);
+        }
+    }
+
+    async exportAll(): Promise<Record<string, ItemConfig>> {
+        const result: Record<string, ItemConfig> = {};
+        const files = await this.storedFiles();
+        const reads = await mapLimit(
+            files,
+            CONFIG_IO_CONCURRENCY,
+            async ({storageName}) => ({storageName, stored: await readStoredFile(this.plugin, storageName, this.log)}),
+        );
+        reads.forEach(({stored}, index) => {
+            if (isPlainObject(stored)) {
+                result[files[index].id] = stored;
+            }
+        });
+        return result;
+    }
+
+    async importMany(input: Record<string, unknown>): Promise<{applied: string[]; skipped: string[];}> {
+        return this.withExclusive(() => this.runImport(input));
+    }
+
+    private async runImport(input: Record<string, unknown>): Promise<{applied: string[]; skipped: string[];}> {
+        await this.drainPatches();
+        const applied: string[] = [];
+        const skipped: string[] = [];
+        const known: {id: string; value: ItemConfig;}[] = [];
+        const foreign: {id: string; value: ItemConfig;}[] = [];
+        for (const id of Object.keys(input)) {
+            if (!SAFE_ID_PATTERN.test(id) || !isPlainObject(input[id])) {
+                skipped.push(id);
+                continue;
+            }
+            (this.itemOfAny(id) ? known : foreign).push({id, value: input[id] as ItemConfig});
+            applied.push(id);
+        }
+        const prepared: {id: string; value: ItemConfig;}[] = [];
+        const problems: string[] = [];
+        for (const {id, value} of known) {
+            const item = this.itemOfAny(id);
+            if (!item) {
+                continue;
+            }
+            const warnings: string[] = [];
+            const config = normalizeConfig(item.settings, value, (msg) => warnings.push(msg));
+            warnings.forEach((w) => problems.push(`${id}: ${w}`));
+            prepared.push({id, value: config});
+        }
+        if (problems.length > 0) {
+            throw attachProblems(problems);
+        }
+        const files = [...prepared, ...foreign].map(({id, value}) => ({
+            storageName: this.storageNameOf(id),
+            value,
+        }));
+        const snapshot = await mapLimit(files, CONFIG_IO_CONCURRENCY, async ({storageName}) => ({
+            storageName,
+            previous: await readStoredFile(this.plugin, storageName, this.log),
+        }));
+        try {
+            await this.writeFiles(files);
+        } catch (error) {
+            const restoreProblems = await this.restoreFiles(snapshot);
+            if (restoreProblems.length > 0) {
+                const written = (error as {problems?: string[];}).problems ?? [String(error)];
+                throw attachProblems([...written, ...restoreProblems]);
+            }
+            throw error;
+        }
+        for (const {id, value} of prepared) {
+            const entry = this.entries.get(id);
+            if (entry) {
+                entry.config = value;
+            }
+            this.notify(id);
+        }
+        return {applied, skipped};
+    }
+
+    private async restoreFiles(snapshot: {storageName: string; previous: unknown;}[]): Promise<string[]> {
+        const failed = await mapLimit(snapshot, CONFIG_IO_CONCURRENCY, async ({storageName, previous}) => {
+            const status = previous === null ?
+                await removeStoredFile(this.plugin, storageName, this.log) :
+                await writeStoredFile(this.plugin, storageName, previous, this.log);
+            return status.ok ? "" : `${storageName}: cannot restore (${status.detail})`;
+        });
+        return failed.filter(Boolean);
+    }
+
+    private async drainPatches(): Promise<void> {
+        while (this.patchQueues.size > 0) {
+            await Promise.all([...this.patchQueues.values()].map((p) => p.catch((): void => undefined)));
+        }
+    }
+
+    private async withExclusive<T>(task: () => Promise<T>): Promise<T> {
+        while (this.exclusive) {
+            await this.exclusive;
+        }
+        const running = task();
+        const gate = running.then((): void => undefined, (): void => undefined);
+        this.exclusive = gate;
+        void gate.then(() => {
+            if (this.exclusive === gate) {
+                this.exclusive = undefined;
+            }
+        });
+        return running;
+    }
+
+    dispose(): void {
+        this.listeners.clear();
+        this.prefetched.clear();
+    }
+}

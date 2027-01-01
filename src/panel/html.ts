@@ -1,0 +1,397 @@
+/**
+ * 思源原生风格的面板 HTML 基元构造器（支持分组主行/缩进子行与独立顶层行）。
+ */
+import type {PanelClasses} from "./classes";
+
+const HTML_ESCAPES: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+};
+
+const HTML_ESCAPE_PATTERN = /[&"'<>]/g;
+
+export const escapeHtml = (value: string): string =>
+    value.replace(HTML_ESCAPE_PATTERN, (char) => HTML_ESCAPES[char]);
+
+export interface RenderedTab {
+    id: string;
+    label: string;
+    icon?: string;
+    iconSvg?: string;
+}
+
+export interface TabBarArrowLabels {
+    start: string;
+    end: string;
+}
+
+export interface SubtitleCollapseOptions {
+    itemId: string;
+    collapsed: boolean;
+    label: string;
+}
+
+export interface ActionButtonOptions {
+    disabled?: boolean;
+    appearance?: "outline" | "block";
+    tone?: "primary" | "pink";
+    icon?: string;
+    iconSvg?: string;
+    className?: string;
+}
+
+export const mainHtml = (title: string, description?: string): string =>
+    `<div class="fn__flex-1 config-item__main"><div class="config-name">${escapeHtml(title)}</div>${
+        description ? `<div class="b3-label__text">${escapeHtml(description)}</div>` : ""
+    }</div>`;
+
+export const markLastChildRow = (rowsHtml: string, c: PanelClasses): string => {
+    const pattern = /class="([^"]*)"/g;
+    let index = -1;
+    let match = pattern.exec(rowsHtml);
+    while (match) {
+        if (match[1].split(/\s+/).includes(c.child)) {
+            index = match.index;
+        }
+        match = pattern.exec(rowsHtml);
+    }
+    if (index < 0) {
+        return rowsHtml;
+    }
+    const head = rowsHtml.slice(0, index + 'class="'.length);
+    const tail = rowsHtml.slice(index + 'class="'.length);
+    return `${head}${c.lastChild} ${tail}`;
+};
+
+export const searchBoxHtml = (c: PanelClasses, placeholder: string, clearLabel: string): string =>
+    `<div class="${c.search}">
+    <div class="${c.searchField}">
+        <input class="b3-text-field" type="text" data-psp-search="1" role="searchbox"
+        autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" aria-label="${
+        escapeHtml(placeholder)
+    }"/>
+        <button class="${c.searchClear} fn__none" type="button" data-psp-search-clear="1"
+        aria-label="${escapeHtml(clearLabel)}" title="${escapeHtml(clearLabel)}">
+            <svg><use xlink:href="#iconClose"></use></svg>
+        </button>
+    </div>
+</div>`;
+
+export const tabSideHtml = (c: PanelClasses, itemsHtml: string): string =>
+    `<div class="${c.side} b3-list b3-list--background">
+    <ul class="${c.tabs}" role="tablist" tabindex="-1">${itemsHtml}</ul>
+</div>`;
+
+export const tabBarHtml = (c: PanelClasses, itemsHtml: string, arrows?: TabBarArrowLabels): string => {
+    const startAttr = arrows?.start ?
+        ` aria-label="${escapeHtml(arrows.start)}" title="${escapeHtml(arrows.start)}"` :
+        "";
+    const endAttr = arrows?.end ?
+        ` aria-label="${escapeHtml(arrows.end)}" title="${escapeHtml(arrows.end)}"` :
+        "";
+    return `<div class="layout-tab-bar fn__flex fn__flex-shrink"><button class="${c.tabBarArrow} ${c.tabBarArrowStart}" type="button" data-psp-tabbar-scroll="start" tabindex="-1" aria-hidden="true"${startAttr}><svg aria-hidden="true"><use xlink:href="#iconLeft"></use></svg></button><div class="${c.tabBarScroll}">${itemsHtml}</div><button class="${c.tabBarArrow} ${c.tabBarArrowEnd}" type="button" data-psp-tabbar-scroll="end" tabindex="-1" aria-hidden="true"${endAttr}><svg aria-hidden="true"><use xlink:href="#iconRight"></use></svg></button></div>`;
+};
+
+const tabIconHtml = (c: PanelClasses, tab: RenderedTab, mobile: boolean): string => {
+    if (tab.iconSvg) {
+        return tab.iconSvg;
+    }
+    if (!tab.icon) {
+        return "";
+    }
+    const cls = mobile ? c.tabIcon : "b3-list-item__graphic";
+    return `<svg class="${cls}"><use xlink:href="#${escapeHtml(tab.icon)}"></use></svg>`;
+};
+
+export const tabItemHtml = (c: PanelClasses, tab: RenderedTab, active: boolean, mobile: boolean): string => {
+    if (mobile) {
+        return `<div class="${c.tab} item${active ? " item--focus" : ""}"
+    data-psp-tab="${escapeHtml(tab.id)}" role="tab" tabindex="0"${active ? ' aria-selected="true"' : ""}>
+    ${tabIconHtml(c, tab, true)}
+    <span class="item__text">${escapeHtml(tab.label)}</span>
+</div>`;
+    }
+    return `<li class="b3-list-item ${c.tab}${active ? " b3-list-item--focus" : ""}"
+    data-psp-tab="${escapeHtml(tab.id)}" role="tab" tabindex="0"${active ? ' aria-selected="true"' : ""}>
+    ${tabIconHtml(c, tab, false)}
+    <span class="b3-list-item__text">${escapeHtml(tab.label)}</span>
+</li>`;
+};
+
+export const tabPaneHtml = (c: PanelClasses, id: string, bodyHtml: string, active: boolean): string =>
+    `<div class="${c.view}${active ? "" : " fn__none"}" data-psp-tab-panel="${escapeHtml(id)}" role="tabpanel">
+    <div class="config-items">${bodyHtml}</div>
+</div>`;
+
+export const searchGroupHtml = (c: PanelClasses, category: string, label: string, hidden = true): string =>
+    `<div class="${c.group}${hidden ? " fn__none" : ""}" data-psp-search-group="${escapeHtml(category)}">${
+        escapeHtml(label)
+    }</div>`;
+
+export const categoryEmptyHtml = (c: PanelClasses, message: string, hidden = false): string =>
+    `<div class="${c.categoryEmpty}${hidden ? " fn__none" : ""}">${escapeHtml(message)}</div>`;
+
+export const unavailableReasonRowHtml = (c: PanelClasses, reasons: string[]): string =>
+    `<div class="b3-label config-item ${c.child} ${c.unavailableReason}">
+    <div class="${c.unavailableReasonBody}">${
+        reasons.map((reason) => `<div class="${c.unavailableReasonText}">${escapeHtml(reason)}</div>`).join("")
+    }</div>
+</div>`;
+
+export const tabViewsHtml = (c: PanelClasses, searchHtml: string, panesHtml: string, trailingHtml = ""): string =>
+    `<div class="${c.views}">${searchHtml}<div class="${c.panes}">${panesHtml}${trailingHtml}</div></div>`;
+
+export const switchControlHtml = (
+    key: string,
+    label: string,
+    checked: boolean,
+    disabled = false,
+): string =>
+    `<input class="b3-switch fn__flex-center" type="checkbox" data-psp-switch="${escapeHtml(key)}" aria-label="${
+        escapeHtml(label)
+    }"${checked ? " checked" : ""}${disabled ? " disabled" : ""}/>`;
+
+export const selectControlHtml = (
+    key: string,
+    options: {value: string; label: string;}[],
+    current: string,
+    disabled = false,
+): string =>
+    `<select class="b3-select fn__flex-center fn__size200" data-psp-select="${escapeHtml(key)}"${
+        disabled ? " disabled" : ""
+    }>
+    ${
+        options.map((option) =>
+            `<option value="${escapeHtml(option.value)}"${option.value === current ? " selected" : ""}>${
+                escapeHtml(option.label)
+            }</option>`
+        ).join("")
+    }
+    </select>`;
+
+export const subtitleRowHtml = (
+    c: PanelClasses,
+    title: string,
+    description?: string,
+    control?: {key: string; html: string; toggles?: boolean;},
+    collapse?: SubtitleCollapseOptions,
+): string => {
+    const collapseButton = collapse ?
+        `<button class="${c.collapseBtn}" type="button" data-psp-collapse-toggle="${
+            escapeHtml(collapse.itemId)
+        }" aria-expanded="${collapse.collapsed ? "false" : "true"}" aria-label="${escapeHtml(collapse.label)}" title="${
+            escapeHtml(collapse.label)
+        }"><svg aria-hidden="true"><use xlink:href="#iconRight"></use></svg></button>` :
+        "";
+    const main = collapse ?
+        `<div class="fn__flex-1 config-item__main"><div class="${c.titleRow}"><div class="config-name">${
+            escapeHtml(title)
+        }</div>${collapseButton}</div>${
+            description ? `<div class="b3-label__text">${escapeHtml(description)}</div>` : ""
+        }</div>` :
+        mainHtml(title, description);
+    const collapseClasses = collapse ?
+        ` ${c.collapsibleSub}${collapse.collapsed ? ` ${c.collapsedSub}` : ""}` :
+        "";
+    const interactiveClass = collapse || control?.toggles ? ` ${c.interactiveRow}` : "";
+    if (!control) {
+        return `<div class="b3-label config-item ${c.sub}${collapseClasses}${interactiveClass}">${main}</div>`;
+    }
+    if (control.toggles && collapse) {
+        return `<div class="fn__flex b3-label config-item ${c.sub} ${c.subSwitch}${collapseClasses}${interactiveClass}" data-psp-row="${
+            escapeHtml(control.key)
+        }">
+    ${main}
+    <span class="fn__space"></span>
+    ${control.html}
+</div>`;
+    }
+    const tag = control.toggles ? "label" : "div";
+    return `<${tag} class="fn__flex b3-label config-item ${c.sub}${collapseClasses}${interactiveClass}" data-psp-row="${
+        escapeHtml(control.key)
+    }">
+    ${main}
+    <span class="fn__space"></span>
+    ${control.html}
+</${tag}>`;
+};
+
+const childCls = (c: PanelClasses, isChild: boolean): string => (isChild ? ` ${c.child}` : "");
+
+export const switchRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    checked: boolean,
+    description?: string,
+    disabled = false,
+    isChild = true,
+): string =>
+    `<label class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.interactiveRow}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(title, description)}
+    <span class="fn__space"></span>
+    ${switchControlHtml(key, title, checked, disabled)}
+</label>`;
+
+export const selectRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: {value: string; label: string;}[],
+    current: string,
+    description?: string,
+    disabled = false,
+    isChild = true,
+): string =>
+    `<div class="fn__flex b3-label config-item${childCls(c, isChild)}" data-psp-row="${escapeHtml(key)}">
+    ${mainHtml(title, description)}
+    <span class="fn__space"></span>
+    ${selectControlHtml(key, options, current, disabled)}
+</div>`;
+
+export const numberRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: number,
+    options: {
+        min?: number;
+        max?: number;
+        step?: number;
+        unit?: string;
+        description?: string;
+        disabled?: boolean;
+        isChild?: boolean;
+    } = {},
+): string => {
+    const input = `<input class="b3-text-field ${options.unit ? "fn__flex-1" : "fn__flex-center fn__size200"}"
+    type="number" data-psp-number="${escapeHtml(key)}" value="${value}"
+    min="${typeof options.min === "number" ? options.min : ""}"
+    max="${typeof options.max === "number" ? options.max : ""}"
+    step="${typeof options.step === "number" ? options.step : ""}"${options.disabled ? " disabled" : ""}/>`;
+    const control = options.unit ?
+        `<div class="fn__size200 fn__flex-center fn__flex config-item__number">${input}<span class="fn__space"></span><span class="config-item__unit ft__on-surface">${
+            escapeHtml(options.unit)
+        }</span></div>` :
+        input;
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(title, options.description)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export const textRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string,
+    options: {placeholder?: string; description?: string; disabled?: boolean; isChild?: boolean;} = {},
+): string =>
+    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(title, options.description)}
+    <span class="fn__space"></span>
+    <input class="b3-text-field fn__flex-center fn__size200" type="text" data-psp-text="${escapeHtml(key)}"
+    spellcheck="false" value="${escapeHtml(value)}"${
+        options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
+    }${options.disabled ? " disabled" : ""}/>
+</div>`;
+
+export const textareaRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string,
+    options: {placeholder?: string; description?: string; disabled?: boolean; rows?: number; isChild?: boolean;} = {},
+): string =>
+    `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(title, options.description)}
+    <textarea class="b3-text-field fn__block ${c.textarea}" data-psp-textarea="${escapeHtml(key)}"
+    rows="${options.rows ?? 6}" spellcheck="false"${
+        options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
+    }${options.disabled ? " disabled" : ""}>${escapeHtml(value)}</textarea>
+</div>`;
+
+export const actionButtonHtml = (
+    key: string,
+    label: string,
+    options: ActionButtonOptions = {},
+): string => {
+    const icon = options.iconSvg ??
+        (options.icon ?
+            `<svg class="b3-button__icon"><use xlink:href="#${escapeHtml(options.icon)}"></use></svg>` :
+            "");
+    const modifier = options.appearance === "block" ?
+        (options.tone === "pink" ? " b3-button--pink" : "") :
+        " b3-button--outline";
+    const classes = `b3-button${modifier}${options.className ? ` ${options.className}` : ""}`;
+    const disabled = options.disabled ? " disabled" : "";
+    return `<button class="${classes}" type="button" data-psp-button="${escapeHtml(key)}"${disabled}>${icon}${
+        escapeHtml(label)
+    }</button>`;
+};
+
+export const buttonRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    label: string,
+    options: ActionButtonOptions & {description?: string; isChild?: boolean;} = {},
+): string => {
+    const button = options.appearance === "block" ?
+        actionButtonHtml(key, label, {...options, className: "fn__block"}) :
+        actionButtonHtml(key, label, {...options, className: "fn__flex-center fn__size200"});
+    const control = options.appearance === "block" ?
+        `<div class="fn__flex-center fn__size200">${button}</div>` :
+        button;
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(title, options.description)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export const noteBodyHtml = (
+    text: string,
+    values: Record<string, string> = {},
+    labels: Record<string, string> = {},
+): string =>
+    escapeHtml(text).replace(/\{(\w+)\}/g, (placeholder: string, name: string) => {
+        const value = values[name];
+        if (typeof value !== "string") {
+            return placeholder;
+        }
+        const safe = escapeHtml(value);
+        return /^https?:\/\//i.test(value) ?
+            `<a href="${safe}" target="_blank" rel="noopener noreferrer">${escapeHtml(labels[name] ?? value)}</a>` :
+            safe;
+    }).split("\n")
+        .filter((line) => line.trim() !== "")
+        .map((line) => `<div class="b3-label__text">${line}</div>`)
+        .join("");
+
+export const noteRowHtml = (
+    c: PanelClasses,
+    key: string,
+    bodyHtml: string,
+    actionsHtml = "",
+    isChild = true,
+): string =>
+    `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}" data-psp-row="${escapeHtml(key)}">
+    <div class="${c.noteBody}">${bodyHtml}</div>${
+        actionsHtml ? `<div class="${c.noteActions}">${actionsHtml}</div>` : ""
+    }
+</div>`;

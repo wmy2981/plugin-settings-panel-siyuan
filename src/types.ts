@@ -1,0 +1,485 @@
+/**
+ * 思源插件设置面板核心类型定义。
+ */
+import type {Plugin} from "siyuan";
+
+/** 设置项适用的前端标识。 */
+export type PanelFrontend = "desktop" | "mobile" | "electron-desktop";
+
+/** 面板布局模式：多页签或扁平化。 */
+export type PanelLayoutMode = "tabs" | "flat";
+
+/** 面板打开方式：跟随思源设置、强制独立窗口或强制弹窗。 */
+export type SettingsWindowMode = "follow" | "window" | "dialog";
+
+/** 设置项折叠模式：禁用、新条目默认展开或新条目默认折叠。 */
+export type CollapseMode = "disabled" | "expanded" | "collapsed";
+
+/** 单个条目的配置键值对象。 */
+export type ItemConfig = Record<string, unknown>;
+
+/** 下拉选项。label 支持纯文本或 i18n key。 */
+export interface SettingOption {
+    value: string;
+    label: string;
+}
+
+/** 分级日志器接口。 */
+export interface PanelLogger {
+    info(message: string, detail?: unknown): void;
+    warn(message: string, detail?: unknown): void;
+    error(message: string, detail?: unknown): void;
+}
+
+/** 页签分类声明。 */
+export interface PanelCategory {
+    /** 分类唯一标识。 */
+    id: string;
+    /** 分类展示名称（纯文本或 i18n key）。 */
+    label: string;
+    /** 思源内置 SVG symbol 名（如 `iconSettings`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+}
+
+/** 动作行与说明块动作按钮的运行时上下文。 */
+export interface PanelActionContext {
+    /** 解析 i18n key（未命中时回落原串）。 */
+    readonly i18n: (key: string) => string;
+    /** 当前条目 id。 */
+    readonly itemId: string;
+    /** 当前插件名。 */
+    readonly pluginName: string;
+    /** 思源插件实例。 */
+    readonly plugin: Plugin;
+    /** 注册插件卸载时的清理回调，返回退订函数。 */
+    onUnload(listener: () => void): () => void;
+    /** 读取某个条目当前的配置快照（浅拷贝副本）。 */
+    configOf(itemId: string): ItemConfig;
+    /** 立即合并并落盘某个条目的配置，同步刷新面板控件。 */
+    updateConfig(itemId: string, patch: ItemConfig): Promise<void>;
+    /** 清空全部已持久化配置并重置为默认值（仅在存储层支持时可用）。 */
+    clearAllConfigs(): Promise<void>;
+    /** 导出全部已持久化配置（导出前自动冲刷防抖队列）。 */
+    exportConfigs(): Promise<Record<string, ItemConfig>>;
+    /** 批量导入配置（导入前封锁编辑并冲刷防抖队列）。 */
+    importConfigs(config: Record<string, unknown>): Promise<{applied: string[]; skipped: string[];}>;
+    /** 批量折叠或展开全部包含子项的条目，返回实际处理的条目数。 */
+    setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number>;
+    /** 在设置面板所属窗口中显示 toast（支持 Electron 独立设置窗口）。 */
+    showMessage(text: string, timeout?: number, type?: "info" | "error"): void;
+}
+
+/** 说明块（`kind: "note"`）配套的动作按钮。 */
+export interface NoteAction {
+    /** 按钮在所属条目内的唯一 key。 */
+    key: string;
+    /** 按钮文案（纯文本、i18n key，或每次打开求值的函数）。 */
+    label: string | ((context: PanelActionContext) => string);
+    /** 按钮外观：`outline`（默认次要按钮）或 `block`（填充块状按钮）。 */
+    appearance?: "outline" | "block";
+    /** `block` 外观配色：`primary`（默认主题色）或 `pink`（思源捐赠粉）。 */
+    tone?: "primary" | "pink";
+    /** 思源内置 SVG symbol 名（如 `iconGithub`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记。 */
+    iconSvg?: string;
+    onClick: (context: PanelActionContext) => void | Promise<void>;
+}
+
+/** 面板支持的 7 种设置字段类型。 */
+export type SettingField =
+    | {
+        kind: "switch";
+        key: string;
+        title: string;
+        description?: string;
+        default: boolean;
+    }
+    | {
+        kind: "text";
+        key: string;
+        title: string;
+        description?: string;
+        default: string;
+        placeholder?: string;
+    }
+    | {
+        kind: "textarea";
+        key: string;
+        title: string;
+        description?: string;
+        default: string;
+        placeholder?: string;
+        rows?: number;
+    }
+    | {
+        kind: "number";
+        key: string;
+        title: string;
+        description?: string;
+        default: number;
+        min?: number;
+        max?: number;
+        step?: number;
+        unit?: string;
+    }
+    | {
+        kind: "select";
+        key: string;
+        title: string;
+        description?: string;
+        default: string;
+        options?: SettingOption[];
+        optionsProvider?: () => SettingOption[];
+    }
+    | {
+        kind: "note";
+        key: string;
+        text: string;
+        values?: Record<string, string>;
+        labels?: Record<string, string>;
+        actions?: NoteAction[];
+    }
+    | {
+        kind: "button";
+        key: string;
+        title: string;
+        description?: string;
+        appearance?: "outline" | "block";
+        tone?: "primary" | "pink";
+        icon?: string;
+        iconSvg?: string;
+        label: string | ((context: PanelActionContext) => string);
+        onClick: (context: PanelActionContext) => void | Promise<void>;
+    };
+
+/** 条目公共元数据（可用性判定与分类归属）。 */
+export interface SettingsItemBase {
+    /** 条目唯一 id（建议仅使用小写字母、数字、连字符与下划线）。 */
+    id: string;
+    /** 所属分类 id（单个或多个）；无分类单页模式下可省略。 */
+    category?: string | readonly string[];
+    /** 是否启用该条目，默认 `true`；设为 `false` 时判为开发者禁用。 */
+    enabled?: boolean;
+    /** 适用前端；不写表示全端适用，显式写 `[]` 表示两端均不适用。 */
+    frontends?: PanelFrontend[];
+    /** 最低支持的思源版本（闭区间）。 */
+    minAppVersion?: string;
+    /** 最高支持的思源版本（闭区间）。 */
+    maxAppVersion?: string;
+    /**
+     * 自定义不可用原因钩子：返回非空字符串或非空字符串数组时，该条目被判为不可用并逐条展示原因。
+     */
+    unavailableReason?: () => string | string[] | null | undefined;
+}
+
+/** 分组型条目：主行（标题 + 说明 + 可选内联主控）+ 缩进子行（树形引导线 + 折叠）。 */
+export interface SettingsGroupItem extends SettingsItemBase {
+    kind?: "group";
+    /** 条目主行标题（纯文本或 i18n key）。 */
+    title: string;
+    /** 条目主行说明（纯文本或 i18n key）。 */
+    description?: string;
+    /**
+     * 该条目是否视为“已开启”（用于从关闭拨到开启时自动展开已折叠子项，以及在 `inlineControl: "auto"` 下将首个 select 提至主行）。
+     */
+    isEnabled?: (config: ItemConfig) => boolean;
+    /**
+     * 主行内联控件策略：
+     * - `"auto"`（默认）：若存在 `key === "enabled"` 的 `switch` 则提至主行；否则若声明了 `isEnabled` 且存在 `select`，将首个 `select` 提至主行；
+     * - `"none"`：不提任何控件到主行，所有字段均渲染为缩进子行；
+     * - 指定字段 `key`：将该 `switch` 或 `select` 字段提至主行。
+     */
+    inlineControl?: "auto" | "none" | string;
+    /** 该条目下的所有设置字段。 */
+    settings: SettingField[];
+}
+
+/** 独立顶层行条目：不渲染父主行与子行缩进，直接作为顶层行渲染单个字段。 */
+export interface SettingsFieldItem extends SettingsItemBase {
+    kind: "field";
+    /** 顶层直出的单个字段。 */
+    field: SettingField;
+}
+
+/** 面板条目声明（分组型条目或独立顶层行）。 */
+export type SettingsItemInput = SettingsGroupItem | SettingsFieldItem;
+
+/** 归一化后的内部条目视图（`category` 恒为去重数组，`enabled` 恒为布尔值，`settings` 恒为数组）。 */
+export interface NormalizedSettingsItem {
+    readonly id: string;
+    readonly kind: "group" | "field";
+    readonly category: string[];
+    readonly title: string;
+    readonly description?: string;
+    readonly enabled: boolean;
+    readonly frontends?: PanelFrontend[];
+    readonly minAppVersion?: string;
+    readonly maxAppVersion?: string;
+    readonly unavailableReason?: () => string | string[] | null | undefined;
+    readonly isEnabled?: (config: ItemConfig) => boolean;
+    readonly inlineControl?: "auto" | "none" | string;
+    readonly settings: SettingField[];
+}
+
+/** 可插拔配置存储适配器接口。 */
+export interface SettingsStoreAdapter {
+    /** 同步读取某个条目当前的内存配置。 */
+    get(itemId: string): ItemConfig;
+    /** 合并写入某个条目的配置（失败须回退内存态并抛出错误）。 */
+    patch(itemId: string, patch: ItemConfig): Promise<void>;
+    /** 订阅单个条目的配置变化（可选支持 `"*"` 通配订阅），返回退订函数。 */
+    subscribe?(itemId: string, listener: () => void): () => void;
+    /** 按需读取不可用条目在磁盘上已保存的原始配置（只读展示，不入内存态）。 */
+    readRaw?(itemId: string): Promise<unknown>;
+    /** 清空全部配置并重置内存态。 */
+    clearAll?(): Promise<void>;
+    /** 导出全部配置。 */
+    exportAll?(): Promise<Record<string, ItemConfig>>;
+    /** 批量导入配置。 */
+    importMany?(input: Record<string, unknown>): Promise<{applied: string[]; skipped: string[];}>;
+    /** 释放内部订阅者与资源。 */
+    dispose?(): void;
+}
+
+/** 内置存储引擎的通用选项。 */
+export interface BuiltinStoreOptions {
+    /** 写盘后是否立即读回校验（默认 `true`）。 */
+    verifyWrite?: boolean;
+    /** 调试日志开关（默认 `false`）。 */
+    debug?: boolean;
+    /** 自定义日志器。 */
+    logger?: PanelLogger;
+}
+
+/** 单文件存储选项。 */
+export interface SingleFileStoreOptions extends BuiltinStoreOptions {
+    /** 存储在 `data/storage/petal/<plugin>/` 下的文件名（默认 `"settings"`）。 */
+    storageName?: string;
+}
+
+/** 分文件存储选项（每条目一个文件，兼容 `feature-<id>`）。 */
+export interface MultiFileStoreOptions extends BuiltinStoreOptions {
+    /** 文件名前缀（默认 `"feature-"`）。 */
+    filePrefix?: string;
+    /** 列目录时静默跳过的内部状态文件名集合。 */
+    internalFiles?: readonly string[];
+    /** 全部条目声明视图（含不可用条目，供导入时校验 schema）。 */
+    allItems?: readonly SettingsItemInput[];
+}
+
+/** 搜索功能配置。 */
+export interface PanelSearchOptions {
+    /** 是否启用全局搜索（默认 `true`）。 */
+    enabled?: boolean;
+    /** 快捷键配置（默认全部启用）。 */
+    shortcuts?: boolean | {
+        find?: boolean;
+        slash?: boolean;
+        escape?: boolean;
+    };
+    /** 参与跨语言联合索引的额外语言词典列表。 */
+    locales?: readonly Record<string, string>[];
+}
+
+/** 折叠功能配置。 */
+export interface PanelCollapseOptions {
+    /** 折叠模式（默认 `"expanded"`）。 */
+    mode?: CollapseMode;
+    /** 是否启用 200ms 展开/收起过渡动画（默认 `true`）。 */
+    animate?: boolean;
+    /** 将已折叠条目从关闭拨到开启时是否自动展开（默认 `true`）。 */
+    autoExpandOnEnable?: boolean;
+    /** 是否将折叠状态持久化到单文件（默认 `true`）。 */
+    persist?: boolean;
+    /** 持久化文件名（默认 `"collapse-state"`）。 */
+    storageName?: string;
+    /** 写入折叠状态后是否读回校验（默认 `true`）。 */
+    verifyWrite?: boolean;
+}
+
+/** 不可用条目灰显配置。 */
+export interface PanelUnavailableOptions {
+    /** 是否显示不可用的条目（默认 `false`）。 */
+    show?: boolean;
+    /** 展示不可用条目时是否按需读回磁盘旧配置只读展示（默认 `true`）。 */
+    loadStoredConfig?: boolean;
+}
+
+/** 页签记忆配置。 */
+export interface PanelRememberTabOptions {
+    /** 是否记住上次关闭时的页签（默认 `true`）。 */
+    enabled?: boolean;
+    /** 状态文件名（默认 `"panel-state"`）。 */
+    storageName?: string;
+    /** 写后读回校验（默认 `true`）。 */
+    verifyWrite?: boolean;
+}
+
+/** 桌面端布局尺寸配置。 */
+export interface PanelDesktopLayoutOptions {
+    /** 宽屏弹窗最大宽度（px，默认 `900`）。 */
+    maxWidth?: number;
+    /** 弹窗最小可用宽度（px，默认 `280`）。 */
+    minWidth?: number;
+    /** 窄屏断点（px，默认 `750`）。 */
+    narrowBreakpoint?: number;
+    /** 窄屏时视口两侧合计留白（px，默认 `24`）。 */
+    narrowGutter?: number;
+    /** 宽屏时视口两侧合计留白（px，默认 `48`）。 */
+    wideGutter?: number;
+    /** 视口尺寸轮询间隔（ms，默认 `250`；设为 `0` 关闭轮询）。 */
+    viewportPollMs?: number;
+}
+
+/** 移动端交互配置。 */
+export interface PanelMobileOptions {
+    /** 是否启用新版移动端页签交互（默认 `false`）。 */
+    newTabBar?: boolean;
+    /** 开启新版页签交互时是否启用内容区左右滑动切页（默认 `true`）。 */
+    swipeToSwitch?: boolean;
+    /** 打开面板时是否阻止移动端自动聚焦输入框顶起软键盘（默认 `true`）。 */
+    preventInputAutoFocus?: boolean;
+}
+
+/** 编辑与落盘配置。 */
+export interface PanelEditingOptions {
+    /** 文本 / 数字 / 多行框防抖时长（ms，默认 `400`）。 */
+    debounceMs?: number;
+    /** 只读或发布模式下是否禁用控件与编辑（默认 `true`）。 */
+    readonlyGuard?: boolean;
+    /** 只读或发布模式下打开面板时是否弹出提示（默认 `true`）。 */
+    readonlyNotice?: boolean;
+}
+
+/** 国际化配置。 */
+export interface PanelI18nOptions {
+    /** 强制指定内置文案语言（默认自动读取 `window.siyuan.config.lang`）。 */
+    locale?: string;
+    /** 自定义文案解析器（优先于 `plugin.i18n` 与内置词典）。 */
+    resolver?: (key: string) => string | undefined;
+    /** 局部覆写内置面板文案。 */
+    messages?: Partial<Record<string, string>>;
+}
+
+/** 样式与隔离配置。 */
+export interface PanelStyleOptions {
+    /** CSS 类名前缀（默认 `"siyuan-settings-panel"`）。 */
+    classPrefix?: string;
+    /** 样式作用域标识（默认按 `plugin.name` 自动生成，防止多插件样式覆盖）。 */
+    scopeId?: string;
+    /** 是否自动往面板所属 `ownerDocument` 注入样式（默认 `true`）。 */
+    injectCss?: boolean;
+    /** 追加自定义 CSS 文本。 */
+    customCss?: string;
+}
+
+/** `SettingsPanel` 的开发者配置项（面板自身全部功能均支持按需配置）。 */
+export interface SettingsPanelConfig {
+    /** 弹窗标题（默认取 `plugin.displayName || plugin.name`）。 */
+    title?: string;
+    /** 分类页签定义；省略或为空时自动渲染为无分类单页。 */
+    categories?: readonly PanelCategory[];
+    /** 仅剩一个可见分类时是否隐藏页签导航（默认 `false`）。 */
+    hideSingleTab?: boolean;
+    /** 面板布局模式（默认 `"tabs"`）。 */
+    layout?: PanelLayoutMode;
+    /** 面板打开方式（默认 `"follow"`）。 */
+    windowMode?: SettingsWindowMode;
+    /** 独立设置窗口等待对话框超时（ms，默认 `30000`）。 */
+    windowDialogTimeoutMs?: number;
+    /** 独立设置窗口轮询间隔（ms，默认 `50`）。 */
+    windowDialogPollMs?: number;
+    /** 桌面端布局尺寸配置。 */
+    desktopLayout?: PanelDesktopLayoutOptions;
+    /** 移动端交互配置。 */
+    mobile?: PanelMobileOptions;
+    /** 全局搜索配置（默认开启）。 */
+    search?: boolean | PanelSearchOptions;
+    /** 设置项折叠配置（默认启用且默认展开）。 */
+    collapse?: boolean | PanelCollapseOptions;
+    /** 不可用条目灰显配置（默认隐藏）。 */
+    unavailable?: boolean | PanelUnavailableOptions;
+    /** 页签记忆配置（默认开启）。 */
+    rememberTab?: boolean | PanelRememberTabOptions;
+    /** 编辑与落盘行为配置。 */
+    editing?: PanelEditingOptions;
+    /** 是否在入场动画前预热弹窗图层（默认 `true`）。 */
+    preheatLayer?: boolean;
+    /** 国际化配置。 */
+    i18n?: PanelI18nOptions;
+    /** 样式与隔离配置。 */
+    style?: PanelStyleOptions;
+    /** 调试日志开关（默认 `false`）。 */
+    debug?: boolean;
+    /** 自定义日志器。 */
+    logger?: PanelLogger;
+    /** 错误回调（默认同时通过独立窗口安全 toast 提示用户）。 */
+    onError?: (scope: string, error: unknown) => void;
+    /** 任意条目通过面板修改成功落盘后回调。 */
+    onChange?: (itemId: string, config: ItemConfig) => void;
+}
+
+/** 构造 `SettingsPanel` 的完整参数。 */
+export interface SettingsPanelOptions extends SettingsPanelConfig {
+    /** 思源插件实例。 */
+    plugin: Plugin;
+    /** 配置存储适配器（可使用 `SingleFileConfigStore`、`MultiFileConfigStore` 或自定义实现）。 */
+    store: SettingsStoreAdapter;
+    /** 条目声明列表（自动按可用性划分为可用与不可用条目）。 */
+    items: readonly SettingsItemInput[];
+}
+
+/** 把作者传入的条目声明归一化为统一内部结构。 */
+export const normalizeItem = (input: SettingsItemInput): NormalizedSettingsItem => {
+    const rawCat = input.category;
+    const category = rawCat === undefined ?
+        [] :
+        [...new Set(typeof rawCat === "string" ? [rawCat] : rawCat)];
+    const enabled = input.enabled !== false;
+    if (input.kind === "field") {
+        const title = input.field.kind === "note" ? input.id : input.field.title;
+        return {
+            id: input.id,
+            kind: "field",
+            category,
+            title,
+            description: input.field.kind === "note" ? undefined : input.field.description,
+            enabled,
+            frontends: input.frontends,
+            minAppVersion: input.minAppVersion,
+            maxAppVersion: input.maxAppVersion,
+            unavailableReason: input.unavailableReason,
+            settings: [input.field],
+        };
+    }
+    return {
+        id: input.id,
+        kind: "group",
+        category,
+        title: input.title,
+        description: input.description,
+        enabled,
+        frontends: input.frontends,
+        minAppVersion: input.minAppVersion,
+        maxAppVersion: input.maxAppVersion,
+        unavailableReason: input.unavailableReason,
+        isEnabled: input.isEnabled,
+        inlineControl: input.inlineControl ?? "auto",
+        settings: input.settings,
+    };
+};
+
+/** 辅助定义函数：为分组型条目提供类型推断。 */
+export const defineGroupItem = (item: SettingsGroupItem): SettingsGroupItem => ({
+    ...item,
+    kind: "group",
+});
+
+/** 辅助定义函数：为独立顶层行条目提供类型推断。 */
+export const defineFieldItem = (item: Omit<SettingsFieldItem, "kind">): SettingsFieldItem => ({
+    ...item,
+    kind: "field",
+});
