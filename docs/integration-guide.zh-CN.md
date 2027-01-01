@@ -191,17 +191,18 @@ const allFields: SettingField[] = [
     {kind: "textarea", key: "rules", title: "规则列表", rows: 5, placeholder: "一行一条", default: ""},
     // 4. 数字（支持 min/max/step 与单位）
     {kind: "number", key: "timeout", title: "超时时间", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. 数值滑块（复用思源原生 .b3-slider 与 .b3-tooltips；支持 unit、formatValue 与 showValue）
+    // 5. 数值滑块（默认 appearance: "smooth" 丝滑优化版，亦可选 "native" 思源原生 .b3-slider；均内置防纵向滚动误触与禁用点击跳值的纯滑动手势）
     {
         kind: "slider",
         key: "opacity",
         title: "不透明度",
-        description: "使用思源原生滑块调整透明度",
+        description: "默认采用丝滑优化版数值滑块调整透明度",
         default: 90,
         min: 20,
         max: 100,
         step: 5,
         unit: "%",
+        appearance: "smooth", // 可省略，默认 "smooth"；设为 "native" 使用思源原生 .b3-slider 样式
     },
     // 6. 步进器（原生 − / 数值 / + 步进控件，支持 min/max/step、unit、editable、formatValue、长按连发与方向键）
     {
