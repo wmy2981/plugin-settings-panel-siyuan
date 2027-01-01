@@ -366,7 +366,8 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     title: "badgeChannelsTitle",
                     description: "badgeChannelsDesc",
                     default: ["desktop", "dock"],
-                    min: 1,
+                    min: 0,
+                    // 省略 max 表示不限最多选择数量；min: 0 允许全部取消选中
                     options: [
                         {value: "desktop", label: "badgeChannelDesktop", icon: "iconLayout"},
                         {value: "mobile", label: "badgeChannelMobile", icon: "iconPhone"},
