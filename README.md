@@ -7,7 +7,7 @@ A reusable, SiYuan native-style settings panel engine and pluggable storage laye
 ## Features
 
 - **Native SiYuan UI**: Built on SiYuan's `Setting` dialog, `--b3-*` theme variables, and native controls (`b3-switch`, `b3-select`, `b3-text-field`, `b3-button`, `b3-label`). Automatically adapts to desktop dialogs, mobile bottom sheets (`AdaptiveDialog`), and Electron independent settings windows (`openInWindow`).
-- **Flexible Data Model & 7 Field Kinds**: Supports both **grouped items** (header row + inline `switch`/`select` + indented child rows with tree guide lines & collapsible sections) and **standalone top-level rows**, across `switch`, `text`, `textarea`, `number` (with unit), `select` (static & dynamic `optionsProvider`), `button` (`outline`/`block`, `primary`/`pink`, `icon`/`iconSvg`, dynamic label, duplicate-click guard), and `note` (placeholders, auto links & labels, paired action buttons).
+- **Flexible Data Model & 8 Field Kinds**: Supports both **grouped items** (header row + inline `switch`/`select` + indented child rows with tree guide lines & collapsible sections) and **standalone top-level rows**, across `switch`, `text`, `textarea`, `number` (with unit), `select` (static & dynamic `optionsProvider`), `button` (`outline`/`block`, `primary`/`pink`, `icon`/`iconSvg`, dynamic label, duplicate-click guard), `note` (placeholders, auto links & labels, paired action buttons), and `custom` (developer-drawn controls or full-row blocks with `render`/`update`/`destroy` lifecycle).
 - **Dual Built-in Storage + Custom Adapter**: Ships with `SingleFileConfigStore` (single JSON file) and `MultiFileConfigStore` (one file per item), both with write-then-readback verification (configurable), failure rollback, export/import, and clear-all, plus a clean `SettingsStoreAdapter` interface.
 - **Developer-Configurable & Hot-Updatable**: Every panel feature is instance-scoped and configurable at initialization or updated live via methods (`setLayout`, `setWindowMode`, `setSearchEnabled`, `setCollapseMode`, `setMobileNewTabBar`, `setShowUnavailable`, `updateConfig`, etc.):
   - Tabs / Flat / No-category single-page layouts (`hideSingleTab`)
@@ -18,7 +18,7 @@ A reusable, SiYuan native-style settings panel engine and pluggable storage laye
   - Instant save with configurable debounce, in-flight input protection, write-failure rollback, and readonly/publish mode guard
   - Optional `createPanelSettingsItems()` factory to expose any subset of panel-self controls to end users
 - **23 Built-in Locales**: Bundles 23 languages for all built-in panel texts, supports plain text or i18n keys seamlessly, and allows partial message overrides.
-- **Multi-Plugin CSS Isolation**: Automatically injects scoped `<style>` into `dialog.element.ownerDocument` (works in Electron independent settings windows and hot plugin reloads) isolated per plugin name, with customizable `classPrefix` and `customCss`.
+- **Multi-Plugin CSS Isolation & Deep Customization**: Automatically injects scoped `<style>` into `dialog.element.ownerDocument` (works in Electron independent settings windows and hot plugin reloads) isolated per plugin name, with `--psp-*` CSS design tokens (`style.vars`), `classPrefix`, `customCss`, per-panel/category/item/field `className` hooks, and lifecycle callbacks (`onOpen`, `onRender`, `onTabChange`, `onClose`).
 
 ## Installation
 

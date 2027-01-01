@@ -40,6 +40,70 @@ export interface PanelLogger {
     error(message: string, detail?: unknown): void;
 }
 
+/** 面板样式类名表（按 `classPrefix` 参数化生成）。 */
+export interface PanelClasses {
+    readonly root: string;
+    readonly tabsLayout: string;
+    readonly flatLayout: string;
+    readonly mobile: string;
+    readonly mobileNewTabBar: string;
+    readonly searchActive: string;
+    readonly showUnavailable: string;
+    readonly collapseDisabled: string;
+    readonly noSelect: string;
+    readonly side: string;
+    readonly tabs: string;
+    readonly tab: string;
+    readonly tabIcon: string;
+    readonly tabBarScroll: string;
+    readonly tabBarMoreStart: string;
+    readonly tabBarMoreEnd: string;
+    readonly tabBarArrow: string;
+    readonly tabBarArrowStart: string;
+    readonly tabBarArrowEnd: string;
+    readonly tabBarArrowVisible: string;
+    readonly search: string;
+    readonly searchField: string;
+    readonly searchClear: string;
+    readonly searchEmpty: string;
+    readonly views: string;
+    readonly panes: string;
+    readonly panesSwiping: string;
+    readonly view: string;
+    readonly viewSwipeActive: string;
+    readonly viewSwipeAdjacent: string;
+    readonly viewSwipeSettling: string;
+    readonly viewEnterNext: string;
+    readonly viewEnterPrev: string;
+    readonly group: string;
+    readonly hit: string;
+    readonly sub: string;
+    readonly subSwitch: string;
+    readonly collapsibleSub: string;
+    readonly collapsedSub: string;
+    readonly titleRow: string;
+    readonly collapseBtn: string;
+    readonly interactiveRow: string;
+    readonly child: string;
+    readonly lastChild: string;
+    readonly collapsedChild: string;
+    readonly animatingChild: string;
+    readonly empty: string;
+    readonly categoryEmpty: string;
+    readonly unavailable: string;
+    readonly unavailableReason: string;
+    readonly unavailableReasonBody: string;
+    readonly unavailableReasonText: string;
+    readonly note: string;
+    readonly noteBody: string;
+    readonly noteActions: string;
+    readonly textareaRow: string;
+    readonly textarea: string;
+    readonly customRow: string;
+    readonly customBlock: string;
+    readonly customSlot: string;
+}
+
 /** 页签分类声明。 */
 export interface PanelCategory {
     /** 分类唯一标识。 */
@@ -50,6 +114,8 @@ export interface PanelCategory {
     icon?: string;
     /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
     iconSvg?: string;
+    /** 附加到该分类页签与内容页容器的自定义 CSS 类名。 */
+    className?: string;
 }
 
 /** 动作行与说明块动作按钮的运行时上下文。 */
@@ -116,7 +182,63 @@ export interface NoteAction {
     onClick: (context: PanelActionContext) => void | Promise<void>;
 }
 
-/** 面板支持的 7 种设置字段类型。 */
+/** 自绘控件渲染上下文。 */
+export interface CustomFieldRenderContext {
+    /** 供开发者挂载自绘 DOM 的容器（`layout: "row"` 为右侧控件槽，`layout: "block"` 为整行主体容器）。 */
+    readonly container: HTMLElement;
+    /** 当前字段对应的 `.config-item` 行元素。 */
+    readonly row: HTMLElement;
+    /** 当前所属条目 id。 */
+    readonly itemId: string;
+    /** 当前字段 key。 */
+    readonly key: string;
+    /** 当前字段值。 */
+    readonly value: unknown;
+    /** 当前条目完整配置快照（浅拷贝副本）。 */
+    readonly config: ItemConfig;
+    /** 是否处于禁用态（只读模式或不可用条目灰显）。 */
+    readonly disabled: boolean;
+    /** 是否作为分组的缩进子行渲染。 */
+    readonly isChild: boolean;
+    /** 当前设置面板挂载的文档（兼容 Electron 独立设置窗口）。 */
+    readonly ownerDocument: Document;
+    /** 动作上下文（提供 i18n、弹窗、toast 与读写配置能力）。 */
+    readonly actionContext: PanelActionContext;
+    /** 写入当前字段新值并落盘（同步触发 `onChange` 与控件刷新）。 */
+    setValue(value: unknown): Promise<void>;
+    /** 合并写入当前条目的部分配置并落盘（同步触发 `onChange` 与控件刷新）。 */
+    patchConfig(patch: ItemConfig): Promise<void>;
+}
+
+/** 自绘控件生命周期句柄。 */
+export interface CustomFieldHandle {
+    /** 当所属条目配置被外部修改、回滚或异步读回时触发增量更新。 */
+    update?(context: CustomFieldRenderContext): void;
+    /** 面板重绘、关闭或销毁时触发清理（释放事件、定时器或子组件）。 */
+    destroy?(): void;
+}
+
+/** 面板打开或渲染生命周期钩子的上下文。 */
+export interface PanelLifecycleContext {
+    /** 面板根元素（`.${classes.root}`）。 */
+    readonly panel: HTMLElement;
+    /** 弹窗根元素（`dialog.element`）。 */
+    readonly dialogElement: HTMLElement;
+    /** 面板所属文档（兼容 Electron 独立设置窗口）。 */
+    readonly ownerDocument: Document;
+    /** 当前实例的样式类名表。 */
+    readonly classes: PanelClasses;
+    /** 当前样式作用域标识。 */
+    readonly scopeId: string;
+    /** 当前是否为移动端前端。 */
+    readonly isMobile: boolean;
+    /** 当前是否处于扁平化或无分类单页布局。 */
+    readonly isFlat: boolean;
+    /** 当前激活页签 id（扁平化模式下为 `undefined`）。 */
+    readonly currentTab: string | undefined;
+}
+
+/** 面板支持的 8 种设置字段类型（含自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -124,6 +246,7 @@ export type SettingField =
         title: string;
         description?: string;
         default: boolean;
+        className?: string;
     }
     | {
         kind: "text";
@@ -132,6 +255,7 @@ export type SettingField =
         description?: string;
         default: string;
         placeholder?: string;
+        className?: string;
     }
     | {
         kind: "textarea";
@@ -141,6 +265,7 @@ export type SettingField =
         default: string;
         placeholder?: string;
         rows?: number;
+        className?: string;
     }
     | {
         kind: "number";
@@ -152,6 +277,7 @@ export type SettingField =
         max?: number;
         step?: number;
         unit?: string;
+        className?: string;
     }
     | {
         kind: "select";
@@ -161,6 +287,7 @@ export type SettingField =
         default: string;
         options?: SettingOption[];
         optionsProvider?: () => SettingOption[];
+        className?: string;
     }
     | {
         kind: "note";
@@ -169,6 +296,7 @@ export type SettingField =
         values?: Record<string, string>;
         labels?: Record<string, string>;
         actions?: NoteAction[];
+        className?: string;
     }
     | {
         kind: "button";
@@ -181,6 +309,33 @@ export type SettingField =
         iconSvg?: string;
         label: string | ((context: PanelActionContext) => string);
         onClick: (context: PanelActionContext) => void | Promise<void>;
+        className?: string;
+    }
+    | {
+        kind: "custom";
+        key: string;
+        /** 标题（`layout: "row"` 时显示在左侧；`layout: "block"` 时可省略，仍参与搜索索引）。 */
+        title?: string;
+        description?: string;
+        /** 默认值（省略且未提供 `normalize` 时表示纯界面扩展区域，不持久化存储键）。 */
+        default?: unknown;
+        /** 可选值归一化/校验钩子（供内置存储读取或批量导入时校验自定义字段值）。 */
+        normalize?: (raw: unknown) => unknown;
+        /**
+         * 渲染布局：
+         * - `"row"`（默认）：标准设置行（左侧标题与说明 + 右侧自绘控件槽）；
+         * - `"block"`：整行自定义容器（由开发者完全掌控该行布局与排版）。
+         */
+        layout?: "row" | "block";
+        /** 额外参与全局搜索索引的文案或动态求值函数。 */
+        searchText?: string | ((context: PanelActionContext) => string);
+        /** 附加到该行的自定义 CSS 类名。 */
+        className?: string;
+        /**
+         * 挂载自绘控件。可直接操作 `context.container`，或返回 DOM 节点自动插入；
+         * 返回函数时作为销毁清理回调；返回 `CustomFieldHandle` 时支持增量 `update` 与 `destroy`。
+         */
+        render: (context: CustomFieldRenderContext) => void | Node | CustomFieldHandle | (() => void);
     };
 
 /** 条目公共元数据（可用性判定与分类归属）。 */
@@ -201,6 +356,8 @@ export interface SettingsItemBase {
      * 自定义不可用原因钩子：返回非空字符串或非空字符串数组时，该条目被判为不可用并逐条展示原因。
      */
     unavailableReason?: () => string | string[] | null | undefined;
+    /** 附加到该条目全部渲染行的自定义 CSS 类名。 */
+    className?: string;
 }
 
 /** 分组型条目：主行（标题 + 说明 + 可选内联主控）+ 缩进子行（树形引导线 + 折叠）。 */
@@ -249,6 +406,7 @@ export interface NormalizedSettingsItem {
     readonly unavailableReason?: () => string | string[] | null | undefined;
     readonly isEnabled?: (config: ItemConfig) => boolean;
     readonly inlineControl?: "auto" | "none" | string;
+    readonly className?: string;
     readonly settings: SettingField[];
 }
 
@@ -400,6 +558,12 @@ export interface PanelStyleOptions {
     injectCss?: boolean;
     /** 追加自定义 CSS 文本。 */
     customCss?: string;
+    /** 注入到面板根元素的 CSS 自定义变量覆写（如 `{"--psp-side-width": "260px"}`）。 */
+    vars?: Readonly<Record<string, string>>;
+    /** 附加到面板根元素（`.${classes.root}`）的自定义 CSS 类名。 */
+    className?: string;
+    /** 附加到弹窗容器（`.b3-dialog__container`）的自定义 CSS 类名。 */
+    dialogClassName?: string;
 }
 
 /** `SettingsPanel` 的开发者配置项（面板自身全部功能均支持按需配置）。 */
@@ -446,6 +610,14 @@ export interface SettingsPanelConfig {
     onError?: (scope: string, error: unknown) => void;
     /** 任意条目通过面板修改成功落盘后回调。 */
     onChange?: (itemId: string, config: ItemConfig) => void;
+    /** 面板打开并完成首次渲染后回调（支持二次 DOM 定制与扩展挂载）。 */
+    onOpen?: (context: PanelLifecycleContext) => void;
+    /** 面板关闭时回调。 */
+    onClose?: () => void;
+    /** 面板每次渲染或热重排完成后回调。 */
+    onRender?: (context: PanelLifecycleContext) => void;
+    /** 分类页签切换时回调。 */
+    onTabChange?: (tabId: string, previousTabId: string | undefined) => void;
 }
 
 /** 构造 `SettingsPanel` 的完整参数。 */
@@ -466,7 +638,7 @@ export const normalizeItem = (input: SettingsItemInput): NormalizedSettingsItem 
         [...new Set(typeof rawCat === "string" ? [rawCat] : rawCat)];
     const enabled = input.enabled !== false;
     if (input.kind === "field") {
-        const title = input.field.kind === "note" ? input.id : input.field.title;
+        const title = input.field.kind === "note" ? input.id : (input.field.title ?? input.id);
         return {
             id: input.id,
             kind: "field",
@@ -478,6 +650,7 @@ export const normalizeItem = (input: SettingsItemInput): NormalizedSettingsItem 
             minAppVersion: input.minAppVersion,
             maxAppVersion: input.maxAppVersion,
             unavailableReason: input.unavailableReason,
+            className: input.className,
             settings: [input.field],
         };
     }
@@ -494,6 +667,7 @@ export const normalizeItem = (input: SettingsItemInput): NormalizedSettingsItem 
         unavailableReason: input.unavailableReason,
         isEnabled: input.isEnabled,
         inlineControl: input.inlineControl ?? "auto",
+        className: input.className,
         settings: input.settings,
     };
 };

@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 7 种控件写法
+## 4. 条目模型与 8 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 7 种控件字段示例
+### 4.2 8 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -230,6 +230,31 @@ const allFields: SettingField[] = [
             },
         ],
     },
+    // 8. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    {
+        kind: "custom",
+        key: "accentColor",
+        title: "强调色",
+        description: "自定义主题强调色",
+        default: "#3575f0",
+        normalize: (raw) => (typeof raw === "string" && /^#[0-9a-f]{6}$/i.test(raw) ? raw : "#3575f0"),
+        searchText: "颜色 配色 调色板",
+        render: (ctx) => {
+            const input = ctx.ownerDocument.createElement("input");
+            input.type = "color";
+            input.value = String(ctx.value ?? "#3575f0");
+            input.disabled = ctx.disabled;
+            const onInput = () => void ctx.setValue(input.value);
+            input.addEventListener("input", onInput);
+            ctx.container.append(input);
+            return {
+                update: (next) => {
+                    input.value = String(next.value ?? "#3575f0");
+                },
+                destroy: () => input.removeEventListener("input", onInput),
+            };
+        },
+    },
 ];
 ```
 
@@ -274,9 +299,10 @@ defineGroupItem({
 | `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | 输入防抖时长与只读/发布模式保护 |
 | `preheatLayer` | `true` | 弹窗入场前预热 GPU 图层，避免移动端拆层闪烁 |
 | `i18n` | 自动匹配 `window.siyuan.config.lang` | `{ locale, resolver, messages }` 语种覆盖、自定义解析器与局部文案覆写 |
-| `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式与追加自定义 CSS |
+| `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式、`--psp-*` CSS 变量覆写、自定义 CSS 与额外面板/弹窗类名 |
 | `disableTextSelection` | `false` | 是否禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中） |
 | `logger` / `onError` / `onChange` | — | 实例级自定义日志器（详细日志输出开关由插件自行实现；未提供时默认仅输出 error）、错误回调与落盘变更回调 |
+| `onOpen` / `onClose` / `onRender` / `onTabChange` | — | 面板打开、关闭、渲染完成与页签切换的扩展生命周期钩子 |
 
 ### 5.2 运行时热更新方法
 

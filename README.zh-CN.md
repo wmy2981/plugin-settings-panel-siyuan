@@ -7,7 +7,7 @@
 ## 核心特性
 
 - **思源原生 UI 体系**：基于思源原生 `Setting` 对话框、`--b3-*` 主题变量与原生控件类构建，自动适配桌面端弹窗、移动端底部抽屉（`AdaptiveDialog`）以及 Electron 独立设置窗口（`openInWindow`）。
-- **灵活数据模型与 7 种控件**：同时支持**分组型条目**（主行标题 + 可选内联 `switch`/`select` + 缩进子行、树形引导线与折叠）与**独立顶层行**（直出单行控件），完整支持 `switch`、`text`、`textarea`、`number`（带单位）、`select`（静态与动态 `optionsProvider`）、`button`（`outline`/`block`、`primary`/`pink`、`icon`/`iconSvg`、动态文案、多分类防重点击）与 `note`（占位符、自动链接与短写、配套动作按钮）。
+- **灵活数据模型与 8 种控件**：同时支持**分组型条目**（主行标题 + 可选内联 `switch`/`select` + 缩进子行、树形引导线与折叠）与**独立顶层行**（直出单行控件），完整支持 `switch`、`text`、`textarea`、`number`（带单位）、`select`（静态与动态 `optionsProvider`）、`button`（`outline`/`block`、`primary`/`pink`、`icon`/`iconSvg`、动态文案、多分类防重点击）、`note`（占位符、自动链接与短写、配套动作按钮）与 `custom`（自绘控件与整行自定义区域，内置 `render`/`update`/`destroy` 生命周期）。
 - **双内置存储 + 自定义适配**：内置 `SingleFileConfigStore`（单文件存储）与 `MultiFileConfigStore`（按条目分文件存储），均默认开启写后读回校验（可关闭）、失败自动回滚、导入/导出/清空，并开放 `SettingsStoreAdapter` 供任意自定义持久化接入。
 - **开发者侧全量可配置与热更新**：无全局单例，全部面板自身功能均支持初始化配置与运行时热更新（`setLayout`、`setWindowMode`、`setSearchEnabled`、`setCollapseMode`、`setMobileNewTabBar`、`setShowUnavailable`、`updateConfig` 等）：
   - 多页签 / 扁平化 / 无分类单页布局（含 `hideSingleTab`）
@@ -18,7 +18,7 @@
   - 改完即落盘（可配防抖时长、在途输入保护、写盘失败回滚控件、只读/发布模式保护）
   - 可选 `createPanelSettingsItems()` 工厂：按需把面板自身任意几项开关暴露到指定分类中给终端用户切换
 - **内置 23 种语言包**：随包内置完整 23 语种面板文案，自动跟随思源语言并支持局部覆写；所有条目与字段文案同时兼容纯文本与 i18n key 自动解析。
-- **多插件样式隔离**：运行时自动向 `dialog.element.ownerDocument` 注入样式（天然支持独立设置窗口与插件热重载），并按插件名自动作用域隔离，支持自定义 `classPrefix` 与 `customCss`。
+- **多插件样式隔离与深度自定义**：运行时自动向 `dialog.element.ownerDocument` 注入样式（天然支持独立设置窗口与插件热重载），并按插件名自动作用域隔离，开放 `--psp-*` CSS 设计变量（`style.vars`）、`classPrefix`、`customCss`、面板/分类/条目/字段 `className` 钩子与 `onOpen`/`onRender`/`onTabChange`/`onClose` 生命周期回调。
 
 ## 安装
 

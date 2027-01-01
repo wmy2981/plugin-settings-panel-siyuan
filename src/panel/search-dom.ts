@@ -451,6 +451,22 @@ export class PanelSearch {
                 });
                 return;
             }
+            if (field.kind === "custom") {
+                if (field.title) {
+                    fields.push(this.staticField(field.title));
+                }
+                if (field.description) {
+                    fields.push(this.staticField(field.description));
+                }
+                if (field.searchText) {
+                    fields.push(
+                        typeof field.searchText === "function" ?
+                            fieldOf(this.host.actionLabel(field.searchText, item.id)) :
+                            this.staticField(field.searchText),
+                    );
+                }
+                return;
+            }
             fields.push(this.staticField(field.title));
             if (field.description) {
                 fields.push(this.staticField(field.description));

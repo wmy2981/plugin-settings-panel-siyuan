@@ -42,12 +42,17 @@ export const markLastRow = (rowsHtml: string, c: PanelClasses): string => {
     return `${head}${LAST_ROW_CLASS} ${tail}`;
 };
 
-export const tagRows = (rowsHtml: string, itemId: string): string =>
-    rowsHtml.replace(
+export const tagRows = (rowsHtml: string, itemId: string, extraClassName?: string): string => {
+    const trimmed = extraClassName?.trim();
+    const extra = trimmed ? ` ${escapeHtml(trimmed)}` : "";
+    return rowsHtml.replace(
         /class="([^"]*)"/g,
         (whole: string, classes: string) =>
-            isRowClass(classes) ? `${whole} ${ROW_ITEM_ATTR}="${escapeHtml(itemId)}"` : whole,
+            isRowClass(classes) ?
+                `class="${classes}${extra}" ${ROW_ITEM_ATTR}="${escapeHtml(itemId)}"` :
+                whole,
     );
+};
 
 export const markUnavailableRows = (rowsHtml: string, c: PanelClasses, hidden = false): string =>
     rowsHtml.replace(

@@ -787,4 +787,169 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         unbind();
         panel.dispose();
     });
+
+    it("supports custom field renderer, CSS tokens, className hooks, and lifecycle callbacks", async () => {
+        const {plugin} = createMemoryPlugin();
+        const updates: unknown[] = [];
+        const destroys: string[] = [];
+        const onOpen = vi.fn();
+        const onRender = vi.fn();
+        const onClose = vi.fn();
+        const onTabChange = vi.fn();
+        const onChange = vi.fn();
+
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "theme-custom",
+                category: "appearance",
+                className: "my-item-class",
+                title: "自定义主题",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: true},
+                    {
+                        kind: "custom",
+                        key: "accent",
+                        title: "强调色",
+                        description: "自绘颜色控件",
+                        default: "#3575f0",
+                        className: "my-custom-row",
+                        searchText: "palette hexcolor",
+                        normalize: (raw) =>
+                            typeof raw === "string" && /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : "#3575f0",
+                        render: (ctx) => {
+                            const btn = ctx.ownerDocument.createElement("button");
+                            btn.type = "button";
+                            btn.className = "my-accent-btn";
+                            btn.textContent = String(ctx.value);
+                            btn.addEventListener("click", () => {
+                                void ctx.setValue("#ff00aa");
+                            });
+                            ctx.container.append(btn);
+                            return {
+                                update: (next) => {
+                                    updates.push(next.value);
+                                    btn.textContent = String(next.value);
+                                },
+                                destroy: () => {
+                                    destroys.push("accent");
+                                },
+                            };
+                        },
+                    },
+                ],
+            }),
+            defineFieldItem({
+                id: "banner-slot",
+                category: "editor",
+                field: {
+                    kind: "custom",
+                    key: "banner",
+                    layout: "block",
+                    className: "my-banner-block",
+                    render: (ctx) => {
+                        const div = ctx.ownerDocument.createElement("div");
+                        div.className = "my-banner-content";
+                        div.textContent = "Custom Banner";
+                        return div;
+                    },
+                },
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+        expect(store.get("theme-custom").accent).toBe("#3575f0");
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: [
+                {id: "appearance", label: "外观", className: "tab-appearance"},
+                {id: "editor", label: "编辑器", className: "tab-editor"},
+            ],
+            items,
+            style: {
+                vars: {"--psp-side-width": "260px", "--psp-view-padding": "12px"},
+                className: "custom-panel-root",
+                dialogClassName: "custom-dialog-shell",
+            },
+            onOpen,
+            onRender,
+            onClose,
+            onTabChange,
+            onChange,
+        });
+
+        panel.open();
+        expect(onOpen).toHaveBeenCalledTimes(1);
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        const panelEl = panel.panelElement!;
+        const dialogContainer = panel.root!.querySelector<HTMLElement>(".b3-dialog__container")!;
+        expect(panelEl.classList.contains("custom-panel-root")).toBe(true);
+        expect(dialogContainer.classList.contains("custom-dialog-shell")).toBe(true);
+        expect(panelEl.style.getPropertyValue("--psp-side-width")).toBe("260px");
+        expect(panelEl.querySelector('[data-psp-tab="appearance"]')?.classList.contains("tab-appearance")).toBe(true);
+        expect(panelEl.querySelector('[data-psp-tab-panel="appearance"]')?.classList.contains("tab-appearance")).toBe(true);
+
+        const customRow = panelEl.querySelector<HTMLElement>('[data-psp-custom="theme-custom::accent"]')!;
+        expect(customRow.classList.contains("my-item-class")).toBe(true);
+        expect(customRow.classList.contains("my-custom-row")).toBe(true);
+
+        const accentBtn = customRow.querySelector<HTMLButtonElement>(".my-accent-btn")!;
+        expect(accentBtn.textContent).toBe("#3575f0");
+
+        // 点击自绘控件触发 setValue -> 写盘 + onChange + handle.update
+        accentBtn.click();
+        await flushMicrotasks();
+        expect(store.get("theme-custom").accent).toBe("#ff00aa");
+        expect(onChange).toHaveBeenCalledWith("theme-custom", expect.objectContaining({accent: "#ff00aa"}));
+        expect(updates).toContain("#ff00aa");
+        expect(accentBtn.textContent).toBe("#ff00aa");
+
+        // 整行自定义块（返回值直接为 DOM 节点）
+        const bannerRow = panelEl.querySelector<HTMLElement>('[data-psp-custom="banner-slot::banner"]')!;
+        expect(bannerRow.classList.contains("my-banner-block")).toBe(true);
+        expect(bannerRow.querySelector(".my-banner-content")?.textContent).toBe("Custom Banner");
+
+        // 自定义 searchText 可被全局搜索命中
+        const searchInput = panelEl.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "hexcolor";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(customRow.classList.contains("fn__none")).toBe(false);
+        searchInput.value = "";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+
+        // 热更新样式变量与类名时自动清理旧值
+        panel.updateConfig({
+            style: {
+                vars: {"--psp-side-width": "280px"},
+                className: "custom-panel-v2",
+                dialogClassName: "custom-dialog-v2",
+            },
+        });
+        expect(panelEl.style.getPropertyValue("--psp-side-width")).toBe("280px");
+        expect(panelEl.style.getPropertyValue("--psp-view-padding")).toBe("");
+        expect(panelEl.classList.contains("custom-panel-root")).toBe(false);
+        expect(panelEl.classList.contains("custom-panel-v2")).toBe(true);
+        expect(dialogContainer.classList.contains("custom-dialog-shell")).toBe(false);
+        expect(dialogContainer.classList.contains("custom-dialog-v2")).toBe(true);
+
+        // 页签切换触发 onTabChange
+        panel.activateTab("editor");
+        expect(onTabChange).toHaveBeenCalledWith("editor", "appearance");
+
+        // refresh() 先销毁旧自绘实例再重新挂载并触发 onRender
+        panel.refresh();
+        await flushMicrotasks();
+        expect(destroys).toEqual(["accent"]);
+        expect(onRender).toHaveBeenCalledTimes(2);
+
+        // 关闭面板触发 destroy 与 onClose
+        panel.close();
+        expect(destroys).toEqual(["accent", "accent"]);
+        expect(onClose).toHaveBeenCalledTimes(1);
+
+        panel.dispose();
+    });
 });

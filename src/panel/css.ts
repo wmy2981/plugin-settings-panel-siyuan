@@ -25,6 +25,17 @@ export const buildPanelCss = (
 
     const baseCss = `
 ${R} {
+    --psp-side-width: 220px;
+    --psp-search-max-width: 22rem;
+    --psp-search-padding: 16px 24px 8px 48px;
+    --psp-view-padding: 4px 24px 24px;
+    --psp-child-indent: 40px;
+    --psp-child-guide-offset: 20px;
+    --psp-control-width: 200px;
+    --psp-collapse-duration: .2s;
+    --psp-row-hover-bg: color-mix(in srgb, var(--b3-list-hover) 35%, transparent);
+    --psp-row-active-bg: color-mix(in srgb, var(--b3-list-hover) 65%, transparent);
+    --psp-hit-bg: var(--b3-theme-primary-lightest);
     display: flex;
     height: 100%;
 }
@@ -177,7 +188,7 @@ ${R} .${c.tabIcon} {
 }
 ${R} > .${c.side} {
     flex: 0 0 auto;
-    width: 220px;
+    width: var(--psp-side-width, 220px);
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -234,13 +245,13 @@ ${R} > .${c.side} .b3-list-item__graphic {
 }
 ${R} .${c.search} {
     flex: 0 0 auto;
-    padding: 16px 24px 8px 48px;
+    padding: var(--psp-search-padding, 16px 24px 8px 48px);
 }
 ${R} .${c.searchField} {
     position: relative;
 }
 ${R}:not(.${c.mobile}) .${c.searchField} {
-    max-width: 22rem;
+    max-width: var(--psp-search-max-width, 22rem);
 }
 ${R} .${c.searchField} .b3-text-field {
     width: 100%;
@@ -311,7 +322,7 @@ ${R} > .${c.views} > .${c.panes} > .${c.view} {
     overflow-x: hidden;
     scrollbar-gutter: stable;
     box-sizing: border-box;
-    padding: 4px 24px 24px;
+    padding: var(--psp-view-padding, 4px 24px 24px);
 }
 ${R}.${c.mobile} > .${c.views} {
     position: static;
@@ -425,13 +436,13 @@ ${R} .${c.group} {
     user-select: none;
 }
 ${R} .${c.hit} {
-    background-color: var(--b3-theme-primary-lightest);
+    background-color: var(--psp-hit-bg, var(--b3-theme-primary-lightest));
     color: inherit;
     border-radius: 2px;
 }
 ${R} .config-items > .${c.child} {
     position: relative;
-    padding-inline-start: 40px;
+    padding-inline-start: var(--psp-child-indent, 40px);
 }
 ${R} .config-items > .${c.child}::before,
 ${R} .config-items > .${c.child}::after {
@@ -441,13 +452,13 @@ ${R} .config-items > .${c.child}::after {
     background-color: var(--b3-border-color);
 }
 ${R} .config-items > .${c.child}::before {
-    inset-inline-start: 20px;
+    inset-inline-start: var(--psp-child-guide-offset, 20px);
     top: 0;
     bottom: 0;
     width: 1px;
 }
 ${R} .config-items > .${c.child}::after {
-    inset-inline-start: 20px;
+    inset-inline-start: var(--psp-child-guide-offset, 20px);
     top: 50%;
     width: 10px;
     height: 1px;
@@ -515,12 +526,12 @@ ${R}.${c.mobile} .${c.collapseBtn} svg {
 @media (hover: hover) {
     ${R} .config-items > .${c.interactiveRow}:hover {
         background-color: var(--b3-list-hover);
-        background-color: color-mix(in srgb, var(--b3-list-hover) 35%, transparent);
+        background-color: var(--psp-row-hover-bg, color-mix(in srgb, var(--b3-list-hover) 35%, transparent));
     }
 }
 ${R} .config-items > .${c.interactiveRow}:active {
     background-color: var(--b3-list-hover);
-    background-color: color-mix(in srgb, var(--b3-list-hover) 65%, transparent);
+    background-color: var(--psp-row-active-bg, color-mix(in srgb, var(--b3-list-hover) 65%, transparent));
 }
 ${R}.${c.collapseDisabled} .config-items > .config-item.${c.collapsibleSub}:not(.${c.subSwitch}):hover,
 ${R}.${c.collapseDisabled} .config-items > .config-item.${c.collapsibleSub}:not(.${c.subSwitch}):active {
@@ -541,8 +552,9 @@ ${R} .config-items > .${c.animatingChild} {
     overflow: hidden;
     box-sizing: border-box;
     will-change: height, opacity;
-    transition: height .2s cubic-bezier(.2, 0, 0, 1), opacity .16s ease,
-        padding-top .2s cubic-bezier(.2, 0, 0, 1), padding-bottom .2s cubic-bezier(.2, 0, 0, 1),
+    transition: height var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1), opacity .16s ease,
+        padding-top var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1),
+        padding-bottom var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1),
         border-bottom-color .16s ease;
 }
 ${R} .config-item__main .b3-label__text {
@@ -599,8 +611,8 @@ ${R} .${c.noteBody} {
 }
 ${R} .${c.noteActions} {
     display: flex;
-    flex: 0 0 200px;
-    width: 200px;
+    flex: 0 0 var(--psp-control-width, 200px);
+    width: var(--psp-control-width, 200px);
     flex-direction: column;
     gap: 8px;
 }
@@ -648,6 +660,22 @@ ${R} .${c.textarea} {
     line-height: 1.6;
 }
 ${R} .config-items > .${c.textareaRow}::after {
+    top: 26px;
+}
+${R} .${c.customRow} > .${c.customSlot} {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+}
+${R} .${c.customBlock} > .${c.customSlot} {
+    flex: 1 1 100%;
+    width: 100%;
+    display: block;
+    min-width: 0;
+}
+${R} .config-items > .${c.customBlock}::after {
     top: 26px;
 }
 @media (max-width: ${narrowBreakpoint}px) {
@@ -709,6 +737,10 @@ ${R} .config-items > .${c.textareaRow}::after {
     }
     .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after {
         top: 22px;
+    }
+    .b3-dialog__body ${R} .${c.customRow}:not(.${c.customBlock}) > .${c.customSlot} {
+        width: 100%;
+        margin-top: 6px;
     }
     .b3-dialog__body ${R} .config-item__main {
         flex: 1 1 100%;

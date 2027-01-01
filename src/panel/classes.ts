@@ -2,66 +2,9 @@
  * 面板样式类名与私有数据属性表（按 `classPrefix` 参数化生成）。
  */
 import {DEFAULT_CLASS_PREFIX} from "../core/layer";
+import type {PanelClasses} from "../types";
 
-export interface PanelClasses {
-    readonly root: string;
-    readonly tabsLayout: string;
-    readonly flatLayout: string;
-    readonly mobile: string;
-    readonly mobileNewTabBar: string;
-    readonly searchActive: string;
-    readonly showUnavailable: string;
-    readonly collapseDisabled: string;
-    readonly noSelect: string;
-    readonly side: string;
-    readonly tabs: string;
-    readonly tab: string;
-    readonly tabIcon: string;
-    readonly tabBarScroll: string;
-    readonly tabBarMoreStart: string;
-    readonly tabBarMoreEnd: string;
-    readonly tabBarArrow: string;
-    readonly tabBarArrowStart: string;
-    readonly tabBarArrowEnd: string;
-    readonly tabBarArrowVisible: string;
-    readonly search: string;
-    readonly searchField: string;
-    readonly searchClear: string;
-    readonly searchEmpty: string;
-    readonly views: string;
-    readonly panes: string;
-    readonly panesSwiping: string;
-    readonly view: string;
-    readonly viewSwipeActive: string;
-    readonly viewSwipeAdjacent: string;
-    readonly viewSwipeSettling: string;
-    readonly viewEnterNext: string;
-    readonly viewEnterPrev: string;
-    readonly group: string;
-    readonly hit: string;
-    readonly sub: string;
-    readonly subSwitch: string;
-    readonly collapsibleSub: string;
-    readonly collapsedSub: string;
-    readonly titleRow: string;
-    readonly collapseBtn: string;
-    readonly interactiveRow: string;
-    readonly child: string;
-    readonly lastChild: string;
-    readonly collapsedChild: string;
-    readonly animatingChild: string;
-    readonly empty: string;
-    readonly categoryEmpty: string;
-    readonly unavailable: string;
-    readonly unavailableReason: string;
-    readonly unavailableReasonBody: string;
-    readonly unavailableReasonText: string;
-    readonly note: string;
-    readonly noteBody: string;
-    readonly noteActions: string;
-    readonly textareaRow: string;
-    readonly textarea: string;
-}
+export type {PanelClasses};
 
 /** 归一化安全的 CSS 类名前缀。 */
 export const sanitizeClassPrefix = (raw?: string): string => {
@@ -135,6 +78,9 @@ export const createPanelClasses = (classPrefix?: string): PanelClasses => {
         noteActions: `${p}__note-actions`,
         textareaRow: `${p}__textarea-row`,
         textarea: `${p}__textarea`,
+        customRow: `${p}__custom-row`,
+        customBlock: `${p}__custom-block`,
+        customSlot: `${p}__custom-slot`,
     };
 };
 

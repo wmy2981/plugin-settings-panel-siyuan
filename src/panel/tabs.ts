@@ -53,6 +53,7 @@ export interface PanelTabsHost {
     unavailableItems(category: string): NormalizedSettingsItem[];
     refilterSearch(): void;
     cancelSwipe?(): void;
+    notifyTabChange?(tabId: string, previousTabId: string | undefined): void;
 }
 
 export class PanelTabs {
@@ -245,6 +246,9 @@ export class PanelTabs {
         }
         this.currentTab = id;
         this.lastTab = id;
+        if (previousId !== id) {
+            this.host.notifyTabChange?.(id, previousId);
+        }
         const shouldAnimate = Boolean(options.animate) && !this.prefersReducedMotion(root.ownerDocument);
         if (
             shouldAnimate &&
@@ -268,10 +272,14 @@ export class PanelTabs {
             return;
         }
         this.clearEnterAnimation();
+        const previousId = this.currentTab;
         this.tabTouched = true;
         this.applyTabFocus(root, id);
         this.currentTab = id;
         this.lastTab = id;
+        if (previousId !== id) {
+            this.host.notifyTabChange?.(id, previousId);
+        }
         this.revealTab(id, {smooth: true, center: true});
     }
 

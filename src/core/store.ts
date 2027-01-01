@@ -77,6 +77,35 @@ export const normalizeConfig = (
         if (field.kind === "button" || field.kind === "note") {
             continue;
         }
+        if (field.kind === "custom") {
+            if (field.default === undefined && !field.normalize) {
+                continue;
+            }
+            const value = source[field.key];
+            if (typeof value === "undefined") {
+                if (field.default !== undefined) {
+                    result[field.key] = field.default;
+                }
+                continue;
+            }
+            if (field.normalize) {
+                try {
+                    result[field.key] = field.normalize(value);
+                } catch (error) {
+                    warn?.(
+                        `"${field.key}" normalize() failed: ${
+                            error instanceof Error ? error.message : String(error)
+                        }, falling back to default`,
+                    );
+                    if (field.default !== undefined) {
+                        result[field.key] = field.default;
+                    }
+                }
+            } else {
+                result[field.key] = value;
+            }
+            continue;
+        }
         const value = source[field.key];
         if (typeof value === "undefined") {
             result[field.key] = field.default;

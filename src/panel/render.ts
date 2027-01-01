@@ -3,10 +3,13 @@
  */
 import {unavailableReasons} from "../core/availability";
 import {resolveInlineField} from "../core/collapse-store";
+import type {ErrorReporter} from "../core/error";
 import {isMobileFrontend} from "../core/frontend";
 import {isReadonlyHost} from "../core/storage-io";
 import {defaultConfig} from "../core/store";
 import type {
+    CustomFieldHandle,
+    CustomFieldRenderContext,
     ItemConfig,
     NormalizedSettingsItem,
     PanelActionContext,
@@ -22,6 +25,7 @@ import {
     actionButtonHtml,
     buttonRowHtml,
     categoryEmptyHtml,
+    customRowHtml,
     escapeHtml,
     markLastChildRow,
     noteBodyHtml,
@@ -49,8 +53,10 @@ import {
     markCollapsedChildRows,
     markLastRow,
     markUnavailableRows,
+    parseBindKey,
     SINGLE_PAGE_PANE_ID,
     tagRows,
+    UNAVAILABLE_ATTR,
     UNAVAILABLE_PANE_ID,
 } from "./rows";
 
@@ -64,6 +70,7 @@ export interface PanelRenderHost {
     readonly root: HTMLElement | undefined;
     readonly classes: PanelClasses;
     readonly logger: PanelLogger;
+    readonly reporter: ErrorReporter;
     readonly store: SettingsStoreAdapter;
     readonly categories: readonly PanelCategory[];
     readonly hasCategories: boolean;
@@ -74,20 +81,155 @@ export interface PanelRenderHost {
     isFlatEffective(): boolean;
     isMobileNewTabBarEnabled(): boolean;
     isTextSelectionDisabled(): boolean;
+    isFrozen(): boolean;
     visibleItemsAll(): NormalizedSettingsItem[];
     visibleItems(category: string): NormalizedSettingsItem[];
     unavailableItemsAll(): NormalizedSettingsItem[];
     unavailableItems(category: string): NormalizedSettingsItem[];
     unavailableConfigOf(item: NormalizedSettingsItem): ItemConfig | undefined;
+    actionContext(itemId: string): PanelActionContext;
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string;
+    updateItemConfig(itemId: string, patch: ItemConfig): Promise<void>;
     bindPanel(panel: HTMLElement, full: boolean): void;
 }
 
+interface MountedCustomField {
+    item: NormalizedSettingsItem;
+    field: Extract<SettingField, {kind: "custom";}>;
+    container: HTMLElement;
+    row: HTMLElement;
+    disabled: boolean;
+    isChild: boolean;
+    handle?: CustomFieldHandle;
+}
+
+const isDomNode = (value: unknown): value is Node =>
+    typeof value === "object" && value !== null && "nodeType" in value &&
+    typeof (value as {nodeType: unknown;}).nodeType === "number";
+
 export class PanelRender {
+    private mountedCustomFields: MountedCustomField[] = [];
+
     constructor(
         private readonly host: PanelRenderHost,
         private readonly collapse: PanelCollapse,
     ) {}
+
+    disposeCustomFields(): void {
+        const mounted = this.mountedCustomFields.splice(0);
+        mounted.forEach((entry) => {
+            const destroy = entry.handle?.destroy;
+            if (destroy) {
+                this.host.reporter.guardSilent(`custom.${entry.item.id}.${entry.field.key}.destroy`, destroy);
+            }
+        });
+    }
+
+    syncCustomFields(itemId: string, config: ItemConfig): void {
+        for (const entry of this.mountedCustomFields) {
+            if (entry.item.id !== itemId || !entry.handle?.update || !entry.container.isConnected) {
+                continue;
+            }
+            const context = this.buildCustomContext(entry, config);
+            this.host.reporter.guardSilent(
+                `custom.${entry.item.id}.${entry.field.key}.update`,
+                () => entry.handle?.update?.(context),
+            );
+        }
+    }
+
+    private buildCustomContext(
+        entry: Omit<MountedCustomField, "handle">,
+        config: ItemConfig,
+    ): CustomFieldRenderContext {
+        const snapshot = {...config};
+        const {item, field, container, row, disabled, isChild} = entry;
+        return {
+            container,
+            row,
+            itemId: item.id,
+            key: field.key,
+            value: snapshot[field.key],
+            config: snapshot,
+            disabled,
+            isChild,
+            ownerDocument: container.ownerDocument,
+            actionContext: this.host.actionContext(item.id),
+            setValue: async (value: unknown) => {
+                if (disabled || this.host.isFrozen()) {
+                    return;
+                }
+                await this.host.updateItemConfig(item.id, {[field.key]: value});
+            },
+            patchConfig: async (patch: ItemConfig) => {
+                if (disabled || this.host.isFrozen()) {
+                    return;
+                }
+                await this.host.updateItemConfig(item.id, patch);
+            },
+        };
+    }
+
+    private mountCustomFields(panel: HTMLElement, readonly: boolean): void {
+        const slots = panel.querySelectorAll<HTMLElement>("[data-psp-custom-slot]");
+        if (slots.length === 0) {
+            return;
+        }
+        const visibleMap = new Map(this.host.visibleItemsAll().map((item) => [item.id, item]));
+        const unavailableMap = new Map(this.host.unavailableItemsAll().map((item) => [item.id, item]));
+        const c = this.host.classes;
+
+        slots.forEach((slot) => {
+            const encoded = slot.dataset.pspCustomSlot;
+            if (!encoded) {
+                return;
+            }
+            const row = slot.closest<HTMLElement>(".config-item");
+            if (!row) {
+                return;
+            }
+            const [itemId, key] = parseBindKey(encoded);
+            const isUnavailable = row.hasAttribute(UNAVAILABLE_ATTR);
+            const item = isUnavailable ? unavailableMap.get(itemId) : visibleMap.get(itemId);
+            const field = item?.settings.find(
+                (entry): entry is Extract<SettingField, {kind: "custom";}> =>
+                    entry.kind === "custom" && entry.key === key,
+            );
+            if (!item || !field) {
+                return;
+            }
+            const disabled = readonly || isUnavailable;
+            const isChild = row.classList.contains(c.child);
+            const config = isUnavailable ? this.unavailableConfigOf(item) : this.host.store.get(item.id);
+            const entry: MountedCustomField = {
+                item,
+                field,
+                container: slot,
+                row,
+                disabled,
+                isChild,
+            };
+            const context = this.buildCustomContext(entry, config);
+            try {
+                const result = field.render(context);
+                if (typeof result === "function") {
+                    entry.handle = {destroy: result};
+                } else if (isDomNode(result)) {
+                    slot.append(result);
+                } else if (typeof result === "object" && result !== null) {
+                    entry.handle = result;
+                }
+            } catch (error) {
+                this.host.reporter.report(
+                    `custom.${item.id}.${field.key}.render`,
+                    error,
+                    false,
+                    panel.ownerDocument,
+                );
+            }
+            this.mountedCustomFields.push(entry);
+        });
+    }
 
     render(): string | undefined {
         const c = this.host.classes;
@@ -95,6 +237,7 @@ export class PanelRender {
         if (!panel) {
             return undefined;
         }
+        this.disposeCustomFields();
         const readonly = this.host.readonlyGuard && isReadonlyHost();
         const mobile = isMobileFrontend();
         const showUnavailable = this.host.isShowUnavailable();
@@ -120,14 +263,16 @@ export class PanelRender {
             }
             const rows: string[] = [];
             visible.forEach((item) => {
-                rows.push(tagRows(this.itemBlockHtml(item, this.host.store.get(item.id), readonly, []), item.id));
+                rows.push(
+                    tagRows(this.itemBlockHtml(item, this.host.store.get(item.id), readonly, []), item.id, item.className),
+                );
             });
             if (visible.length === 0) {
                 rows.push(categoryEmptyHtml(c, this.host.t("panel.categoryEmpty"), showUnavailable));
             }
             const unavailableRows = unavailable.map((item) =>
                 markUnavailableRows(
-                    tagRows(this.unavailableBlockHtml(item, this.unavailableConfigOf(item)), item.id),
+                    tagRows(this.unavailableBlockHtml(item, this.unavailableConfigOf(item)), item.id, item.className),
                     c,
                     !showUnavailable,
                 )
@@ -145,14 +290,24 @@ export class PanelRender {
                 }
                 const rows: string[] = [];
                 visible.forEach((item) => {
-                    rows.push(tagRows(this.itemBlockHtml(item, this.host.store.get(item.id), readonly, []), item.id));
+                    rows.push(
+                        tagRows(
+                            this.itemBlockHtml(item, this.host.store.get(item.id), readonly, []),
+                            item.id,
+                            item.className,
+                        ),
+                    );
                 });
                 if (visible.length === 0) {
                     rows.push(categoryEmptyHtml(c, this.host.t("panel.categoryEmpty"), showUnavailable));
                 }
                 const unavailableRows = unavailable.map((item) =>
                     markUnavailableRows(
-                        tagRows(this.unavailableBlockHtml(item, this.unavailableConfigOf(item)), item.id),
+                        tagRows(
+                            this.unavailableBlockHtml(item, this.unavailableConfigOf(item)),
+                            item.id,
+                            item.className,
+                        ),
                         c,
                         !showUnavailable,
                     )
@@ -166,12 +321,14 @@ export class PanelRender {
                     label,
                     icon: category.icon,
                     iconSvg: category.iconSvg,
+                    className: category.className,
                 });
                 panes.push(tabPaneHtml(
                     c,
                     category.id,
                     searchGroupHtml(c, category.id, label, !flat) + body,
                     flat || tabs.length === 1,
+                    category.className,
                 ));
             });
             if (tabs.length === 0) {
@@ -185,7 +342,7 @@ export class PanelRender {
         if (unavailableAll.length > 0) {
             const rows = unavailableAll.map((item) =>
                 markUnavailableRows(
-                    tagRows(this.unavailableBlockHtml(item, this.unavailableConfigOf(item)), item.id),
+                    tagRows(this.unavailableBlockHtml(item, this.unavailableConfigOf(item)), item.id, item.className),
                     c,
                     !showUnavailable,
                 )
@@ -221,6 +378,7 @@ export class PanelRender {
                 tabSideHtml(c, itemsHtml) + tabViewsHtml(c, search, panes.join(""), empty);
         }
 
+        this.mountCustomFields(panel, readonly);
         this.host.bindPanel(panel, true);
         this.host.logger.info(`panel rendered`, {
             layout: hideTabs ? "flat" : "tabs",
@@ -359,6 +517,7 @@ export class PanelRender {
                     field.description ? this.host.t(field.description) : "",
                     disabled,
                     isChild,
+                    field.className,
                 );
             case "select":
                 return selectRowHtml(
@@ -370,6 +529,7 @@ export class PanelRender {
                     field.description ? this.host.t(field.description) : "",
                     disabled,
                     isChild,
+                    field.className,
                 );
             case "note":
                 return noteRowHtml(
@@ -392,6 +552,7 @@ export class PanelRender {
                         )
                         .join(""),
                     isChild,
+                    field.className,
                 );
             case "button":
                 return buttonRowHtml(
@@ -407,6 +568,7 @@ export class PanelRender {
                         icon: field.icon,
                         iconSvg: field.iconSvg,
                         isChild,
+                        rowClassName: field.className,
                     },
                 );
             case "number":
@@ -423,6 +585,7 @@ export class PanelRender {
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         isChild,
+                        className: field.className,
                     },
                 );
             case "text":
@@ -436,6 +599,7 @@ export class PanelRender {
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         isChild,
+                        className: field.className,
                     },
                 );
             case "textarea":
@@ -450,8 +614,17 @@ export class PanelRender {
                         disabled,
                         rows: field.rows,
                         isChild,
+                        className: field.className,
                     },
                 );
+            case "custom":
+                return customRowHtml(c, bindKey(item.id, field.key), {
+                    title: field.title ? this.host.t(field.title) : "",
+                    description: field.description ? this.host.t(field.description) : "",
+                    layout: field.layout ?? "row",
+                    isChild,
+                    className: field.className,
+                });
         }
     }
 }

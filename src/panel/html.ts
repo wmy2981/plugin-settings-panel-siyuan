@@ -16,11 +16,17 @@ const HTML_ESCAPE_PATTERN = /[&"'<>]/g;
 export const escapeHtml = (value: string): string =>
     value.replace(HTML_ESCAPE_PATTERN, (char) => HTML_ESCAPES[char]);
 
+const extraClass = (className?: string): string => {
+    const trimmed = className?.trim();
+    return trimmed ? ` ${escapeHtml(trimmed)}` : "";
+};
+
 export interface RenderedTab {
     id: string;
     label: string;
     icon?: string;
     iconSvg?: string;
+    className?: string;
 }
 
 export interface TabBarArrowLabels {
@@ -107,22 +113,29 @@ const tabIconHtml = (c: PanelClasses, tab: RenderedTab, mobile: boolean): string
 };
 
 export const tabItemHtml = (c: PanelClasses, tab: RenderedTab, active: boolean, mobile: boolean): string => {
+    const extra = extraClass(tab.className);
     if (mobile) {
-        return `<div class="${c.tab} item${active ? " item--focus" : ""}"
+        return `<div class="${c.tab} item${active ? " item--focus" : ""}${extra}"
     data-psp-tab="${escapeHtml(tab.id)}" role="tab" tabindex="0"${active ? ' aria-selected="true"' : ""}>
     ${tabIconHtml(c, tab, true)}
     <span class="item__text">${escapeHtml(tab.label)}</span>
 </div>`;
     }
-    return `<li class="b3-list-item ${c.tab}${active ? " b3-list-item--focus" : ""}"
+    return `<li class="b3-list-item ${c.tab}${active ? " b3-list-item--focus" : ""}${extra}"
     data-psp-tab="${escapeHtml(tab.id)}" role="tab" tabindex="0"${active ? ' aria-selected="true"' : ""}>
     ${tabIconHtml(c, tab, false)}
     <span class="b3-list-item__text">${escapeHtml(tab.label)}</span>
 </li>`;
 };
 
-export const tabPaneHtml = (c: PanelClasses, id: string, bodyHtml: string, active: boolean): string =>
-    `<div class="${c.view}${active ? "" : " fn__none"}" data-psp-tab-panel="${escapeHtml(id)}" role="tabpanel">
+export const tabPaneHtml = (
+    c: PanelClasses,
+    id: string,
+    bodyHtml: string,
+    active: boolean,
+    className?: string,
+): string =>
+    `<div class="${c.view}${active ? "" : " fn__none"}${extraClass(className)}" data-psp-tab-panel="${escapeHtml(id)}" role="tabpanel">
     <div class="config-items">${bodyHtml}</div>
 </div>`;
 
@@ -229,8 +242,9 @@ export const switchRowHtml = (
     description?: string,
     disabled = false,
     isChild = true,
+    className?: string,
 ): string =>
-    `<label class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.interactiveRow}" data-psp-row="${
+    `<label class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.interactiveRow}${extraClass(className)}" data-psp-row="${
         escapeHtml(key)
     }">
     ${mainHtml(title, description)}
@@ -247,8 +261,9 @@ export const selectRowHtml = (
     description?: string,
     disabled = false,
     isChild = true,
+    className?: string,
 ): string =>
-    `<div class="fn__flex b3-label config-item${childCls(c, isChild)}" data-psp-row="${escapeHtml(key)}">
+    `<div class="fn__flex b3-label config-item${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
     ${mainHtml(title, description)}
     <span class="fn__space"></span>
     ${selectControlHtml(key, options, current, disabled)}
@@ -267,6 +282,7 @@ export const numberRowHtml = (
         description?: string;
         disabled?: boolean;
         isChild?: boolean;
+        className?: string;
     } = {},
 ): string => {
     const input = `<input class="b3-text-field ${options.unit ? "fn__flex-1" : "fn__flex-center fn__size200"}"
@@ -279,7 +295,7 @@ export const numberRowHtml = (
             escapeHtml(options.unit)
         }</span></div>` :
         input;
-    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}" data-psp-row="${
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${
         escapeHtml(key)
     }">
     ${mainHtml(title, options.description)}
@@ -293,9 +309,9 @@ export const textRowHtml = (
     key: string,
     title: string,
     value: string,
-    options: {placeholder?: string; description?: string; disabled?: boolean; isChild?: boolean;} = {},
+    options: {placeholder?: string; description?: string; disabled?: boolean; isChild?: boolean; className?: string;} = {},
 ): string =>
-    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}" data-psp-row="${
+    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${
         escapeHtml(key)
     }">
     ${mainHtml(title, options.description)}
@@ -311,9 +327,16 @@ export const textareaRowHtml = (
     key: string,
     title: string,
     value: string,
-    options: {placeholder?: string; description?: string; disabled?: boolean; rows?: number; isChild?: boolean;} = {},
+    options: {
+        placeholder?: string;
+        description?: string;
+        disabled?: boolean;
+        rows?: number;
+        isChild?: boolean;
+        className?: string;
+    } = {},
 ): string =>
-    `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}" data-psp-row="${
+    `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${
         escapeHtml(key)
     }">
     ${mainHtml(title, options.description)}
@@ -347,7 +370,7 @@ export const buttonRowHtml = (
     key: string,
     title: string,
     label: string,
-    options: ActionButtonOptions & {description?: string; isChild?: boolean;} = {},
+    options: ActionButtonOptions & {description?: string; isChild?: boolean; rowClassName?: string;} = {},
 ): string => {
     const button = options.appearance === "block" ?
         actionButtonHtml(key, label, {...options, className: "fn__block"}) :
@@ -355,7 +378,7 @@ export const buttonRowHtml = (
     const control = options.appearance === "block" ?
         `<div class="fn__flex-center fn__size200">${button}</div>` :
         button;
-    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}" data-psp-row="${
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.rowClassName)}" data-psp-row="${
         escapeHtml(key)
     }">
     ${mainHtml(title, options.description)}
@@ -389,9 +412,35 @@ export const noteRowHtml = (
     bodyHtml: string,
     actionsHtml = "",
     isChild = true,
+    className?: string,
 ): string =>
-    `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}" data-psp-row="${escapeHtml(key)}">
+    `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
     <div class="${c.noteBody}">${bodyHtml}</div>${
         actionsHtml ? `<div class="${c.noteActions}">${actionsHtml}</div>` : ""
     }
 </div>`;
+
+export const customRowHtml = (
+    c: PanelClasses,
+    key: string,
+    options: {
+        title?: string;
+        description?: string;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+    } = {},
+): string => {
+    const escapedKey = escapeHtml(key);
+    const extra = extraClass(options.className);
+    if (options.layout === "block") {
+        return `<div class="b3-label config-item ${c.customRow} ${c.customBlock}${childCls(c, options.isChild !== false)}${extra}" data-psp-row="${escapedKey}" data-psp-custom="${escapedKey}">
+    <div class="${c.customSlot}" data-psp-custom-slot="${escapedKey}"></div>
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item ${c.customRow}${childCls(c, options.isChild !== false)}${extra}" data-psp-row="${escapedKey}" data-psp-custom="${escapedKey}">
+    ${mainHtml(options.title ?? "", options.description)}
+    <span class="fn__space"></span>
+    <div class="${c.customSlot}" data-psp-custom-slot="${escapedKey}"></div>
+</div>`;
+};

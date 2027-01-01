@@ -54,6 +54,7 @@ import {
     type PanelCategory,
     type PanelDesktopLayoutOptions,
     type PanelLayoutMode,
+    type PanelLifecycleContext,
     type PanelLogger,
     type SettingField,
     type SettingsItemInput,
@@ -100,6 +101,11 @@ const ensureRegion = (parent: HTMLElement, className: string): HTMLElement => {
     return element;
 };
 
+const SAFE_CSS_VAR_PATTERN = /^--[a-zA-Z0-9_-]+$/;
+
+const splitClassTokens = (raw?: string): string[] =>
+    (raw ?? "").trim().split(/\s+/).filter(Boolean);
+
 interface ResolvedConfig {
     title?: string;
     hideSingleTab: boolean;
@@ -127,8 +133,15 @@ interface ResolvedConfig {
     preheatLayer: boolean;
     injectCss: boolean;
     customCss: string;
+    styleVars: Record<string, string>;
+    styleClassName: string;
+    dialogClassName: string;
     disableTextSelection: boolean;
     onChange?: (itemId: string, config: ItemConfig) => void;
+    onOpen?: (context: PanelLifecycleContext) => void;
+    onClose?: () => void;
+    onRender?: (context: PanelLifecycleContext) => void;
+    onTabChange?: (tabId: string, previousTabId: string | undefined) => void;
 }
 
 const resolveSearchShortcuts = (
@@ -191,8 +204,15 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
         preheatLayer: options.preheatLayer !== false,
         injectCss: options.style?.injectCss !== false,
         customCss: options.style?.customCss ?? "",
+        styleVars: options.style?.vars ? {...options.style.vars} : {},
+        styleClassName: options.style?.className ?? "",
+        dialogClassName: options.style?.dialogClassName ?? "",
         disableTextSelection: options.disableTextSelection === true,
         onChange: options.onChange,
+        onOpen: options.onOpen,
+        onClose: options.onClose,
+        onRender: options.onRender,
+        onTabChange: options.onTabChange,
     };
 };
 
@@ -221,6 +241,9 @@ export class SettingsPanel {
     private collapseModeUnsubscribe?: () => void;
     private showGeneration = 0;
     private pendingMessages: {text: string; timeout?: number; type?: MessageType;}[] = [];
+    private appliedStyleVars: string[] = [];
+    private appliedPanelClasses: string[] = [];
+    private appliedDialogClasses: string[] = [];
 
     private readonly layoutManager: PanelLayout;
     private readonly edits: PanelEdits;
@@ -277,6 +300,11 @@ export class SettingsPanel {
 
     get root(): HTMLElement | undefined {
         return this.dialog?.element;
+    }
+
+    /** 当前面板根元素（`.${classes.root}`），未打开时返回 `undefined`。 */
+    get panelElement(): HTMLElement | undefined {
+        return this.dialog?.element.querySelector<HTMLElement>(`.${this.classes.root}`) ?? undefined;
     }
 
     get currentTab(): string | undefined {
@@ -418,8 +446,22 @@ export class SettingsPanel {
         return this.renderer.selectOptionsOf(field);
     }
 
+    actionContext(itemId: string): PanelActionContext {
+        return this.actions.actionContext(itemId);
+    }
+
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string {
         return this.actions.actionLabel(label, itemId);
+    }
+
+    async updateItemConfig(itemId: string, patch: ItemConfig): Promise<void> {
+        await this.store.patch(itemId, patch);
+        this.edits.syncControls(itemId);
+        this.notifyChange(itemId, {...this.store.get(itemId)});
+    }
+
+    syncCustomFields(itemId: string, config: ItemConfig): void {
+        this.renderer.syncCustomFields(itemId, config);
     }
 
     isItemCollapsedInDom(itemId: string): boolean {
@@ -462,6 +504,18 @@ export class SettingsPanel {
 
     notifyChange(itemId: string, config: ItemConfig): void {
         this.config.onChange?.(itemId, config);
+    }
+
+    notifyTabChange(tabId: string, previousTabId: string | undefined): void {
+        const handler = this.config.onTabChange;
+        if (handler) {
+            this.reporter.guardSilent("panel.onTabChange", () => handler(tabId, previousTabId));
+        }
+    }
+
+    /** 立即冲刷待写输入并重绘已打开的面板（便于扩展或自定义控件主动刷新）。 */
+    refresh(): void {
+        this.applyPanelLayout();
     }
 
     /** 登记包含「全部折叠 / 全部展开」按钮的条目 id（供内置设置项工厂调用）。 */
@@ -770,6 +824,18 @@ export class SettingsPanel {
                 this.config.customCss = patch.style.customCss;
                 needCssRefresh = true;
             }
+            if (patch.style.vars !== undefined) {
+                this.config.styleVars = {...patch.style.vars};
+            }
+            if (patch.style.className !== undefined) {
+                this.config.styleClassName = patch.style.className;
+            }
+            if (patch.style.dialogClassName !== undefined) {
+                this.config.dialogClassName = patch.style.dialogClassName;
+            }
+            if (this.dialog) {
+                this.applyCustomStyles();
+            }
         }
         if (patch.disableTextSelection !== undefined) {
             this.setDisableTextSelection(patch.disableTextSelection);
@@ -779,6 +845,18 @@ export class SettingsPanel {
         }
         if (patch.onChange !== undefined) {
             this.config.onChange = patch.onChange;
+        }
+        if (patch.onOpen !== undefined) {
+            this.config.onOpen = patch.onOpen;
+        }
+        if (patch.onClose !== undefined) {
+            this.config.onClose = patch.onClose;
+        }
+        if (patch.onRender !== undefined) {
+            this.config.onRender = patch.onRender;
+        }
+        if (patch.onTabChange !== undefined) {
+            this.config.onTabChange = patch.onTabChange;
         }
         if (needCssRefresh && this.dialog && this.config.injectCss) {
             ensurePanelCss(
@@ -827,9 +905,13 @@ export class SettingsPanel {
             destroyCallback: () => {
                 void this.edits.flushPending();
                 void this.tabs.saveTab(generation);
+                this.renderer.disposeCustomFields();
                 this.setting = undefined;
                 this.dialog = undefined;
                 this.pendingMessages = [];
+                this.appliedStyleVars = [];
+                this.appliedPanelClasses = [];
+                this.appliedDialogClasses = [];
                 this.edits.reset();
                 this.layoutManager.stopViewportWatch();
                 this.swipe.dispose();
@@ -841,6 +923,10 @@ export class SettingsPanel {
                 this.collapseModeUnsubscribe?.();
                 this.collapseModeUnsubscribe = undefined;
                 this.collapse.clearAllCollapseAnimations();
+                const onClose = this.config.onClose;
+                if (onClose) {
+                    this.reporter.guardSilent("panel.onClose", () => onClose());
+                }
             },
         });
         this.setting = setting;
@@ -957,6 +1043,7 @@ export class SettingsPanel {
             this.layoutManager.applyDesktopLayout();
         }
 
+        this.applyCustomStyles();
         this.render();
         this.hideActionBar();
 
@@ -983,6 +1070,13 @@ export class SettingsPanel {
         queued.forEach((item) => {
             showMessageInDocument(ownerDoc, item.text, item.timeout, item.type);
         });
+        const onOpen = this.config.onOpen;
+        if (onOpen) {
+            const context = this.buildLifecycleContext();
+            if (context) {
+                this.reporter.guardSilent("panel.onOpen", () => onOpen(context));
+            }
+        }
     }
 
     close(): void {
@@ -996,6 +1090,7 @@ export class SettingsPanel {
 
     dispose(): void {
         this.disposed = true;
+        this.renderer.disposeCustomFields();
         this.close();
         this.swipe.dispose();
         this.collapse.clearAllCollapseAnimations();
@@ -1009,8 +1104,75 @@ export class SettingsPanel {
 
     // ------------------------------------------------------------ 渲染与同步
 
+    private buildLifecycleContext(): PanelLifecycleContext | undefined {
+        const dialogElement = this.dialog?.element;
+        const panel = this.panelElement;
+        if (!dialogElement || !panel) {
+            return undefined;
+        }
+        return {
+            panel,
+            dialogElement,
+            ownerDocument: dialogElement.ownerDocument,
+            classes: this.classes,
+            scopeId: this.scopeId,
+            isMobile: isMobileFrontend(),
+            isFlat: this.isFlatEffective(),
+            currentTab: this.tabs.current,
+        };
+    }
+
+    private applyCustomStyles(): void {
+        const dialogElement = this.dialog?.element;
+        const panel = this.panelElement;
+        if (!dialogElement || !panel) {
+            return;
+        }
+        for (const name of this.appliedStyleVars) {
+            panel.style.removeProperty(name);
+        }
+        const nextVars: string[] = [];
+        for (const [name, value] of Object.entries(this.config.styleVars)) {
+            if (!SAFE_CSS_VAR_PATTERN.test(name) || typeof value !== "string") {
+                continue;
+            }
+            panel.style.setProperty(name, value);
+            nextVars.push(name);
+        }
+        this.appliedStyleVars = nextVars;
+
+        for (const cls of this.appliedPanelClasses) {
+            panel.classList.remove(cls);
+        }
+        const nextPanelClasses = splitClassTokens(this.config.styleClassName);
+        if (nextPanelClasses.length > 0) {
+            panel.classList.add(...nextPanelClasses);
+        }
+        this.appliedPanelClasses = nextPanelClasses;
+
+        const container = dialogElement.querySelector<HTMLElement>(".b3-dialog__container");
+        if (container) {
+            for (const cls of this.appliedDialogClasses) {
+                container.classList.remove(cls);
+            }
+            const nextDialogClasses = splitClassTokens(this.config.dialogClassName);
+            if (nextDialogClasses.length > 0) {
+                container.classList.add(...nextDialogClasses);
+            }
+            this.appliedDialogClasses = nextDialogClasses;
+        }
+    }
+
     private render(): void {
         this.tabs.setCurrent(this.renderer.render());
+        this.applyCustomStyles();
+        const onRender = this.config.onRender;
+        if (onRender) {
+            const context = this.buildLifecycleContext();
+            if (context) {
+                this.reporter.guardSilent("panel.onRender", () => onRender(context));
+            }
+        }
     }
 
     bindPanel(panel: HTMLElement, full: boolean): void {

@@ -26,6 +26,7 @@ export interface PanelEditsHost {
     isItemCollapsedInDom(itemId: string): boolean;
     setItemCollapse(itemId: string, collapsed: boolean): void;
     notifyChange(itemId: string, config: ItemConfig): void;
+    syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
 export class PanelEdits {
@@ -259,5 +260,6 @@ export class PanelEdits {
                 }
             }
         });
+        this.host.syncCustomFields?.(itemId, config);
     }
 }

@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 7 Field Kinds
+## 4. Item Models & All 8 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 7 Field Kinds
+### 4.2 Examples for All 8 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -230,6 +230,31 @@ const allFields: SettingField[] = [
             },
         ],
     },
+    // 8. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    {
+        kind: "custom",
+        key: "accentColor",
+        title: "Accent Color",
+        description: "Pick a custom accent color",
+        default: "#3575f0",
+        normalize: (raw) => (typeof raw === "string" && /^#[0-9a-f]{6}$/i.test(raw) ? raw : "#3575f0"),
+        searchText: "theme color palette",
+        render: (ctx) => {
+            const input = ctx.ownerDocument.createElement("input");
+            input.type = "color";
+            input.value = String(ctx.value ?? "#3575f0");
+            input.disabled = ctx.disabled;
+            const onInput = () => void ctx.setValue(input.value);
+            input.addEventListener("input", onInput);
+            ctx.container.append(input);
+            return {
+                update: (next) => {
+                    input.value = String(next.value ?? "#3575f0");
+                },
+                destroy: () => input.removeEventListener("input", onInput),
+            };
+        },
+    },
 ];
 ```
 
@@ -274,9 +299,10 @@ defineGroupItem({
 | `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | Input debounce delay and readonly/publish mode protection |
 | `preheatLayer` | `true` | Preheat GPU layer before dialog entry to prevent mobile flicker |
 | `i18n` | Auto-matched from `window.siyuan.config.lang` | `{ locale, resolver, messages }` locale override, custom resolver, and partial message overrides |
-| `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, and extra custom CSS |
+| `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, `--psp-*` CSS variable overrides, extra CSS, and custom root/dialog classes |
 | `disableTextSelection` | `false` | Disable accidental text selection inside the panel (inputs, textareas, and editable fields stay selectable) |
 | `logger` / `onError` / `onChange` | — | Custom instance-scoped logger (plugins manage verbose logging themselves; errors still log by default), error callback, and persisted change hook |
+| `onOpen` / `onClose` / `onRender` / `onTabChange` | — | Lifecycle & extension hooks invoked when the panel opens, closes, finishes rendering, or switches tabs |
 
 ### 5.2 Live Runtime Hot-Update Methods
 
