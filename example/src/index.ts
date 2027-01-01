@@ -171,6 +171,35 @@ export default class SettingsPanelDemoPlugin extends Plugin {
 
     private createDemoItems(): SettingsItemInput[] {
         return [
+            // 9. Rich text note with Callout, placeholders, and external link action
+            defineFieldItem({
+                id: "about-demo",
+                category: "basic",
+                field: {
+                    kind: "note",
+                    key: "about",
+                    text: "aboutNoteText",
+                    values: {
+                        version: PLUGIN_VERSION,
+                        repo: REPO_URL,
+                    },
+                    labels: {
+                        repo: "wmy2981/plugin-settings-panel-siyuan",
+                    },
+                    actions: [
+                        {
+                            key: "openRepo",
+                            label: "aboutOpenRepo",
+                            appearance: "block",
+                            tone: "primary",
+                            icon: "iconGithub",
+                            onClick: () => {
+                                openExternalLink(REPO_URL);
+                            },
+                        },
+                    ],
+                },
+            }),
             // 1. Basic controls (group item: switch hoisted to main row + text, number, textarea, select)
             defineGroupItem({
                 id: "status-banner",
@@ -673,35 +702,6 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                 ],
             }),
 
-            // 9. Rich text note with Callout, placeholders, and external link action
-            defineFieldItem({
-                id: "about-demo",
-                category: "advanced",
-                field: {
-                    kind: "note",
-                    key: "about",
-                    text: "aboutNoteText",
-                    values: {
-                        version: PLUGIN_VERSION,
-                        repo: REPO_URL,
-                    },
-                    labels: {
-                        repo: "wmy2981/plugin-settings-panel-siyuan",
-                    },
-                    actions: [
-                        {
-                            key: "openRepo",
-                            label: "aboutOpenRepo",
-                            appearance: "block",
-                            tone: "primary",
-                            icon: "iconGithub",
-                            onClick: () => {
-                                openExternalLink(REPO_URL);
-                            },
-                        },
-                    ],
-                },
-            }),
         ];
     }
 
