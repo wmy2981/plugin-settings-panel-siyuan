@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - dev
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -57,3 +58,10 @@ jobs:
           pnpm --filter plugin-settings-panel-example run typecheck
           pnpm --filter plugin-settings-panel-example run build
           pnpm --filter plugin-settings-panel-example run verify:package
+
+      - name: Upload example plugin artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: example/package.zip
+          archive: false
+          if-no-files-found: error
