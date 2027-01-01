@@ -102,6 +102,7 @@ export class PanelActions {
     private sliderBlurTimer?: number;
     private sliderBlurView?: Window;
     private cleanupStepperHold?: () => void;
+    private cleanupControls?: () => void;
     private suppressStepperClickBtn?: HTMLButtonElement;
     private readonly activePickers = new Set<{destroy(): void;}>();
 
@@ -117,6 +118,7 @@ export class PanelActions {
     }
 
     dispose(): void {
+        this.unbindControls();
         this.clearSliderPointer();
         this.clearSliderDrag();
         this.suppressSliderMouseUntil = 0;
@@ -455,7 +457,13 @@ export class PanelActions {
         });
     }
 
+    private unbindControls(): void {
+        this.cleanupControls?.();
+        this.cleanupControls = undefined;
+    }
+
     bindControls(scope: HTMLElement): void {
+        this.unbindControls();
         const c = this.host.classes;
         const onPointerDown = (event: Event): void => {
             const target = event.target as Element | null;
@@ -519,10 +527,7 @@ export class PanelActions {
             const touch = event.touches[0];
             this.startSliderDrag(sliderWrap, slider, "touch", touch.clientX, touch.clientY, touch.identifier);
         };
-        scope.addEventListener("pointerdown", onPointerDown);
-        scope.addEventListener("mousedown", onPointerDown);
-        scope.addEventListener("touchstart", onTouchStart, {passive: true});
-        scope.addEventListener("input", (event) => {
+        const onInput = (event: Event): void => {
             const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
             const sliderKey = input?.dataset.pspSlider;
             if (input && sliderKey) {
@@ -539,8 +544,8 @@ export class PanelActions {
             if (input && encoded) {
                 this.edits.typeInput(encoded, input.value);
             }
-        });
-        scope.addEventListener("change", (event) => {
+        };
+        const onChange = (event: Event): void => {
             const control = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
             if (!control) {
                 return;
@@ -574,8 +579,8 @@ export class PanelActions {
             if (inputKey) {
                 this.edits.commitInput(inputKey, control.value);
             }
-        });
-        scope.addEventListener("keydown", (event) => {
+        };
+        const onKeyDown = (event: KeyboardEvent): void => {
             if (event.isComposing) {
                 return;
             }
@@ -799,8 +804,8 @@ export class PanelActions {
                 event.stopPropagation();
                 this.collapse.setItemCollapse(itemId, false);
             }
-        });
-        scope.addEventListener("click", (event) => {
+        };
+        const onClick = (event: MouseEvent): void => {
             const target = event.target as Element | null;
             const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
                 | HTMLButtonElement
@@ -1010,7 +1015,23 @@ export class PanelActions {
                     this.host.root?.ownerDocument,
                 );
             }, this.host.root);
-        });
+        };
+        scope.addEventListener("pointerdown", onPointerDown);
+        scope.addEventListener("mousedown", onPointerDown);
+        scope.addEventListener("touchstart", onTouchStart, {passive: true});
+        scope.addEventListener("input", onInput);
+        scope.addEventListener("change", onChange);
+        scope.addEventListener("keydown", onKeyDown);
+        scope.addEventListener("click", onClick);
+        this.cleanupControls = () => {
+            scope.removeEventListener("pointerdown", onPointerDown);
+            scope.removeEventListener("mousedown", onPointerDown);
+            scope.removeEventListener("touchstart", onTouchStart);
+            scope.removeEventListener("input", onInput);
+            scope.removeEventListener("change", onChange);
+            scope.removeEventListener("keydown", onKeyDown);
+            scope.removeEventListener("click", onClick);
+        };
     }
 
     actionLabel(
