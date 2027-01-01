@@ -1,0 +1,139 @@
+name: Release
+
+# 推送 v* 语义化版本标签时触发自动校验、OIDC 免令牌发布 npm（附带 Provenance）并创建 GitHub Release。
+# 也支持在对应 tag 上通过 workflow_dispatch 手动重跑（幂等跳过已发布版本或已创建的 Release）。
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Resolve and verify version
+        id: meta
+        run: |
+          set -euo pipefail
+          pkg_name=$(node -p "require('./package.json').name")
+          pkg_version=$(node -p "require('./package.json').version")
+
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            tag_name="${{ github.ref_name }}"
+          else
+            tag_name="v${pkg_version}"
+            if ! git rev-parse -q --verify "refs/tags/${tag_name}" >/dev/null; then
+              echo "::error::Tag ${tag_name} does not exist. Create and push ${tag_name} first."
+              exit 1
+            fi
+            tag_commit=$(git rev-list -n 1 "${tag_name}")
+            head_commit=$(git rev-parse HEAD)
+            if [ "${tag_commit}" != "${head_commit}" ]; then
+              echo "::error::Tag ${tag_name} (${tag_commit}) does not point to current HEAD (${head_commit})."
+              exit 1
+            fi
+          fi
+
+          if [ "${tag_name}" != "v${pkg_version}" ]; then
+            echo "::error::Tag ${tag_name} does not match package.json version (${pkg_version})."
+            exit 1
+          fi
+
+          prerelease="false"
+          npm_tag="latest"
+          if [[ "${pkg_version}" == *-* ]]; then
+            prerelease="true"
+            pre_id="${pkg_version#*-}"
+            pre_tag="${pre_id%%.*}"
+            if [[ "${pre_tag}" =~ ^[a-zA-Z][a-zA-Z0-9-]*$ ]]; then
+              npm_tag="${pre_tag}"
+            else
+              npm_tag="next"
+            fi
+          fi
+
+          echo "pkg_name=${pkg_name}" >> "$GITHUB_OUTPUT"
+          echo "pkg_version=${pkg_version}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${tag_name}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+          echo "npm_tag=${npm_tag}" >> "$GITHUB_OUTPUT"
+          echo "Verified release target: ${pkg_name}@${pkg_version} (tag: ${tag_name}, dist-tag: ${npm_tag}, prerelease: ${prerelease})"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck source
+        run: pnpm run typecheck
+
+      - name: Typecheck tests
+        run: pnpm run typecheck:test
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Check package exports and types
+        run: pnpm run check:pkg
+
+      - name: Check if version already exists on npm
+        id: npm_check
+        run: |
+          set -euo pipefail
+          pkg="${{ steps.meta.outputs.pkg_name }}@${{ steps.meta.outputs.pkg_version }}"
+          if npm view "${pkg}" version >/dev/null 2>&1; then
+            echo "${pkg} is already published on npm; skipping npm publish."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to npm via OIDC Trusted Publishing
+        if: steps.npm_check.outputs.already_published != 'true'
+        run: |
+          set -euo pipefail
+          node -v
+          npm -v
+          npm publish --provenance --access public --tag "${{ steps.meta.outputs.npm_tag }}" --ignore-scripts
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag_name="${{ steps.meta.outputs.tag_name }}"
+          if gh release view "${tag_name}" >/dev/null 2>&1; then
+            echo "GitHub Release ${tag_name} already exists; skipping."
+            exit 0
+          fi
+          if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
+            gh release create "${tag_name}" --title "${tag_name}" --generate-notes --prerelease
+          else
+            gh release create "${tag_name}" --title "${tag_name}" --generate-notes
+          fi

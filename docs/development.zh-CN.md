@@ -32,7 +32,8 @@ pnpm install
 | `pnpm run typecheck:test` | 对测试代码（`tests/`）执行严格类型检查 |
 | `pnpm test` | 运行全量 Vitest 单元测试（单次退出） |
 | `pnpm run test:watch` | 监听模式运行 Vitest，适合日常开发 |
-| `pnpm run build` | 执行 `vite build`（ESM + CJS + sourcemap）与 `tsc -p tsconfig.build.json --emitDeclarationOnly`（`.d.ts`） |
+| `pnpm run build` | 执行 `vite build`（ESM + CJS + sourcemap）与 `vite build --mode dts`（单文件 `.d.ts` + `.d.cts`） |
+| `pnpm run check:pkg` | 通过 `publint --strict` 与 `attw` 校验导出配置及多模式 TypeScript 类型解析 |
 | `pnpm pack --dry-run` | 预览 npm 发布包内实际包含的文件清单 |
 
 ## 2. Git 分支模型与提交规范
@@ -178,12 +179,13 @@ pnpm run typecheck
 pnpm run typecheck:test
 pnpm test
 pnpm run build
+pnpm run check:pkg
 pnpm pack --dry-run
 ```
 
 检查要点：
 
-1. `dist/index.js`（ESM）、`dist/index.cjs`（CJS）与 `dist/index.d.ts` 均已生成。
+1. `dist/index.js`（ESM）、`dist/index.cjs`（CJS）、`dist/index.d.ts` 与 `dist/index.d.cts` 均已生成，且 `pnpm run check:pkg`（`publint --strict` + `attw`）零警告零错误通过。
 2. `dist/index.js` 与 `dist/index.cjs` 中仍保留对 `"siyuan"` 的外部引用，未将 `siyuan` 打入包内。
 3. `pnpm pack --dry-run` 仅包含 `dist/`、`LICENSE`、`package.json`、`README.md`、`README.zh-CN.md`，无测试文件、源码冗余或临时文件。
 
@@ -197,22 +199,19 @@ pnpm pack --dry-run
 3. 运行目标插件的 `pnpm run typecheck && pnpm run build`，验证 CJS 插件产物能正常打包并保留 `siyuan` 为 external。
 4. 如需在真实思源内核上做端到端验证，务必使用**全新的临时工作空间目录与独立端口**启动隔离内核实例，绝不触碰日常工作空间数据。
 
-## 8. 版本发布全流程（npm）
+## 8. 版本发布全流程（npm & GitHub Actions OIDC 自动发行）
 
-> 未经明确授权不得擅自修改版本号、推送远端或执行 `npm publish`。
+> 未经明确授权不得擅自修改版本号、推送标签或执行发布。
+
+本仓库通过 [`.github/workflows/release.yml`](../.github/workflows/release.yml) 使用 **npm Trusted Publishing（OIDC）** 实现免长期 `NPM_TOKEN` 的自动发行，并自动附带 Sigstore Provenance 溯源证明。
 
 1. 在 `dev` 分支完成全部改动并通过第 7.1 节全部检查，确保 `git status` 工作树干净。
 2. 同步更新 `README.md`、`README.zh-CN.md` 及 `docs/` 中与本次变更相关的说明。
 3. 按 SemVer 规范提升 `package.json` 的 `version`（破坏性变更升 major，向后兼容新功能升 minor，问题修复升 patch）。
-4. 合并 `dev` 到 `main`，在 `main` 上重新执行完整构建与测试：
+4. 合并 `dev` 到 `main` 并推送 `main`。
+5. 为 `main` 对应提交打 `v<version>` Git tag 并推送标签：
    ```bash
-   pnpm install --frozen-lockfile
-   pnpm run typecheck && pnpm run typecheck:test && pnpm test && pnpm run build
-   pnpm pack --dry-run
+   git tag v<version>
+   git push origin v<version>
    ```
-5. 核对 npm 登录态与 scope 权限后发布公开包：
-   ```bash
-   npm whoami
-   pnpm publish --access public
-   ```
-6. 为 `main` 对应提交打 `v<version>` Git tag 并推送分支与标签，按需在 GitHub 创建 Release 说明本次变更。
+6. GitHub Actions 将自动校验 tag 与 `package.json` 版本一致，执行类型检查、单元测试、构建、`publint --strict` 与 `attw` 校验，通过 OIDC 自动发布到 npm（`--provenance --access public`，预发布版本自动匹配对应 dist-tag），并自动生成发行说明创建 GitHub Release。

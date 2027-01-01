@@ -32,7 +32,8 @@ pnpm install
 | `pnpm run typecheck:test` | Run strict TypeScript checking on tests (`tests/`) |
 | `pnpm test` | Run the full Vitest test suite once |
 | `pnpm run test:watch` | Run Vitest in watch mode for active development |
-| `pnpm run build` | Run `vite build` (ESM + CJS + sourcemaps) and `tsc -p tsconfig.build.json --emitDeclarationOnly` (`.d.ts`) |
+| `pnpm run build` | Run `vite build` (ESM + CJS + sourcemaps) and `vite build --mode dts` (bundled `.d.ts` + `.d.cts`) |
+| `pnpm run check:pkg` | Validate package exports and multi-resolution TypeScript types via `publint --strict` and `attw` |
 | `pnpm pack --dry-run` | Preview the exact file list included in the published npm tarball |
 
 ## 2. Git Branching Model & Commit Conventions
@@ -178,12 +179,13 @@ pnpm run typecheck
 pnpm run typecheck:test
 pnpm test
 pnpm run build
+pnpm run check:pkg
 pnpm pack --dry-run
 ```
 
 Verification checklist:
 
-1. `dist/index.js` (ESM), `dist/index.cjs` (CJS), and `dist/index.d.ts` are all generated.
+1. `dist/index.js` (ESM), `dist/index.cjs` (CJS), `dist/index.d.ts`, and `dist/index.d.cts` are all generated, and `pnpm run check:pkg` (`publint --strict` + `attw`) passes with zero warnings or errors.
 2. Both `dist/index.js` and `dist/index.cjs` retain external imports/requires to `"siyuan"` rather than bundling it.
 3. `pnpm pack --dry-run` contains only `dist/`, `LICENSE`, `package.json`, `README.md`, and `README.zh-CN.md`, with no test files, stray sources, or temporary artifacts.
 
@@ -197,22 +199,19 @@ Verification checklist:
 3. Run `pnpm run typecheck && pnpm run build` in the target plugin to verify its CJS bundle compiles cleanly while keeping `siyuan` external.
 4. If end-to-end runtime verification against a live SiYuan kernel is needed, always launch an **isolated kernel instance with a fresh temporary workspace directory and dedicated port**—never touch a personal/daily workspace.
 
-## 8. Release Workflow (npm)
+## 8. Release Workflow (npm & GitHub Actions OIDC)
 
-> Never bump versions, push to remotes, or run `npm publish` without explicit authorization.
+> Never bump versions, push tags, or publish packages without explicit authorization.
+
+Automated publishing is handled by [`.github/workflows/release.yml`](../.github/workflows/release.yml) using **npm Trusted Publishing (OIDC)** with automatic Sigstore provenance attestations (no long-lived `NPM_TOKEN` secret required).
 
 1. Complete all changes on `dev`, pass every check in Section 7.1, and verify a clean `git status`.
 2. Update `README.md`, `README.zh-CN.md`, and relevant documents under `docs/`.
 3. Bump `version` in `package.json` following SemVer (major for breaking changes, minor for backward-compatible features, patch for bug fixes).
-4. Merge `dev` into `main` and re-run the full verification suite on `main`:
+4. Merge `dev` into `main` and push `main`.
+5. Tag the release commit on `main` as `v<version>` and push the tag:
    ```bash
-   pnpm install --frozen-lockfile
-   pnpm run typecheck && pnpm run typecheck:test && pnpm test && pnpm run build
-   pnpm pack --dry-run
+   git tag v<version>
+   git push origin v<version>
    ```
-5. Confirm npm authentication and scope permissions, then publish publicly:
-   ```bash
-   npm whoami
-   pnpm publish --access public
-   ```
-6. Tag the release commit on `main` as `v<version>`, push the branch and tag, and create a GitHub Release summarizing the changes if appropriate.
+6. GitHub Actions automatically verifies that the tag matches `package.json`, runs typecheck, unit tests, build, `publint --strict`, and `attw`, publishes to npm via OIDC (`--provenance --access public`, mapping prerelease versions to matching dist-tags), and creates the GitHub Release with generated release notes.
