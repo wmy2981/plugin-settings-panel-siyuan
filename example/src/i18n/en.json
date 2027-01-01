@@ -24,7 +24,7 @@
   "badgePositionBottomRight": "Bottom right",
   "badgePositionBottomLeft": "Bottom left",
   "badgeChannelsTitle": "Visible In",
-  "badgeChannelsDesc": "Choose where the badge appears. Keep at least `1` option selected.",
+  "badgeChannelsDesc": "Choose where the badge appears. Select any number of options, or clear them all.",
   "badgeChannelDesktop": "Desktop",
   "badgeChannelMobile": "Mobile",
   "badgeChannelDock": "Side Dock",

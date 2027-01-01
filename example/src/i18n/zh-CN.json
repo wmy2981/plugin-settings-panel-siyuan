@@ -24,7 +24,7 @@
   "badgePositionBottomRight": "右下角",
   "badgePositionBottomLeft": "左下角",
   "badgeChannelsTitle": "显示场景",
-  "badgeChannelsDesc": "选择角标在哪些使用场景下显示，至少保留 `1` 个选项。",
+  "badgeChannelsDesc": "选择角标在哪些使用场景下显示，可自由多选，也支持全部取消。",
   "badgeChannelDesktop": "桌面主窗口",
   "badgeChannelMobile": "移动端",
   "badgeChannelDock": "侧边停靠区",
