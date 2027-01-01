@@ -606,7 +606,7 @@ export const colorControlHtml = (
         escapeHtml(value)
     }"${options.disabled ? ' aria-disabled="true"' : ""}>
     ${presetsHtml}
-    <div class="fn__size200" style="position:relative;flex:0 1 auto;min-width:128px;">
+    <div class="fn__size200" data-psp-color-field="1">
         <button class="${c.colorTrigger}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
         options.disabled ? " disabled" : ""
     }>
@@ -737,7 +737,9 @@ export const carouselControlHtml = (
         }</div>` :
         "";
     const controlsHtml = arrowsHtml || dotsHtml ?
-        `<div class="${c.carouselControls}">${dotsHtml}<div style="display:inline-flex;align-items:center;gap:6px;">${arrowsHtml}</div></div>` :
+        `<div class="${c.carouselControls}">${dotsHtml}${
+            arrowsHtml ? `<div data-psp-carousel-nav-group="1">${arrowsHtml}</div>` : ""
+        }</div>` :
         "";
     const autoplayAttr = !options.selectable && options.autoplayMs && options.autoplayMs >= 1000 ?
         ` data-psp-carousel-autoplay="${Math.round(options.autoplayMs)}"` :

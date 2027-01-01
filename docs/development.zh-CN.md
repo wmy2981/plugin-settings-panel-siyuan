@@ -159,7 +159,8 @@ plugin-settings-panel-siyuan/
 
 1. 样式统一在 `src/panel/css.ts` 的 `buildPanelCss()` 中维护。
 2. 每条面板规则必须挂在 `${R}`（即 `.${c.root}[data-psp-scope="${scopeId}"]`）下，确保多插件隔离；涉及窄屏断点一律使用参数 `${narrowBreakpoint}px` 而非写死 `750px`。
-3. 如涉及动效，必须在 `@media (prefers-reduced-motion: reduce)` 中同步关闭。
+3. 遵循统一的思源原生控件样式规范：单行控件高度 `28px`、默认定宽响应 `var(--psp-control-width, 200px)`；主容器圆角 `var(--b3-border-radius, 6px)`、小按钮与高亮统一 `var(--b3-border-radius-s, 4px)`；主控件文字 `14px` / 行高 `20px`（单位/辅助文案与颜色色值代码 `12px`）；外框边框统一 `var(--b3-border-color)`，输入/选择主容器使用思源原生柔光聚焦环，内部小按钮与芯片使用 `2px solid var(--b3-theme-primary)`；禁用态统一 `opacity: .6` 与 `cursor: default`；微交互使用 `var(--psp-transition-fast)`，位移/展开动效使用 `var(--psp-transition-motion)`。
+4. 如涉及动效，必须在 `@media (prefers-reduced-motion: reduce)` 中同步关闭。
 
 ## 6. 测试编写与运行规范
 

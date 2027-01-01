@@ -1804,18 +1804,31 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         await flushMicrotasks();
         expect(store.get("unlimited-chips").tags).toEqual([]);
 
-        // 验证控件高度统一为 28px（滚筒默认单项、芯片、分段滑块、数值滑块、步进器）
+        // 验证控件高度统一为 28px（滚筒默认单项、芯片、分段滑块、数值滑块、步进器）及整体样式规范统一
         const wheel = panel.root!.querySelector<HTMLElement>('[data-psp-wheel="default-wheel::pick"]')!;
         expect(wheel.dataset.pspWheelItemHeight).toBe("28");
         const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
         const css = styleEl.textContent ?? "";
         expect(css).toContain("--psp-segmented-min-height: 24px;");
+        expect(css).toContain("--psp-transition-fast: .15s cubic-bezier(.2, 0, 0, 1);");
+        expect(css).toContain("--psp-transition-motion: .22s cubic-bezier(.22, 1, .36, 1);");
         expect(css).toContain("var(--psp-wheel-item-height, 28px)");
         expect(css).not.toContain("var(--psp-wheel-item-height, 32px)");
         expect(css).not.toMatch(/stepper\s*\{[^}]*height:\s*36px/);
         expect(css).toContain("border: 1px solid var(--b3-border-color);");
         expect(css).not.toMatch(/stepper\s*\{[^}]*box-shadow:\s*inset/);
         expect(css).not.toMatch(/chip\s*\{[^}]*min-height:\s*30px/);
+        expect(css).not.toContain("cursor: not-allowed;");
+        expect(css).not.toContain("font-size: .8125rem;");
+        expect(css).not.toContain("font-size: 13px;");
+        expect(css).not.toContain("font-size: .85em;");
+        expect(css).not.toContain("var(--b3-border-radius-s, 3px)");
+        expect(css).toContain("box-shadow: 0 0 0 1px var(--b3-border-color) inset;");
+        expect(css).toContain(".siyuan-settings-panel__date[aria-disabled=\"true\"]");
+        expect(css).toContain(".siyuan-settings-panel__color[aria-disabled=\"true\"]");
+        expect(css).toContain(".siyuan-settings-panel__slider[aria-disabled=\"true\"]");
+        expect(css).toContain(".siyuan-settings-panel__custom-block::after");
+        expect(css).toContain("[data-psp-color-field]");
 
         panel.dispose();
     });

@@ -159,7 +159,8 @@ plugin-settings-panel-siyuan/
 
 1. All panel CSS is maintained centrally in `buildPanelCss()` inside `src/panel/css.ts`.
 2. Every panel rule must be anchored under `${R}` (`.${c.root}[data-psp-scope="${scopeId}"]`) to preserve multi-plugin isolation; always use the `${narrowBreakpoint}px` parameter instead of hardcoding `750px`.
-3. Disable any newly introduced motion or transition under `@media (prefers-reduced-motion: reduce)`.
+3. Follow the unified SiYuan-aligned control tokens: `28px` single-row height and `var(--psp-control-width, 200px)` default width; `var(--b3-border-radius, 6px)` for primary containers and `var(--b3-border-radius-s, 4px)` for compact buttons/highlights; `14px` / `20px` line-height for primary control text (`12px` for secondary/unit copy and monospace color hex values); `var(--b3-border-color)` borders with SiYuan focus ring on primary input/picker containers and `2px solid var(--b3-theme-primary)` focus outlines on compact buttons/chips; `opacity: .6` and `cursor: default` for disabled states; `var(--psp-transition-fast)` for micro-interactions and `var(--psp-transition-motion)` for motion transitions.
+4. Disable any newly introduced motion or transition under `@media (prefers-reduced-motion: reduce)`.
 
 ## 6. Testing Guidelines
 

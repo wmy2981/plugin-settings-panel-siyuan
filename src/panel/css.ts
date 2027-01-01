@@ -32,6 +32,8 @@ ${R} {
     --psp-child-indent: 40px;
     --psp-child-guide-offset: 20px;
     --psp-control-width: 200px;
+    --psp-transition-fast: .15s cubic-bezier(.2, 0, 0, 1);
+    --psp-transition-motion: .22s cubic-bezier(.22, 1, .36, 1);
     --psp-collapse-duration: .2s;
     --psp-segmented-duration: .22s;
     --psp-segmented-min-height: 24px;
@@ -64,7 +66,7 @@ ${R}.${c.mobile} > .layout-tab-bar {
     padding: 0;
     box-sizing: border-box;
     height: var(${TABBAR_HEIGHT_VAR}, auto);
-    transition: height .2s ease, opacity .12s ease, visibility 0s;
+    transition: height .2s cubic-bezier(.22, 1, .36, 1), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), visibility 0s;
 }
 ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarScroll} {
     flex: 1;
@@ -126,7 +128,7 @@ ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow} {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity .16s ease, visibility 0s linear .16s, color .15s ease;
+    transition: opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), visibility 0s linear .15s, color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R}.${c.mobile}.${c.mobileNewTabBar} > .layout-tab-bar > .${c.tabBarArrow} {
     display: flex;
@@ -135,7 +137,11 @@ ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}.${c.tabBarArrowVisible} {
     opacity: 0.85;
     visibility: visible;
     pointer-events: auto;
-    transition: opacity .16s ease, visibility 0s, color .15s ease;
+    transition: opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), visibility 0s, color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
 }
 ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}:active {
     color: var(--b3-theme-on-surface);
@@ -167,7 +173,7 @@ ${R}.${c.searchActive}.${c.mobile} > .layout-tab-bar {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: height .2s ease, opacity .12s ease, visibility 0s linear .2s;
+    transition: height .2s cubic-bezier(.22, 1, .36, 1), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), visibility 0s linear .2s;
 }
 ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarScroll} > .${c.tab} {
     flex: 0 0 auto;
@@ -199,7 +205,7 @@ ${R} > .${c.side} {
     box-sizing: border-box;
     border-right: 1px solid var(--b3-border-color);
     user-select: none;
-    transition: width .2s ease, padding .2s ease, opacity .12s ease, border-right-color .2s ease, visibility 0s;
+    transition: width .2s cubic-bezier(.22, 1, .36, 1), padding .2s cubic-bezier(.22, 1, .36, 1), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), border-right-color .2s cubic-bezier(.22, 1, .36, 1), visibility 0s;
 }
 ${R}.${c.searchActive} > .${c.side} {
     width: 0;
@@ -208,7 +214,7 @@ ${R}.${c.searchActive} > .${c.side} {
     border-right-color: transparent;
     visibility: hidden;
     pointer-events: none;
-    transition: width .2s ease, padding .2s ease, opacity .12s ease, border-right-color .2s ease, visibility 0s linear .2s;
+    transition: width .2s cubic-bezier(.22, 1, .36, 1), padding .2s cubic-bezier(.22, 1, .36, 1), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), border-right-color .2s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .2s;
 }
 @media (prefers-reduced-motion: reduce) {
     ${R} > .${c.side},
@@ -217,6 +223,7 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R}.${c.searchActive}.${c.mobile} > .layout-tab-bar,
     ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow},
     ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}.${c.tabBarArrowVisible},
+    ${R} .${c.searchClear},
     ${R} .${c.collapseBtn},
     ${R} .${c.collapseBtn} svg,
     ${R} .${c.segmentedTrack}.${c.segmentedAnimated} > .${c.segmentedThumb},
@@ -225,12 +232,14 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.stepperBtn},
     ${R} .${c.chip},
     ${R} .${c.chipCheck},
+    ${R} .${c.wheel},
     ${R} .${c.wheelOption},
     ${R} .${c.dateTrigger},
     ${R} .${c.dateClear},
     ${R} .${c.colorTrigger},
     ${R} .${c.colorClear},
     ${R} .${c.colorPreset},
+    ${R} .${c.carousel},
     ${R} .${c.carouselTrack},
     ${R} .${c.carouselNav},
     ${R} .${c.carouselDot},
@@ -275,43 +284,69 @@ ${R} .${c.searchField} .b3-text-field {
     box-sizing: border-box;
     padding-inline-end: 28px;
 }
-${R} .${c.searchClear} {
+${R} .${c.searchClear},
+${R} .${c.dateClear},
+${R} .${c.colorClear} {
     position: absolute;
     top: 50%;
-    inset-inline-end: 5px;
+    inset-inline-end: 4px;
     transform: translateY(-50%);
-    display: flex;
+    overflow-anchor: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
+    margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
-${R} .${c.searchClear}:hover,
-${R} .${c.searchClear}:focus-visible {
-    color: var(--b3-theme-on-background);
-    background-color: var(--b3-list-hover);
+@media (hover: hover) {
+    ${R} .${c.searchClear}:hover:not(:disabled),
+    ${R} .${c.dateClear}:hover:not(:disabled),
+    ${R} .${c.colorClear}:hover:not(:disabled) {
+        color: var(--b3-theme-on-background);
+        background-color: var(--b3-list-hover);
+    }
 }
-${R} .${c.searchClear} svg {
+${R} .${c.searchClear}:focus-visible,
+${R} .${c.dateClear}:focus-visible,
+${R} .${c.colorClear}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+}
+${R} .${c.searchClear}:disabled,
+${R} .${c.dateClear}:disabled,
+${R} .${c.colorClear}:disabled {
+    cursor: default;
+    opacity: .5;
+}
+${R} .${c.searchClear} svg,
+${R} .${c.dateClear} svg,
+${R} .${c.colorClear} svg {
     width: 11px;
     height: 11px;
     fill: currentColor;
 }
-${R}.${c.mobile} .${c.searchClear} {
+${R}.${c.mobile} .${c.searchClear},
+${R}.${c.mobile} .${c.dateClear},
+${R}.${c.mobile} .${c.colorClear} {
     width: 22px;
     height: 22px;
 }
-${R}.${c.mobile} .${c.searchClear} svg {
+${R}.${c.mobile} .${c.searchClear} svg,
+${R}.${c.mobile} .${c.dateClear} svg,
+${R}.${c.mobile} .${c.colorClear} svg {
     width: 13px;
     height: 13px;
 }
 ${R}.${c.mobile} .${c.searchField} .b3-text-field {
-    padding-inline-end: 32px;
+    padding-inline-end: 30px;
 }
 ${R}.${c.mobile} > .${c.search} {
     padding: 8px 8px 0;
@@ -389,7 +424,7 @@ ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeAdjacent} {
     will-change: transform;
 }
 ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling} {
-    transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+    transition: transform var(--psp-transition-motion, .22s cubic-bezier(.22, 1, .36, 1));
 }
 @keyframes ${animNext} {
     from {
@@ -450,14 +485,14 @@ ${R} .${c.group} {
     padding: 12px 24px 4px;
     color: var(--b3-theme-on-surface);
     opacity: .7;
-    font-size: .85em;
+    font-size: 12px;
     line-height: 1.6;
     user-select: none;
 }
 ${R} .${c.hit} {
     background-color: var(--psp-hit-bg, var(--b3-theme-primary-lightest));
     color: inherit;
-    border-radius: 2px;
+    border-radius: var(--b3-border-radius-s, 4px);
 }
 ${R} .config-items > .${c.child} {
     position: relative;
@@ -503,25 +538,25 @@ ${R} .${c.collapseBtn} {
     height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
-    transition: background-color .15s ease, color .15s ease, transform .12s ease;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.collapseBtn}:active {
     transform: scale(.9);
 }
 ${R} .${c.collapseBtn}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
-    outline-offset: -1px;
+    outline-offset: -2px;
 }
 ${R} .${c.collapseBtn} svg {
     width: 10px;
     height: 10px;
     fill: currentColor;
     transform: rotate(90deg);
-    transition: transform .2s cubic-bezier(.2, 0, 0, 1);
+    transition: transform var(--psp-collapse-duration, .2s) cubic-bezier(.22, 1, .36, 1);
 }
 ${R} .${c.collapsedSub} .${c.collapseBtn} svg {
     transform: rotate(0deg);
@@ -537,6 +572,10 @@ ${R}.${c.collapseDisabled} .${c.collapseBtn} {
 }
 ${R}.${c.collapseDisabled} .config-item.${c.collapsibleSub}:not(.${c.subSwitch}) {
     cursor: default;
+}
+${R}.${c.mobile} .${c.collapseBtn} {
+    width: 22px;
+    height: 22px;
 }
 ${R}.${c.mobile} .${c.collapseBtn} svg {
     width: 11px;
@@ -572,10 +611,11 @@ ${R} .config-items > .${c.animatingChild} {
     box-sizing: border-box;
     contain: layout style paint;
     will-change: height, opacity;
-    transition: height var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1), opacity .16s ease,
-        padding-top var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1),
-        padding-bottom var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1),
-        border-bottom-color .16s ease;
+    transition: height var(--psp-collapse-duration, .2s) cubic-bezier(.22, 1, .36, 1),
+        opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        padding-top var(--psp-collapse-duration, .2s) cubic-bezier(.22, 1, .36, 1),
+        padding-bottom var(--psp-collapse-duration, .2s) cubic-bezier(.22, 1, .36, 1),
+        border-bottom-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .config-item__main .b3-label__text {
     color: var(--b3-theme-on-surface);
@@ -602,7 +642,7 @@ ${R} .${c.unavailableReasonBody} {
 }
 ${R} .${c.unavailableReasonText} {
     color: var(--b3-theme-on-surface);
-    font-size: .85em;
+    font-size: 12px;
     line-height: 1.6;
 }
 ${R} .${c.unavailableReasonText} + .${c.unavailableReasonText} {
@@ -669,7 +709,7 @@ ${R} .${c.richText} u {
 }
 ${R} .${c.richText} mark:not(.${c.hit}) {
     padding: 0 3px;
-    border-radius: var(--b3-border-radius-s, 3px);
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: var(--b3-protyle-inline-mark-background, var(--b3-theme-primary-lightest));
     color: var(--b3-protyle-inline-mark-color, inherit);
 }
@@ -780,7 +820,7 @@ ${R} .${c.richText} blockquote::before {
     inset-block: 6px;
     inset-inline-start: 4px;
     width: 3px;
-    border-radius: var(--b3-border-radius-s, 3px);
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: var(--b3-theme-surface-lighter);
 }
 ${R} .${c.richText} .callout {
@@ -797,7 +837,7 @@ ${R} .${c.richText} .callout::before {
     inset-block: 6px;
     inset-inline-start: 4px;
     width: 3px;
-    border-radius: var(--b3-border-radius-s, 3px);
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: var(--b3-callout-note, var(--b3-theme-primary));
 }
 ${R} .${c.richText} .callout-info {
@@ -897,6 +937,8 @@ ${D}.b3-dialog__container {
 }
 ${R} .config-item__unit {
     flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 20px;
     white-space: nowrap;
 }
 ${R} .config-item,
@@ -910,13 +952,26 @@ ${R} label.config-item > .config-item__main:first-child,
 ${R} div.config-item > .config-item__main:first-child {
     flex: 1 1 12rem;
 }
-${R} .config-item .fn__size200,
+${R} .config-item .fn__size200 {
+    width: var(--psp-control-width, 200px);
+    max-width: 100%;
+}
 ${R} .config-item .config-item__number {
     max-width: 100%;
 }
 ${R} .config-item .b3-select,
 ${R} .config-item .b3-text-field {
     min-width: 0;
+}
+${R} .config-item input.b3-text-field[type="number"] {
+    font-variant-numeric: tabular-nums;
+}
+${R} .config-item .b3-select:disabled,
+${R} .config-item .b3-text-field:disabled,
+${R} .config-item .b3-button:disabled,
+${R} .config-item .b3-switch:disabled,
+${R} .config-item .b3-slider:disabled {
+    cursor: default;
 }
 ${R} .b3-switch {
     margin-inline-start: auto;
@@ -941,7 +996,7 @@ ${R} .${c.segmented} {
     padding: 2px;
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-background);
-    box-shadow: 0 0 0 1px var(--b3-theme-background-light) inset;
+    box-shadow: 0 0 0 1px var(--b3-border-color) inset;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -1010,7 +1065,9 @@ ${R} .${c.segmentedItem} {
     border-radius: max(2px, calc(var(--b3-border-radius, 6px) - 2px));
     background-color: transparent;
     color: var(--b3-theme-on-surface);
-    font: inherit;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
     line-height: 20px;
     text-align: center;
     white-space: nowrap;
@@ -1019,7 +1076,7 @@ ${R} .${c.segmentedItem} {
     -webkit-appearance: none;
     appearance: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color .15s ease, color .18s ease;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.segmentedItem}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
@@ -1027,12 +1084,12 @@ ${R} .${c.segmentedItem}:focus-visible {
 }
 @media (hover: hover) {
     ${R} .${c.segmentedItem}:hover:not(.${c.segmentedItemActive}):not(:disabled) {
-        background-color: var(--b3-theme-surface);
+        background-color: var(--b3-list-hover);
         color: var(--b3-theme-on-background);
     }
 }
 ${R} .${c.segmentedItem}:active:not(.${c.segmentedItemActive}):not(:disabled) {
-    background-color: var(--b3-theme-surface);
+    background-color: var(--b3-list-hover);
     color: var(--b3-theme-on-background);
 }
 ${R} .${c.segmentedItemActive} {
@@ -1087,12 +1144,16 @@ ${R} .${c.sliderControl} > .b3-slider {
 ${R} .${c.slider}[aria-disabled="true"] .${c.sliderControl} {
     cursor: default;
 }
+${R} .config-item:not(.${c.unavailable}) .${c.slider}[aria-disabled="true"] {
+    opacity: .6;
+}
 ${R} .${c.sliderValue} {
     display: none;
     flex: 0 0 auto;
     min-width: 3ch;
     text-align: end;
-    line-height: 1.4;
+    font-size: 14px;
+    line-height: 20px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
@@ -1113,10 +1174,16 @@ ${R} .${c.stepper} {
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-background);
     overflow: hidden;
-    transition: border-color .15s ease, box-shadow .15s ease;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${R} .${c.stepper}:hover:not([aria-disabled="true"]):not(:focus-within) {
+        border-color: var(--b3-field-hover-border-color, var(--b3-border-color));
+    }
 }
 ${R} .${c.stepper}:focus-within:not([aria-disabled="true"]) {
-    border-color: var(--b3-theme-primary);
+    border-color: var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
+    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.stepper}[aria-disabled="true"] {
     opacity: .6;
@@ -1135,7 +1202,11 @@ ${R} .${c.stepperBtn} {
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color .15s ease, color .15s ease, opacity .15s ease;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R}.${c.mobile} .${c.stepperBtn} {
+    flex-basis: 28px;
+    width: 28px;
 }
 ${R} .${c.stepperBtn}:first-child {
     border-inline-end: 1px solid var(--b3-border-color);
@@ -1158,7 +1229,7 @@ ${R} .${c.stepperBtn}:focus-visible {
 }
 ${R} .${c.stepperBtn}:disabled {
     opacity: .38;
-    cursor: not-allowed;
+    cursor: default;
 }
 ${R} .${c.stepperBtn} svg {
     width: 12px;
@@ -1174,7 +1245,9 @@ ${R} .${c.stepperInput} {
     padding: 0 6px;
     background: transparent;
     color: var(--b3-theme-on-background);
-    font: inherit;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
     text-align: center;
     font-variant-numeric: tabular-nums;
     outline: none;
@@ -1197,6 +1270,9 @@ ${R} .${c.stepperValue} {
     justify-content: center;
     padding: 0 8px;
     color: var(--b3-theme-on-background);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
@@ -1204,7 +1280,8 @@ ${R} .${c.stepperValue} {
     outline: none;
 }
 ${R} .${c.stepperValue}:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--b3-theme-primary);
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
 }
 ${R} .${c.stepperUnit} {
     flex: 0 0 auto;
@@ -1212,6 +1289,7 @@ ${R} .${c.stepperUnit} {
     align-items: center;
     padding-inline-end: 8px;
     font-size: 12px;
+    line-height: 20px;
     white-space: nowrap;
     user-select: none;
 }
@@ -1251,13 +1329,13 @@ ${R} .${c.chip} {
     box-shadow: none;
     opacity: 1;
     font-family: inherit;
-    font-size: .8125rem;
+    font-size: 14px;
     font-weight: 400;
     line-height: 20px;
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: border-color .15s ease, var(--b3-color-transition), var(--b3-background-transition), opacity .15s ease;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
     ${R} .${c.chip}:hover:not(:disabled) {
@@ -1298,7 +1376,7 @@ ${R} .${c.chipCheck} {
     margin-inline-end: -5px;
     overflow: hidden;
     opacity: 0;
-    transition: width .15s ease, margin-inline-end .15s ease, opacity .15s ease;
+    transition: width var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), margin-inline-end var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.chip}.${c.chipActive} > .${c.chipCheck} {
     width: 14px;
@@ -1336,9 +1414,12 @@ ${R} .${c.wheel} {
     overflow: hidden;
     user-select: none;
     outline: none;
+    transition: box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), outline-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.wheel}:focus-visible:not([aria-disabled="true"]) {
-    box-shadow: inset 0 0 0 1px var(--b3-theme-primary), 0 0 0 1px var(--b3-theme-primary);
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
+    outline-offset: -1px;
+    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.wheel}[aria-disabled="true"] {
     opacity: .6;
@@ -1396,12 +1477,13 @@ ${R} .${c.wheelOption} {
     background: transparent;
     color: var(--b3-theme-on-surface);
     opacity: .68;
-    font: inherit;
-    font-size: 13px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
     cursor: pointer;
     scroll-snap-align: center;
     -webkit-tap-highlight-color: transparent;
-    transition: color .15s ease, opacity .15s ease, transform .15s ease;
+    transition: color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.wheelOption}:disabled {
     cursor: default;
@@ -1439,6 +1521,10 @@ ${R} .${c.date} {
     box-sizing: border-box;
     overflow-anchor: none;
 }
+${R} .config-item:not(.${c.unavailable}) .${c.date}[aria-disabled="true"],
+${R} .config-item:not(.${c.unavailable}) .${c.color}[aria-disabled="true"] {
+    opacity: .6;
+}
 ${R} .${c.dateTrigger},
 ${R} .${c.colorTrigger} {
     display: inline-flex;
@@ -1449,7 +1535,7 @@ ${R} .${c.colorTrigger} {
     box-sizing: border-box;
     margin: 0;
     padding-block: 4px;
-    padding-inline: 8px 26px;
+    padding-inline: 8px 28px;
     border: 0;
     border-radius: var(--b3-border-radius, 6px);
     font-family: inherit;
@@ -1461,7 +1547,11 @@ ${R} .${c.colorTrigger} {
     outline: none;
     text-align: start;
     cursor: pointer;
-    transition: box-shadow .14s cubic-bezier(.2, 0, 0, 1), outline-color .14s cubic-bezier(.2, 0, 0, 1), background-color .14s cubic-bezier(.2, 0, 0, 1);
+    transition: box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), outline-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R}.${c.mobile} .${c.dateTrigger},
+${R}.${c.mobile} .${c.colorTrigger} {
+    padding-inline-end: 30px;
 }
 @media (hover: hover) {
     ${R} .${c.dateTrigger}:hover:not(:disabled),
@@ -1471,7 +1561,7 @@ ${R} .${c.colorTrigger} {
 }
 ${R} .${c.dateTrigger}:disabled,
 ${R} .${c.colorTrigger}:disabled {
-    cursor: not-allowed;
+    cursor: default;
 }
 ${R} .${c.dateTrigger}:focus-visible,
 ${R} .${c.colorTrigger}:focus-visible {
@@ -1500,41 +1590,6 @@ ${R} .${c.dateValue} {
 ${R} .${c.datePlaceholder} {
     color: var(--b3-theme-on-surface-light);
 }
-${R} .${c.dateClear} {
-    position: absolute;
-    inset-inline-end: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    overflow-anchor: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--b3-border-radius-s, 4px);
-    background: transparent;
-    color: var(--b3-theme-on-surface-light);
-    cursor: pointer;
-    transition: background-color .15s ease, color .15s ease;
-}
-@media (hover: hover) {
-    ${R} .${c.dateClear}:hover:not(:disabled) {
-        background-color: var(--b3-list-hover);
-        color: var(--b3-theme-on-background);
-    }
-}
-${R} .${c.dateClear}:disabled {
-    cursor: default;
-    opacity: .5;
-}
-${R} .${c.dateClear} svg {
-    width: 11px;
-    height: 11px;
-    fill: currentColor;
-}
 ${R} .${c.color} {
     display: inline-flex;
     align-items: center;
@@ -1545,6 +1600,11 @@ ${R} .${c.color} {
     max-width: 100%;
     box-sizing: border-box;
     overflow-anchor: none;
+}
+${R} .${c.color} > [data-psp-color-field] {
+    position: relative;
+    flex: 0 1 auto;
+    min-width: 128px;
 }
 ${R} .${c.colorPresets} {
     display: inline-flex;
@@ -1561,12 +1621,16 @@ ${R} .${c.colorPreset} {
     border-radius: 50%;
     cursor: pointer;
     box-sizing: border-box;
-    transition: transform .15s ease, box-shadow .15s ease;
+    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
     ${R} .${c.colorPreset}:hover:not(:disabled) {
         transform: scale(1.1);
     }
+}
+${R} .${c.colorPreset}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 1px;
 }
 ${R} .${c.colorPresetActive} {
     box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 3.5px var(--b3-theme-primary);
@@ -1598,40 +1662,9 @@ ${R} .${c.colorCode} {
     font-size: 12px;
     line-height: 20px;
 }
-${R} .${c.colorClear} {
-    position: absolute;
-    inset-inline-end: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    overflow-anchor: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--b3-border-radius-s, 4px);
-    background: transparent;
-    color: var(--b3-theme-on-surface-light);
-    cursor: pointer;
-    transition: background-color .15s ease, color .15s ease;
-}
-@media (hover: hover) {
-    ${R} .${c.colorClear}:hover:not(:disabled) {
-        background-color: var(--b3-list-hover);
-        color: var(--b3-theme-on-background);
-    }
-}
-${R} .${c.colorClear}:disabled {
-    cursor: default;
-    opacity: .5;
-}
-${R} .${c.colorClear} svg {
-    width: 11px;
-    height: 11px;
-    fill: currentColor;
+${R} .${c.colorCode}.${c.datePlaceholder} {
+    font-family: inherit;
+    font-size: 14px;
 }
 ${R} .${c.carouselRow} {
     display: block;
@@ -1648,12 +1681,15 @@ ${R} .${c.carousel} {
     box-shadow: inset 0 0 0 1px var(--b3-border-color);
     overflow: hidden;
     outline: none;
+    transition: box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), outline-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.carouselRow} > .${c.carousel}:first-child {
     margin-top: 0;
 }
 ${R} .${c.carousel}:focus-visible:not([aria-disabled="true"]) {
-    box-shadow: inset 0 0 0 1px var(--b3-theme-primary), 0 0 0 1px var(--b3-theme-primary);
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
+    outline-offset: -1px;
+    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
 }
 ${R} .${c.carouselSelectable} {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b3-theme-primary) 45%, var(--b3-border-color));
@@ -1669,7 +1705,7 @@ ${R} .${c.carouselViewport} {
 ${R} .${c.carouselTrack} {
     display: flex;
     width: 100%;
-    transition: transform .26s cubic-bezier(.22, 1, .36, 1);
+    transition: transform var(--psp-transition-motion, .22s cubic-bezier(.22, 1, .36, 1));
     will-change: transform;
 }
 ${R} .${c.carouselSlide} {
@@ -1747,6 +1783,12 @@ ${R} .${c.carouselControls} {
     border-top: 1px solid var(--b3-border-color);
     background-color: var(--b3-theme-background);
 }
+${R} .${c.carouselControls} > [data-psp-carousel-nav-group] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: auto;
+}
 ${R} .${c.carouselDots} {
     display: inline-flex;
     align-items: center;
@@ -1762,7 +1804,7 @@ ${R} .${c.carouselDot} {
     border-radius: 999px;
     background-color: var(--b3-theme-surface-lighter);
     cursor: pointer;
-    transition: width .2s ease, background-color .2s ease;
+    transition: width var(--psp-transition-motion, .22s cubic-bezier(.22, 1, .36, 1)), background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.carouselDotActive} {
     width: 18px;
@@ -1788,7 +1830,7 @@ ${R} .${c.carouselNav} {
     background-color: var(--b3-theme-surface);
     color: var(--b3-theme-on-surface);
     cursor: pointer;
-    transition: background-color .15s ease, color .15s ease, opacity .15s ease;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
     ${R} .${c.carouselNav}:hover:not(:disabled) {
@@ -1798,11 +1840,11 @@ ${R} .${c.carouselNav} {
 }
 ${R} .${c.carouselNav}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
-    outline-offset: -1px;
+    outline-offset: -2px;
 }
 ${R} .${c.carouselNav}:disabled {
     opacity: .38;
-    cursor: not-allowed;
+    cursor: default;
 }
 ${R} .${c.carouselNav} svg {
     width: 12px;
@@ -1890,7 +1932,8 @@ ${R} .config-items > .${c.customBlock}::after {
     .b3-dialog__body ${R} .config-items > .${c.segmentedBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.chipsBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.wheelBlock}::after,
-    .b3-dialog__body ${R} .config-items > .${c.carouselRow}::after {
+    .b3-dialog__body ${R} .config-items > .${c.carouselRow}::after,
+    .b3-dialog__body ${R} .config-items > .${c.customBlock}::after {
         top: 22px;
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
@@ -1902,6 +1945,11 @@ ${R} .config-items > .${c.customBlock}::after {
         max-width: 100%;
         justify-content: flex-start;
         margin-top: 6px;
+    }
+    .b3-dialog__body ${R} .${c.colorRow} > .${c.color} > [data-psp-color-field] {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: 100%;
     }
     .b3-dialog__body ${R} .${c.customRow}:not(.${c.customBlock}) > .${c.customSlot} {
         width: 100%;
@@ -1946,7 +1994,6 @@ ${R} .config-items > .${c.customBlock}::after {
     }
     .b3-dialog__body ${R} .${c.slider}:not(.${c.sliderHideValue}) > .${c.sliderValue} {
         display: inline-block;
-        font-size: 13px;
     }
     .b3-dialog__body ${R} .config-item > .fn__space {
         display: none;
