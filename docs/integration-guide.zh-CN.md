@@ -306,7 +306,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "自动暂停", description: "鼠标悬停或获得焦点时自动暂停，选择型模式不会自动切换。"},
         ],
     },
-    // 14. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
+    // 14. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",

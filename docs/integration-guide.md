@@ -306,7 +306,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "Auto-Pause", description: "Autoplay pauses on hover/focus and never runs in selectable mode."},
         ],
     },
-    // 14. Action button (outline default / block + primary or pink + icon + dynamic label)
+    // 14. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
     {
         kind: "button",
         key: "export",
