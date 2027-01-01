@@ -171,7 +171,9 @@ function buildArtifacts(options: {production: boolean; outDir: string;}): Plugin
                 return;
             }
             for (const file of packageFiles()) {
-                fs.copyFileSync(file.source, path.join(outDir, file.name));
+                const target = path.join(outDir, file.name);
+                fs.mkdirSync(path.dirname(target), {recursive: true});
+                fs.copyFileSync(file.source, target);
             }
             writePackageZip(outDir, path.join(root, "package.zip"));
         },

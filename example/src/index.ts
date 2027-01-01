@@ -142,10 +142,13 @@ export default class SettingsPanelDemoPlugin extends Plugin {
     }
 
     private t(key: string, vars?: Record<string, string | number>): string {
-        let text = this.i18n?.[key] ?? zhCNLocale[key as keyof typeof zhCNLocale] ?? key;
+        let text = this.i18n?.[key]
+            ?? enLocale[key as keyof typeof enLocale]
+            ?? zhCNLocale[key as keyof typeof zhCNLocale]
+            ?? key;
         if (vars) {
             for (const [k, v] of Object.entries(vars)) {
-                text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+                text = text.replaceAll(`{${k}}`, String(v));
             }
         }
         return text;
