@@ -45,15 +45,15 @@ function isSiYuanSyncEnabled(): boolean {
     return Boolean((window as unknown as SiYuanSyncWindow).siyuan?.config?.sync?.enabled);
 }
 
-/** 使用思源原生 Dialog 预览并复制导出的 JSON 配置（兼容独立设置窗口）。 */
+/** 使用思源原生自适应抽屉 / 对话框预览并复制导出的 JSON 配置（兼容独立设置窗口）。 */
 async function openExportDialog(ctx: PanelActionContext): Promise<void> {
     const exported = await ctx.exportConfigs();
     const json = JSON.stringify(exported, null, 2);
 
     let unregisterUnload: (() => void) | undefined;
-    const dialog = ctx.openDialog({
+    const dialog = ctx.openMobileSheetDialog({
         title: ctx.i18n("dialogExportTitle"),
-        content: "<div class=\"psp-example-json-dialog\"></div><div class=\"b3-dialog__action\"></div>",
+        content: "<div class=\"b3-dialog__content psp-example-json-dialog\"></div><div class=\"b3-dialog__action\"></div>",
         width: "520px",
         destroyCallback: () => {
             unregisterUnload?.();
@@ -103,12 +103,12 @@ async function openExportDialog(ctx: PanelActionContext): Promise<void> {
     ctx.showMessage(formatText(ctx.i18n("msgExportCount"), {count: Object.keys(exported).length}));
 }
 
-/** 使用思源原生 Dialog 粘贴 JSON 并批量导入配置（兼容独立设置窗口）。 */
+/** 使用思源原生自适应抽屉 / 对话框粘贴 JSON 并批量导入配置（兼容独立设置窗口）。 */
 function openImportDialog(ctx: PanelActionContext): void {
     let unregisterUnload: (() => void) | undefined;
-    const dialog = ctx.openDialog({
+    const dialog = ctx.openMobileSheetDialog({
         title: ctx.i18n("dialogImportTitle"),
-        content: "<div class=\"psp-example-json-dialog\"></div><div class=\"b3-dialog__action\"></div>",
+        content: "<div class=\"b3-dialog__content psp-example-json-dialog\"></div><div class=\"b3-dialog__action\"></div>",
         width: "520px",
         destroyCallback: () => {
             unregisterUnload?.();
@@ -184,7 +184,7 @@ function openSummarySheet(ctx: PanelActionContext): void {
     let unregisterUnload: (() => void) | undefined;
     const dialog = ctx.openMobileSheetDialog({
         title: ctx.i18n("dialogSummaryTitle"),
-        content: "<div class=\"psp-example-summary\"></div><div class=\"b3-dialog__action\"></div>",
+        content: "<div class=\"b3-dialog__content psp-example-summary\"></div><div class=\"b3-dialog__action\"></div>",
         width: "460px",
         destroyCallback: () => {
             unregisterUnload?.();
@@ -400,7 +400,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             title: "desktopOnlyTitle",
             description: "desktopOnlyDesc",
             frontends: ["electron-desktop"],
-            minAppVersion: "3.8.7",
+            minAppVersion: "3.9.1",
             settings: [
                 {kind: "switch", key: "enabled", title: "desktopOnlyEnabledTitle", default: false},
             ],
@@ -430,7 +430,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             ],
         }),
 
-        // 8. 分组动作行示例（inlineControl: "none"，演示 4 类原生弹窗桥接、动态刷新、导出/导入/批量折叠/重置）
+        // 8. 分组动作行示例（inlineControl: "none"，演示自适应抽屉 / 输入框 / 确认框桥接、动态刷新、导出/导入与重置）
         defineGroupItem({
             id: "data-tools",
             category: "advanced",
@@ -454,6 +454,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                             value: "",
                             placeholder: ctx.i18n("dialogAddScopePlaceholder"),
                             confirmText: ctx.i18n("dialogSave"),
+                            mobileSheet: true,
                             onConfirm: (value, dlg) => {
                                 const name = value.trim();
                                 if (!name) {
@@ -513,32 +514,6 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                 },
                 {
                     kind: "button",
-                    key: "collapse-all",
-                    title: "collapseAllTitle",
-                    description: "collapseAllDesc",
-                    label: "collapseAllButton",
-                    appearance: "outline",
-                    icon: "iconContract",
-                    onClick: async (ctx) => {
-                        const count = await ctx.setAllCollapsed(true);
-                        ctx.showMessage(formatText(ctx.i18n("msgCollapsedCount"), {count}));
-                    },
-                },
-                {
-                    kind: "button",
-                    key: "expand-all",
-                    title: "expandAllTitle",
-                    description: "expandAllDesc",
-                    label: "expandAllButton",
-                    appearance: "outline",
-                    icon: "iconExpand",
-                    onClick: async (ctx) => {
-                        const count = await ctx.setAllCollapsed(false);
-                        ctx.showMessage(formatText(ctx.i18n("msgCollapsedCount"), {count}));
-                    },
-                },
-                {
-                    kind: "button",
                     key: "reset",
                     title: "resetTitle",
                     description: "resetDesc",
@@ -551,6 +526,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                             title: ctx.i18n("resetConfirmTitle"),
                             text: ctx.i18n("resetConfirmText"),
                             isDelete: true,
+                            mobileSheet: true,
                             confirm: async () => {
                                 await ctx.clearAllConfigs();
                                 ctx.showMessage(ctx.i18n("msgResetDone"));

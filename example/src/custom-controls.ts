@@ -101,7 +101,7 @@ export interface LiveBadgePreviewDeps {
 
 /**
  * 自绘整行区域（layout: "block"）：实时预览角落角标样式，并演示
- * `openInputDialog`（快速改名）与 `openMobileSheetDialog`（自适应配置摘要）。
+ * `openInputDialog`（快速改名，移动端使用底部抽屉）与 `openMobileSheetDialog`（自适应配置摘要）。
  */
 export function renderLiveBadgePreview(
     ctx: CustomFieldRenderContext,
@@ -185,6 +185,7 @@ export function renderLiveBadgePreview(
             value: currentLabel,
             placeholder: ctx.actionContext.i18n("badgeLabelPlaceholder"),
             confirmText: ctx.actionContext.i18n("dialogSave"),
+            mobileSheet: true,
             actions: [
                 {
                     text: ctx.actionContext.i18n("dialogResetDefault"),

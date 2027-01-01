@@ -175,7 +175,6 @@ export const EXAMPLE_PANEL_CUSTOM_CSS = `
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 16px;
     box-sizing: border-box;
 }
 .psp-example-json-dialog__hint {
@@ -195,7 +194,6 @@ export const EXAMPLE_PANEL_CUSTOM_CSS = `
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 16px;
     box-sizing: border-box;
 }
 .psp-example-summary__row {

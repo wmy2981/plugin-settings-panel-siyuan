@@ -16,7 +16,7 @@ An example SiYuan Note plugin demonstrating how to build a real plugin using [`@
   - Lifecycle callbacks (`onOpen`, `onRender`, `onTabChange`, `onClose`) and wildcard store sync (`store.subscribe("*")`).
 - **All 7 Built-in Panel Self-Settings**: Exposes search, collapse, layout, window mode, mobile new tab bar (enabled by default), unavailable item display, and disable text selection via `createPanelSettingsItems()` + `builtin.bind(panel, store)`.
 - **Availability Constraints**: Demonstrates `frontends`, `minAppVersion`, `enabled: false`, and dynamic `unavailableReason()`.
-- **Independent Settings Window & All 4 Native Dialog Helpers**: Registers `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`, handles `onDataChanged()`, and demonstrates `ctx.openDialog()` (JSON export/import), `ctx.openInputDialog()` (quick rename & dynamic scope creation), `ctx.openMobileSheetDialog()` (adaptive summary sheet), and `ctx.confirm()` (reset confirmation) with `preheatDialogLayer()` + `ctx.onUnload()`.
+- **Independent Settings Window & Native Mobile Sheets / Dialogs**: Registers `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`, handles `onDataChanged()`, and demonstrates `ctx.openMobileSheetDialog()` (JSON export/import & adaptive summary sheet), `ctx.openInputDialog({ mobileSheet: true })` (quick rename & dynamic scope creation), and `ctx.confirm({ mobileSheet: true })` (reset confirmation) with `preheatDialogLayer()` + `ctx.onUnload()`.
 - **Zero Extra Build Dependencies**: Reuses the root workspace's `vite`, `typescript`, `siyuan`, and `@types/node`, and packs `package.zip` with Node 24's built-in `node:zlib`.
 
 ## Commands

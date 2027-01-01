@@ -16,7 +16,7 @@
   - 演示 `onOpen`、`onRender`、`onTabChange`、`onClose` 回调与 `store.subscribe("*")` 全量状态同步。
 - **全部 7 项面板自身内置设置**：通过 `createPanelSettingsItems()` 与 `builtin.bind(panel, store)` 将搜索、折叠、布局、窗口模式、移动端新版页签交互（默认开启）、不可用条目灰显与禁用文字选择暴露给终端用户。
 - **可用性约束**：演示 `frontends`、`minAppVersion`、`enabled: false` 与自定义 `unavailableReason()` 钩子。
-- **独立设置窗口与 4 类思源原生对话框桥接**：成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`，实现 `onDataChanged()` 热重载同步，完整演示 `ctx.openDialog()`（JSON 导入导出）、`ctx.openInputDialog()`（快捷改名与新增动态选项）、`ctx.openMobileSheetDialog()`（自适应配置摘要）与 `ctx.confirm()`（重置确认），并配合 `preheatDialogLayer()` + `ctx.onUnload()` 清理。
+- **独立设置窗口与思源原生抽屉 / 对话框桥接**：成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`，实现 `onDataChanged()` 热重载同步，完整演示 `ctx.openMobileSheetDialog()`（JSON 导入导出与自适应配置摘要）、`ctx.openInputDialog({ mobileSheet: true })`（快捷改名与新增动态选项）与 `ctx.confirm({ mobileSheet: true })`（重置确认），移动端弹出思源原生底部抽屉，桌面端与独立设置窗口弹出原生对话框，并配合 `preheatDialogLayer()` + `ctx.onUnload()` 清理。
 - **零额外构建依赖**：复用主项目的 `vite`、`typescript`、`siyuan` 与 `@types/node`，并使用 Node 24 内置 `node:zlib` 打包扁平 `package.zip`。
 
 ## 常用命令
