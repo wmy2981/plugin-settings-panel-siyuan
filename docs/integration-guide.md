@@ -167,19 +167,19 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 10 Field Kinds
+## 4. Item Models & All 11 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
 1. **Grouped Item (`defineGroupItem` / `kind: "group"`)**:
    - `inlineControl: "auto"` (default): Automatically promotes a `switch` with `key === "enabled"` to the right side of the header row; if absent and `isEnabled` is provided, promotes the first `select` or inline `segmented` (`layout: "row"`) instead; all remaining fields render as collapsible indented child rows with tree guide lines.
    - `inlineControl: "none"`: Renders all fields as child rows; the header row shows only title and description.
-   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch`, `select`, `segmented`, or `slider` field onto the header row.
+   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch`, `select`, `segmented`, `slider`, or `stepper` field onto the header row.
    - `category` accepts an array (e.g. `category: ["appearance", "editor"]`) to render the same item across multiple tabs while sharing state and duplicate-click guards.
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 10 Field Kinds
+### 4.2 Examples for All 11 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -202,6 +202,18 @@ const allFields: SettingField[] = [
         max: 100,
         step: 5,
         unit: "%",
+    },
+    // 6. Stepper (native − / value / + stepper with min/max/step, unit, editable, formatValue, long-press & keyboard support)
+    {
+        kind: "stepper",
+        key: "edgeOffset",
+        title: "Corner Offset",
+        description: "Adjust offset in 4px increments",
+        default: 16,
+        min: 8,
+        max: 48,
+        step: 4,
+        unit: "px",
     },
     // 6. Select (static options or dynamic optionsProvider)
     {

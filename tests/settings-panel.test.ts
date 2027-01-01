@@ -1544,4 +1544,112 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("renders stepper control (editable, readonly, inline header), handles buttons/keyboard/bounds/rollback/readonly", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "badge-spacing",
+                category: "appearance",
+                title: "角标间距",
+                inlineControl: "offset",
+                isEnabled: (cfg) => Number(cfg.offset ?? 0) > 0,
+                settings: [
+                    {
+                        kind: "stepper",
+                        key: "offset",
+                        title: "边距偏移",
+                        default: 12,
+                        min: 8,
+                        max: 16,
+                        step: 2,
+                        unit: "px",
+                    },
+                    {
+                        kind: "stepper",
+                        key: "scale",
+                        title: "倍率",
+                        default: 1,
+                        min: 0.5,
+                        max: 2,
+                        step: 0.5,
+                        editable: false,
+                        formatValue: (v) => `${v}x`,
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        // 1. 主行内联可编辑步进器：点击 + / - 精确步进并在边界禁用按钮
+        const offsetWrap = panel.root!.querySelector<HTMLElement>('[data-psp-stepper-wrap="badge-spacing::offset"]')!;
+        const offsetInput = offsetWrap.querySelector<HTMLInputElement>("[data-psp-stepper]")!;
+        const decBtn = offsetWrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="-1"]')!;
+        const incBtn = offsetWrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="1"]')!;
+        expect(offsetInput.value).toBe("12");
+        expect(decBtn.disabled).toBe(false);
+        expect(incBtn.disabled).toBe(false);
+
+        incBtn.click();
+        await flushMicrotasks();
+        expect(store.get("badge-spacing").offset).toBe(14);
+        expect(offsetInput.value).toBe("14");
+
+        incBtn.click();
+        await flushMicrotasks();
+        expect(store.get("badge-spacing").offset).toBe(16);
+        expect(incBtn.disabled).toBe(true);
+
+        // 2. 非直接编辑模式（editable: false）：支持方向键与 Home/End，并应用 formatValue
+        const scaleWrap = panel.root!.querySelector<HTMLElement>('[data-psp-stepper-wrap="badge-spacing::scale"]')!;
+        const scaleDisplay = scaleWrap.querySelector<HTMLElement>("[data-psp-stepper-display]")!;
+        expect(scaleDisplay.textContent).toBe("1x");
+
+        scaleDisplay.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("badge-spacing").scale).toBe(1.5);
+        expect(scaleDisplay.textContent).toBe("1.5x");
+
+        scaleDisplay.dispatchEvent(new KeyboardEvent("keydown", {key: "Home", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("badge-spacing").scale).toBe(0.5);
+        expect(scaleDisplay.textContent).toBe("0.5x");
+        expect(scaleWrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="-1"]')?.disabled).toBe(true);
+
+        // 3. 写盘失败自动回滚控件展示与边界状态
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("io error"));
+        decBtn.click();
+        await flushMicrotasks();
+        expect(store.get("badge-spacing").offset).toBe(16);
+        expect(offsetInput.value).toBe("16");
+        expect(incBtn.disabled).toBe(true);
+        patchSpy.mockRestore();
+
+        panel.dispose();
+
+        // 4. 只读模式禁用全部按钮与输入框
+        window.siyuan.config!.readonly = true;
+        const readonlyPanel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        readonlyPanel.open();
+        const roWrap = readonlyPanel.root!.querySelector<HTMLElement>('[data-psp-stepper-wrap="badge-spacing::offset"]')!;
+        expect(roWrap.getAttribute("aria-disabled")).toBe("true");
+        expect(roWrap.querySelector<HTMLInputElement>("[data-psp-stepper]")?.disabled).toBe(true);
+        expect(roWrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="1"]')?.disabled).toBe(true);
+        readonlyPanel.dispose();
+    });
 });

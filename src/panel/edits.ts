@@ -2,10 +2,16 @@
  * 设置面板「改完即落盘」引擎：防抖合并写盘、在途输入保护、失败自动回滚控件、开启自动展开子项。
  */
 import type {ErrorReporter} from "../core/error";
+import {
+    normalizeStepperValue,
+    resolveStepperBounds,
+    stepStepperValue,
+} from "../core/store";
 import type {
     ItemConfig,
     NormalizedSettingsItem,
     PanelLogger,
+    SettingField,
     SettingsStoreAdapter,
 } from "../types";
 import {
@@ -29,6 +35,7 @@ export interface PanelEditsHost {
     notifyChange(itemId: string, config: ItemConfig): void;
     syncSegmentedValue?(container: HTMLElement, value: string, animate: boolean): void;
     formatSliderValue?(itemId: string, key: string, value: number): string;
+    formatStepperValue?(itemId: string, key: string, value: number): string;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
@@ -43,6 +50,7 @@ interface ItemControlGroup {
     selects: ControlBinding<HTMLSelectElement>[];
     segmenteds: ControlBinding<HTMLElement>[];
     sliders: ControlBinding<HTMLInputElement>[];
+    steppers: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -138,6 +146,113 @@ export class PanelEdits {
         }
     }
 
+    private findStepperField(
+        encodedKey: string,
+    ): {itemId: string; key: string; field: Extract<SettingField, {kind: "stepper";}>;} | undefined {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "stepper";}> =>
+                entry.kind === "stepper" && entry.key === key,
+        );
+        return field ? {itemId, key, field} : undefined;
+    }
+
+    syncStepperDisplay(wrap: HTMLElement, encodedKey: string, raw: string | number): void {
+        const value = typeof raw === "number" ? raw : Number(raw);
+        if (!Number.isFinite(value)) {
+            return;
+        }
+        const resolved = this.findStepperField(encodedKey);
+        const bounds = resolved ? resolveStepperBounds(resolved.field) : {step: 1};
+        const normalized = resolved ? normalizeStepperValue(value, resolved.field) : value;
+        const label = resolved ?
+            (this.host.formatStepperValue?.(resolved.itemId, resolved.key, normalized) ?? String(normalized)) :
+            String(normalized);
+        const disabled = wrap.getAttribute("aria-disabled") === "true";
+
+        const input = wrap.querySelector<HTMLInputElement>("[data-psp-stepper]");
+        if (input) {
+            const nextStr = String(normalized);
+            if (input.value !== nextStr) {
+                input.value = nextStr;
+            }
+            input.setAttribute("aria-valuetext", label);
+        }
+        const display = wrap.querySelector<HTMLElement>("[data-psp-stepper-display]");
+        if (display) {
+            if (display.textContent !== label) {
+                display.textContent = label;
+            }
+            display.setAttribute("aria-valuenow", String(normalized));
+            display.setAttribute("aria-valuetext", label);
+        }
+        const decBtn = wrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="-1"]');
+        if (decBtn) {
+            decBtn.disabled = disabled || (bounds.min !== undefined && normalized <= bounds.min);
+        }
+        const incBtn = wrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="1"]');
+        if (incBtn) {
+            incBtn.disabled = disabled || (bounds.max !== undefined && normalized >= bounds.max);
+        }
+    }
+
+    stepStepper(
+        wrap: HTMLElement,
+        encodedKey: string,
+        delta: number,
+        mode: "immediate" | "debounced" = "immediate",
+    ): boolean {
+        if (wrap.getAttribute("aria-disabled") === "true" || this.frozen) {
+            return false;
+        }
+        const resolved = this.findStepperField(encodedKey);
+        if (!resolved) {
+            return false;
+        }
+        const input = wrap.querySelector<HTMLInputElement>("[data-psp-stepper]");
+        const display = wrap.querySelector<HTMLElement>("[data-psp-stepper-display]");
+        const rawCurrent = input ?
+            Number(input.value) :
+            Number(display?.getAttribute("aria-valuenow") ?? this.host.store.get(resolved.itemId)[resolved.key]);
+        const base = Number.isFinite(rawCurrent) ?
+            rawCurrent :
+            Number(this.host.store.get(resolved.itemId)[resolved.key] ?? resolved.field.default);
+        const current = normalizeStepperValue(base, resolved.field);
+        const next = stepStepperValue(current, delta, resolved.field);
+        this.syncStepperDisplay(wrap, encodedKey, next);
+        if (next === current) {
+            return false;
+        }
+        if (mode === "debounced") {
+            this.schedule(resolved.itemId, {[resolved.key]: next});
+        } else {
+            this.maybeAutoExpand(resolved.itemId, resolved.key, next);
+            void this.commit(resolved.itemId, {[resolved.key]: next});
+        }
+        return true;
+    }
+
+    setStepperBound(wrap: HTMLElement, encodedKey: string, bound: "min" | "max"): boolean {
+        if (wrap.getAttribute("aria-disabled") === "true" || this.frozen) {
+            return false;
+        }
+        const resolved = this.findStepperField(encodedKey);
+        if (!resolved) {
+            return false;
+        }
+        const bounds = resolveStepperBounds(resolved.field);
+        const target = bound === "min" ? bounds.min : bounds.max;
+        if (target === undefined) {
+            return false;
+        }
+        const next = normalizeStepperValue(target, resolved.field);
+        this.syncStepperDisplay(wrap, encodedKey, next);
+        this.maybeAutoExpand(resolved.itemId, resolved.key, next);
+        void this.commit(resolved.itemId, {[resolved.key]: next});
+        return true;
+    }
+
     typeInput(encodedKey: string, raw: string): void {
         const target = this.targetOf(encodedKey);
         if (!target) {
@@ -162,13 +277,15 @@ export class PanelEdits {
             return;
         }
         const nextValue = target.numeric ? Number(raw) : raw;
-        if (target.slider && typeof nextValue === "number" && Number.isFinite(nextValue)) {
+        if (target.autoExpand && typeof nextValue === "number" && Number.isFinite(nextValue)) {
             this.maybeAutoExpand(target.itemId, target.key, nextValue);
         }
         void this.commit(target.itemId, {[target.key]: nextValue});
     }
 
-    private targetOf(encodedKey: string): {itemId: string; key: string; numeric: boolean; slider: boolean;} | undefined {
+    private targetOf(
+        encodedKey: string,
+    ): {itemId: string; key: string; numeric: boolean; autoExpand: boolean;} | undefined {
         const [itemId, key] = parseBindKey(encodedKey);
         const item = this.lookupItem(itemId);
         if (!item) {
@@ -176,8 +293,8 @@ export class PanelEdits {
             return undefined;
         }
         const field = item.settings.find((entry) => entry.key === key);
-        const slider = field?.kind === "slider";
-        return {itemId, key, numeric: field?.kind === "number" || slider, slider};
+        const autoExpand = field?.kind === "slider" || field?.kind === "stepper";
+        return {itemId, key, numeric: field?.kind === "number" || autoExpand, autoExpand};
     }
 
     private commit(itemId: string, patch: ItemConfig): Promise<void> {
@@ -285,7 +402,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -328,6 +445,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).sliders.push({element: slider, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-stepper-wrap]").forEach((wrap) => {
+            const encoded = wrap.dataset.pspStepperWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).steppers.push({element: wrap, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -385,6 +512,15 @@ export class PanelEdits {
                     }
                     if (Number.isFinite(num)) {
                         this.syncSliderDisplay(element, encoded, num);
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.steppers) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const rawValue = config[key];
+                    const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
+                    if (Number.isFinite(num)) {
+                        this.syncStepperDisplay(element, encoded, num);
                     }
                 }
             }

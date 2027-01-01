@@ -320,6 +320,17 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     unit: "px",
                 },
                 {
+                    kind: "stepper",
+                    key: "edgeOffset",
+                    title: "badgeOffsetTitle",
+                    description: "badgeOffsetDesc",
+                    default: 16,
+                    min: 8,
+                    max: 48,
+                    step: 4,
+                    unit: "px",
+                },
+                {
                     kind: "segmented",
                     key: "position",
                     title: "badgePositionTitle",

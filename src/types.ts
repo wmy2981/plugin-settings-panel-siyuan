@@ -125,6 +125,12 @@ export interface PanelClasses {
     readonly sliderValue: string;
     readonly sliderShowValue: string;
     readonly sliderHideValue: string;
+    readonly stepperRow: string;
+    readonly stepper: string;
+    readonly stepperBtn: string;
+    readonly stepperInput: string;
+    readonly stepperValue: string;
+    readonly stepperUnit: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -264,7 +270,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 10 种设置字段类型（含数值滑块 `slider`、分段滑块 `segmented` 与自绘控件 `custom`）。 */
+/** 面板支持的 11 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -328,6 +334,26 @@ export type SettingField =
          * - `false`：始终仅通过提示气泡显示数值。
          */
         showValue?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "stepper";
+        key: string;
+        title: string;
+        description?: string;
+        default: number;
+        /** 最小值（可选）。 */
+        min?: number;
+        /** 最大值（可选）。 */
+        max?: number;
+        /** 步进增量（默认 `1`，必须大于 `0`）。 */
+        step?: number;
+        /** 数值单位后缀（支持纯文本或 i18n key）。 */
+        unit?: string;
+        /** 是否允许直接在中间输入框键入数值（默认 `true`；设为 `false` 时仅通过 `−`/`+` 与方向键调整）。 */
+        editable?: boolean;
+        /** 自定义展示文案格式化函数（`editable: false` 时用于展示文本，始终用于 `aria-valuetext`）。 */
+        formatValue?: (value: number) => string;
         className?: string;
     }
     | {
@@ -444,7 +470,7 @@ export interface SettingsGroupItem extends SettingsItemBase {
      * 主行内联控件策略：
      * - `"auto"`（默认）：若存在 `key === "enabled"` 的 `switch` 则提至主行；否则若声明了 `isEnabled` 且存在 `select` 或行内 `segmented`（`layout: "row"`），将首个匹配字段提至主行；
      * - `"none"`：不提任何控件到主行，所有字段均渲染为缩进子行；
-     * - 指定字段 `key`：将该 `switch`、`select`、`segmented` 或 `slider` 字段提至主行。
+     * - 指定字段 `key`：将该 `switch`、`select`、`segmented`、`slider` 或 `stepper` 字段提至主行。
      */
     inlineControl?: "auto" | "none" | string;
     /** 该条目下的所有设置字段。 */

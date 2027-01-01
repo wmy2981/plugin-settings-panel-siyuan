@@ -222,6 +222,8 @@ export default class SettingsPanelExamplePlugin extends Plugin {
         const opacity = Math.min(100, Math.max(20, rawOpacity)) / 100;
         const rawFontSize = typeof config.fontSize === "number" ? config.fontSize : 12;
         const fontSize = Math.min(20, Math.max(10, rawFontSize));
+        const rawOffset = typeof config.edgeOffset === "number" ? config.edgeOffset : 16;
+        const offset = Math.min(48, Math.max(8, rawOffset));
         const position = this.normalizePosition(config.position);
         const accent = normalizeAccentColor(config.accentColor);
 
@@ -241,6 +243,7 @@ export default class SettingsPanelExamplePlugin extends Plugin {
         badge.className = `psp-example-badge psp-example-badge--${position}`;
         badge.style.opacity = String(opacity);
         badge.style.fontSize = `${fontSize}px`;
+        badge.style.setProperty("--psp-example-badge-offset", `${offset}px`);
         const dot = badge.querySelector<HTMLElement>(".psp-example-badge__dot");
         const text = badge.querySelector<HTMLElement>(".psp-example-badge__text");
         if (text) {

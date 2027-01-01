@@ -14,6 +14,7 @@ import {
     resolveInlineField,
     sameConfig,
     SingleFileConfigStore,
+    type SettingField,
     type SettingsItemInput,
 } from "../src/index";
 import {createMemoryPlugin} from "./mocks/siyuan";
@@ -380,5 +381,22 @@ describe("CollapseStateStore", () => {
         await memStore.setCollapsed("x", true);
         expect(memStore.isCollapsed("x")).toBe(true);
         expect(p2.saveData).not.toHaveBeenCalled();
+    });
+
+    it("normalizes stepper fields with bounds, decimal precision, and fallback defaults", () => {
+        const settings: SettingField[] = [
+            {kind: "stepper", key: "count", title: "Count", default: 2, min: 1, max: 5, step: 1},
+            {kind: "stepper", key: "scale", title: "Scale", default: 1, min: 0.5, max: 2, step: 0.1},
+        ];
+        const warnings: string[] = [];
+        expect(normalizeConfig(settings, {count: 10, scale: 0.3}, (w) => warnings.push(w))).toEqual({
+            count: 5,
+            scale: 0.5,
+        });
+        expect(normalizeConfig(settings, {count: "bad", scale: Number.NaN}, (w) => warnings.push(w))).toEqual({
+            count: 2,
+            scale: 1,
+        });
+        expect(warnings.length).toBe(2);
     });
 });

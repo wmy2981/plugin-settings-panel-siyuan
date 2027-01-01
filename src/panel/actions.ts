@@ -61,6 +61,8 @@ export class PanelActions {
     private cleanupSliderPointer?: () => void;
     private sliderBlurTimer?: number;
     private sliderBlurView?: Window;
+    private cleanupStepperHold?: () => void;
+    private suppressStepperClickBtn?: HTMLButtonElement;
 
     constructor(
         private readonly host: PanelActionsHost,
@@ -73,6 +75,7 @@ export class PanelActions {
 
     dispose(): void {
         this.clearSliderPointer();
+        this.clearStepperHold();
         const listeners = [...this.unloadListeners];
         this.unloadListeners.clear();
         listeners.forEach((listener) => this.host.reporter.guardSilent("panel.unload", listener));
@@ -125,23 +128,94 @@ export class PanelActions {
         };
     }
 
+    private clearStepperHold(): void {
+        this.cleanupStepperHold?.();
+        this.cleanupStepperHold = undefined;
+    }
+
+    private armStepperHold(button: HTMLButtonElement, wrap: HTMLElement, encoded: string, delta: number): void {
+        this.clearStepperHold();
+        const doc = button.ownerDocument;
+        const view = doc.defaultView;
+        if (!view) {
+            return;
+        }
+        let repeated = false;
+        let repeatInterval: number | undefined;
+        const delayTimer = view.setTimeout(() => {
+            if (!button.isConnected || button.disabled) {
+                stop();
+                return;
+            }
+            repeated = true;
+            this.suppressStepperClickBtn = button;
+            if (!this.edits.stepStepper(wrap, encoded, delta, "debounced")) {
+                stop();
+                return;
+            }
+            repeatInterval = view.setInterval(() => {
+                if (!button.isConnected || button.disabled || !this.edits.stepStepper(wrap, encoded, delta, "debounced")) {
+                    stop();
+                }
+            }, 90);
+        }, 380);
+
+        const stop = (): void => {
+            this.clearStepperHold();
+            if (repeated) {
+                void this.edits.flushPending();
+            }
+        };
+        doc.addEventListener("pointerup", stop, true);
+        doc.addEventListener("pointercancel", stop, true);
+        doc.addEventListener("mouseup", stop, true);
+        button.addEventListener("pointerleave", stop);
+        button.addEventListener("blur", stop);
+        this.cleanupStepperHold = () => {
+            view.clearTimeout(delayTimer);
+            if (repeatInterval !== undefined) {
+                view.clearInterval(repeatInterval);
+            }
+            doc.removeEventListener("pointerup", stop, true);
+            doc.removeEventListener("pointercancel", stop, true);
+            doc.removeEventListener("mouseup", stop, true);
+            button.removeEventListener("pointerleave", stop);
+            button.removeEventListener("blur", stop);
+        };
+    }
+
     bindControls(scope: HTMLElement): void {
         const c = this.host.classes;
-        const onSliderPointerDown = (event: Event): void => {
+        const onPointerDown = (event: Event): void => {
             const target = event.target as Element | null;
             const slider = target?.closest?.("[data-psp-slider]") as HTMLInputElement | null | undefined;
             if (slider && scope.contains(slider) && !slider.disabled) {
                 this.armSliderPointerBlur(slider);
+                return;
+            }
+            const stepBtn = target?.closest?.("[data-psp-stepper-step]") as HTMLButtonElement | null | undefined;
+            if (stepBtn && scope.contains(stepBtn) && !stepBtn.disabled) {
+                const wrap = stepBtn.closest<HTMLElement>("[data-psp-stepper-wrap]");
+                const encoded = wrap?.dataset.pspStepperWrap;
+                const delta = Number(stepBtn.dataset.pspStepperStep);
+                if (wrap && encoded && Number.isFinite(delta) && delta !== 0) {
+                    this.armStepperHold(stepBtn, wrap, encoded, delta);
+                }
             }
         };
-        scope.addEventListener("pointerdown", onSliderPointerDown);
-        scope.addEventListener("mousedown", onSliderPointerDown);
+        scope.addEventListener("pointerdown", onPointerDown);
+        scope.addEventListener("mousedown", onPointerDown);
         scope.addEventListener("input", (event) => {
             const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
             const sliderKey = input?.dataset.pspSlider;
             if (input && sliderKey) {
                 this.edits.syncSliderDisplay(input as HTMLInputElement, sliderKey, input.value);
                 this.edits.typeInput(sliderKey, input.value);
+                return;
+            }
+            const stepperKey = input?.dataset.pspStepper;
+            if (input && stepperKey) {
+                this.edits.typeInput(stepperKey, input.value);
                 return;
             }
             const encoded = input?.dataset.pspNumber ?? input?.dataset.pspText ?? input?.dataset.pspTextarea;
@@ -168,6 +242,15 @@ export class PanelActions {
             if (sliderKey) {
                 this.edits.syncSliderDisplay(control as HTMLInputElement, sliderKey, control.value);
                 this.edits.commitInput(sliderKey, control.value);
+                return;
+            }
+            const stepperKey = control.dataset.pspStepper;
+            if (stepperKey) {
+                const wrap = control.closest<HTMLElement>("[data-psp-stepper-wrap]");
+                if (wrap && control.value.trim() !== "") {
+                    this.edits.syncStepperDisplay(wrap, stepperKey, control.value);
+                }
+                this.edits.commitInput(stepperKey, control.value);
                 return;
             }
             const inputKey = control.dataset.pspNumber ?? control.dataset.pspText ?? control.dataset.pspTextarea;
@@ -224,6 +307,43 @@ export class PanelActions {
                 }
                 return;
             }
+            const stepperTarget = target?.closest?.("[data-psp-stepper], [data-psp-stepper-display]") as
+                | HTMLElement
+                | null
+                | undefined;
+            if (stepperTarget && scope.contains(stepperTarget)) {
+                const wrap = stepperTarget.closest<HTMLElement>("[data-psp-stepper-wrap]");
+                const encoded = wrap?.dataset.pspStepperWrap;
+                if (!wrap || !encoded || wrap.getAttribute("aria-disabled") === "true") {
+                    return;
+                }
+                if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.edits.stepStepper(wrap, encoded, 1);
+                } else if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.edits.stepStepper(wrap, encoded, -1);
+                } else if (event.key === "PageUp") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.edits.stepStepper(wrap, encoded, 10);
+                } else if (event.key === "PageDown") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.edits.stepStepper(wrap, encoded, -10);
+                } else if (event.key === "Home" && stepperTarget.hasAttribute("data-psp-stepper-display")) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.edits.setStepperBound(wrap, encoded, "min");
+                } else if (event.key === "End" && stepperTarget.hasAttribute("data-psp-stepper-display")) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.edits.setStepperBound(wrap, encoded, "max");
+                }
+                return;
+            }
             if (!this.collapse.store.isEnabled()) {
                 return;
             }
@@ -270,6 +390,22 @@ export class PanelActions {
                 }
                 return;
             }
+            const stepBtn = target?.closest?.("[data-psp-stepper-step]") as HTMLButtonElement | null | undefined;
+            if (stepBtn && scope.contains(stepBtn)) {
+                if (this.suppressStepperClickBtn === stepBtn) {
+                    this.suppressStepperClickBtn = undefined;
+                    return;
+                }
+                if (!stepBtn.disabled) {
+                    const wrap = stepBtn.closest<HTMLElement>("[data-psp-stepper-wrap]");
+                    const encoded = wrap?.dataset.pspStepperWrap;
+                    const delta = Number(stepBtn.dataset.pspStepperStep);
+                    if (wrap && encoded && Number.isFinite(delta) && delta !== 0) {
+                        this.edits.stepStepper(wrap, encoded, delta);
+                    }
+                }
+                return;
+            }
             const collapseButton = target?.closest?.("[data-psp-collapse-toggle]") as
                 | HTMLButtonElement
                 | null
@@ -292,7 +428,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {

@@ -403,6 +403,84 @@ export const sliderRowHtml = (
     ${sliderControlHtml(c, key, title, value, options)}
 </div>`;
 
+export interface StepperControlOptions {
+    min?: number;
+    max?: number;
+    step: number;
+    unit?: string;
+    editable?: boolean;
+    valueText: string;
+    decreaseLabel: string;
+    increaseLabel: string;
+    disabled?: boolean;
+}
+
+export const stepperControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    value: number,
+    options: StepperControlOptions,
+): string => {
+    const escapedKey = escapeHtml(key);
+    const escapedLabel = escapeHtml(label);
+    const escapedValueText = escapeHtml(options.valueText);
+    const atMin = options.min !== undefined && value <= options.min;
+    const atMax = options.max !== undefined && value >= options.max;
+    const decDisabled = options.disabled || atMin;
+    const incDisabled = options.disabled || atMax;
+    const editable = options.editable !== false;
+    const center = editable ?
+        `<input class="${c.stepperInput}" type="number" inputmode="decimal" data-psp-stepper="${escapedKey}" value="${value}"${
+            options.min !== undefined ? ` min="${options.min}"` : ""
+        }${options.max !== undefined ? ` max="${options.max}"` : ""} step="${options.step}" aria-label="${escapedLabel}" aria-valuetext="${escapedValueText}"${
+            options.disabled ? " disabled" : ""
+        }/>${options.unit ? `<span class="${c.stepperUnit} ft__on-surface">${escapeHtml(options.unit)}</span>` : ""}` :
+        `<span class="${c.stepperValue}" data-psp-stepper-display="${escapedKey}" role="spinbutton" tabindex="${
+            options.disabled ? "-1" : "0"
+        }" aria-label="${escapedLabel}" aria-valuenow="${value}"${
+            options.min !== undefined ? ` aria-valuemin="${options.min}"` : ""
+        }${options.max !== undefined ? ` aria-valuemax="${options.max}"` : ""} aria-valuetext="${escapedValueText}"${
+            options.disabled ? ' aria-disabled="true"' : ""
+        }>${escapedValueText}</span>`;
+
+    return `<div class="${c.stepper} fn__flex-center fn__size200" data-psp-stepper-wrap="${escapedKey}" role="group" aria-label="${escapedLabel}"${
+        options.disabled ? ' aria-disabled="true"' : ""
+    }>
+    <button class="${c.stepperBtn}" type="button" data-psp-stepper-step="-1" aria-label="${
+        escapeHtml(options.decreaseLabel)
+    }" title="${escapeHtml(options.decreaseLabel)}"${decDisabled ? " disabled" : ""}>
+        <svg aria-hidden="true"><use xlink:href="#iconMin"></use></svg>
+    </button>
+    ${center}
+    <button class="${c.stepperBtn}" type="button" data-psp-stepper-step="1" aria-label="${
+        escapeHtml(options.increaseLabel)
+    }" title="${escapeHtml(options.increaseLabel)}"${incDisabled ? " disabled" : ""}>
+        <svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg>
+    </button>
+</div>`;
+};
+
+export const stepperRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: number,
+    options: StepperControlOptions & {
+        description?: string;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string =>
+    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.stepperRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapeHtml(key)}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <span class="fn__space"></span>
+    ${stepperControlHtml(c, key, title, value, options)}
+</div>`;
+
 export const numberRowHtml = (
     c: PanelClasses,
     key: string,

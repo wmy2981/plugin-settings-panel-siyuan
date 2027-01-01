@@ -9,7 +9,9 @@ import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
     normalizeSliderValue,
+    normalizeStepperValue,
     resolveSliderBounds,
+    resolveStepperBounds,
 } from "../core/store";
 import type {
     CustomFieldHandle,
@@ -43,6 +45,8 @@ import {
     selectRowHtml,
     sliderControlHtml,
     sliderRowHtml,
+    stepperControlHtml,
+    stepperRowHtml,
     subtitleRowHtml,
     switchControlHtml,
     switchRowHtml,
@@ -473,6 +477,32 @@ export class PanelRender {
                     ),
                 };
             })() :
+            inlineField?.kind === "stepper" ?
+            (() => {
+                const bounds = resolveStepperBounds(inlineField);
+                const raw = Number(config[inlineField.key] ?? inlineField.default);
+                const value = Number.isFinite(raw) ?
+                    normalizeStepperValue(raw, inlineField) :
+                    normalizeStepperValue(inlineField.default, inlineField);
+                return {
+                    key: bindKey(item.id, inlineField.key),
+                    html: stepperControlHtml(
+                        c,
+                        bindKey(item.id, inlineField.key),
+                        this.host.t(inlineField.title),
+                        value,
+                        {
+                            ...bounds,
+                            unit: inlineField.unit ? this.host.t(inlineField.unit) : undefined,
+                            editable: inlineField.editable,
+                            valueText: this.formatStepperValue(inlineField, value),
+                            decreaseLabel: this.host.t("panel.stepper.decrease"),
+                            increaseLabel: this.host.t("panel.stepper.increase"),
+                            disabled,
+                        },
+                    ),
+                };
+            })() :
             undefined;
 
         const childRows: string[] = [];
@@ -560,6 +590,23 @@ export class PanelRender {
             } catch (error) {
                 this.host.reporter.report(
                     `slider.${field.key}.formatValue`,
+                    error,
+                    false,
+                    this.host.root?.ownerDocument,
+                );
+            }
+        }
+        const unit = field.unit ? this.host.t(field.unit) : "";
+        return unit ? `${value}${unit}` : String(value);
+    }
+
+    formatStepperValue(field: Extract<SettingField, {kind: "stepper";}>, value: number): string {
+        if (field.formatValue) {
+            try {
+                return String(field.formatValue(value));
+            } catch (error) {
+                this.host.reporter.report(
+                    `stepper.${field.key}.formatValue`,
                     error,
                     false,
                     this.host.root?.ownerDocument,
@@ -698,6 +745,32 @@ export class PanelRender {
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         showValue: field.showValue,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "stepper": {
+                const bounds = resolveStepperBounds(field);
+                const raw = Number(config[field.key] ?? field.default);
+                const value = Number.isFinite(raw) ?
+                    normalizeStepperValue(raw, field) :
+                    normalizeStepperValue(field.default, field);
+                return stepperRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    value,
+                    {
+                        ...bounds,
+                        unit: field.unit ? this.host.t(field.unit) : undefined,
+                        editable: field.editable,
+                        valueText: this.formatStepperValue(field, value),
+                        decreaseLabel: this.host.t("panel.stepper.decrease"),
+                        increaseLabel: this.host.t("panel.stepper.increase"),
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
                         isChild,
                         className: field.className,
                         richText,

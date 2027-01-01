@@ -15,6 +15,8 @@
   "badgeOpacityDesc": "思源原生数值滑块控件（kind: \"slider\"），调整角标透明度（20% 到 100%）。",
   "badgeFontSizeTitle": "字体大小",
   "badgeFontSizeDesc": "数值输入框（kind: \"number\"），设置角标文字大小（10px 到 20px）。",
+  "badgeOffsetTitle": "角落边距",
+  "badgeOffsetDesc": "原生步进器控件（`kind: \"stepper\"`），支持点按、长按连发与方向键以 `4px` 为步长调节边距。",
   "badgePositionTitle": "显示位置",
   "badgePositionDesc": "整行分段滑块控件（kind: \"segmented\"），复刻思源页签栏风格并带平滑切换动画。",
   "badgePositionTopLeft": "左上角",

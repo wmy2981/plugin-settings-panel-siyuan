@@ -221,6 +221,8 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.collapseBtn} svg,
     ${R} .${c.segmentedTrack}.${c.segmentedAnimated} > .${c.segmentedThumb},
     ${R} .${c.segmentedItem},
+    ${R} .${c.stepper},
+    ${R} .${c.stepperBtn},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -1090,6 +1092,126 @@ ${R}.${c.mobile} .${c.slider}:not(.${c.sliderHideValue}) > .${c.sliderValue} {
 ${R}.${c.mobile} .${c.sliderControl} > .b3-slider {
     height: 24px;
 }
+${R} .${c.stepper} {
+    display: inline-flex;
+    align-items: stretch;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    height: 28px;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-background);
+    box-shadow: inset 0 0 0 1px var(--b3-border-color);
+    overflow: hidden;
+    transition: box-shadow .15s ease;
+}
+${R} .${c.stepper}:focus-within:not([aria-disabled="true"]) {
+    box-shadow: inset 0 0 0 1px var(--b3-theme-primary);
+}
+${R} .config-item:not(.${c.unavailable}) .${c.stepper}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.stepperBtn} {
+    flex: 0 0 28px;
+    width: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--b3-theme-on-surface);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s ease, color .15s ease, opacity .15s ease;
+}
+${R} .${c.stepperBtn}:first-child {
+    border-inline-end: 1px solid var(--b3-border-color);
+}
+${R} .${c.stepperBtn}:last-child {
+    border-inline-start: 1px solid var(--b3-border-color);
+}
+@media (hover: hover) {
+    ${R} .${c.stepperBtn}:hover:not(:disabled) {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.stepperBtn}:active:not(:disabled) {
+    background-color: var(--b3-theme-surface-lighter);
+}
+${R} .${c.stepperBtn}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+}
+${R} .${c.stepperBtn}:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+}
+${R} .${c.stepperBtn} svg {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+}
+${R} .${c.stepperInput} {
+    flex: 1 1 0;
+    min-width: 2.5rem;
+    width: 0;
+    border: 0;
+    margin: 0;
+    padding: 0 6px;
+    background: transparent;
+    color: var(--b3-theme-on-background);
+    font: inherit;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+${R} .${c.stepperInput}::-webkit-outer-spin-button,
+${R} .${c.stepperInput}::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+${R} .${c.stepperInput}:disabled {
+    cursor: default;
+}
+${R} .${c.stepperValue} {
+    flex: 1 1 0;
+    min-width: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 8px;
+    color: var(--b3-theme-on-background);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    outline: none;
+}
+${R} .${c.stepperValue}:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--b3-theme-primary);
+}
+${R} .${c.stepperUnit} {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    padding-inline-end: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    user-select: none;
+}
+${R}.${c.mobile} .${c.stepper} {
+    height: 36px;
+}
+${R}.${c.mobile} .${c.stepperBtn} {
+    flex-basis: 36px;
+    width: 36px;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -1194,7 +1316,8 @@ ${R} .config-items > .${c.customBlock}::after {
         max-width: 60%;
         margin-top: 0;
     }
-    .b3-dialog__body ${R} .config-item.${c.sub} > .${c.slider} {
+    .b3-dialog__body ${R} .config-item.${c.sub} > .${c.slider},
+    .b3-dialog__body ${R} .config-item.${c.sub} > .${c.stepper} {
         flex: 0 1 auto;
         width: auto;
         min-width: 7rem;

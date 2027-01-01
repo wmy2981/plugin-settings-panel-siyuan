@@ -490,6 +490,15 @@ export class SettingsPanel {
         return field ? this.renderer.formatSliderValue(field, value) : String(value);
     }
 
+    formatStepperValue(itemId: string, key: string, value: number): string {
+        const item = this.itemsById.get(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "stepper";}> =>
+                entry.kind === "stepper" && entry.key === key,
+        );
+        return field ? this.renderer.formatStepperValue(field, value) : String(value);
+    }
+
     actionContext(itemId: string): PanelActionContext {
         return this.actions.actionContext(itemId);
     }

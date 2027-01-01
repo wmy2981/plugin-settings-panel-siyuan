@@ -167,19 +167,19 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 10 种控件写法
+## 4. 条目模型与 11 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
 1. **分组型条目（`defineGroupItem` / `kind: "group"`）**：
    - `inlineControl: "auto"`（默认）：自动把 `key === "enabled"` 的 `switch` 提到主行右侧；若无此开关且声明了 `isEnabled`，则将首个 `select` 或行内 `segmented`（`layout: "row"`）提到主行右侧；其余字段自动作为带树形引导线的缩进子行并支持折叠。
    - `inlineControl: "none"`：所有字段均作为子行渲染，主行仅显示标题与说明。
-   - `inlineControl: "<fieldKey>"`：指定某个 `switch`、`select`、`segmented` 或 `slider` 字段提到主行右侧。
+   - `inlineControl: "<fieldKey>"`：指定某个 `switch`、`select`、`segmented`、`slider` 或 `stepper` 字段提到主行右侧。
    - `category` 支持传数组（如 `category: ["appearance", "editor"]`），同一条目会在多个页签同时渲染、共享一份配置与按钮防重锁。
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 10 种控件字段示例
+### 4.2 11 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -202,6 +202,18 @@ const allFields: SettingField[] = [
         max: 100,
         step: 5,
         unit: "%",
+    },
+    // 6. 步进器（原生 − / 数值 / + 步进控件，支持 min/max/step、unit、editable、formatValue、长按连发与方向键）
+    {
+        kind: "stepper",
+        key: "edgeOffset",
+        title: "角落边距",
+        description: "按 4px 步长调整边距",
+        default: 16,
+        min: 8,
+        max: 48,
+        step: 4,
+        unit: "px",
     },
     // 6. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
     {

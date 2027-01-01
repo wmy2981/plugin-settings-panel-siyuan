@@ -15,6 +15,8 @@
   "badgeOpacityDesc": "Native SiYuan numeric slider (kind: \"slider\") adjusting badge transparency between 20% and 100%.",
   "badgeFontSizeTitle": "Font Size",
   "badgeFontSizeDesc": "Numeric input (kind: \"number\") setting badge font size in pixels (10px to 20px).",
+  "badgeOffsetTitle": "Corner Offset",
+  "badgeOffsetDesc": "Native stepper control (`kind: \"stepper\"`) adjusting corner offset in `4px` steps via buttons, long-press, or arrow keys.",
   "badgePositionTitle": "Corner Position",
   "badgePositionDesc": "Full-width segmented slider control (kind: \"segmented\") matching SiYuan's tab-bar style with smooth sliding indicator.",
   "badgePositionTopLeft": "Top left",

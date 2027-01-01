@@ -103,6 +103,66 @@ export const normalizeSliderValue = (
     return rounded === 0 ? 0 : rounded;
 };
 
+/** 解析步进器字段的有效边界与步长（`min`/`max` 可选，`step` 默认 `1`）。 */
+export const resolveStepperBounds = (
+    field: Pick<Extract<SettingField, {kind: "stepper";}>, "min" | "max" | "step">,
+): {min?: number; max?: number; step: number;} => {
+    const min = typeof field.min === "number" && Number.isFinite(field.min) ? field.min : undefined;
+    const rawMax = typeof field.max === "number" && Number.isFinite(field.max) ? field.max : undefined;
+    const max = min !== undefined && rawMax !== undefined && rawMax < min ? min : rawMax;
+    const step = typeof field.step === "number" && Number.isFinite(field.step) && field.step > 0 ? field.step : 1;
+    return {min, max, step};
+};
+
+/** 将步进器数值钳制到 `[min, max]` 并按精度规整，消除浮点误差。 */
+export const normalizeStepperValue = (
+    value: number,
+    field: Pick<Extract<SettingField, {kind: "stepper";}>, "min" | "max" | "step">,
+): number => {
+    const {min, max, step} = resolveStepperBounds(field);
+    let next = value;
+    if (min !== undefined && next < min) {
+        next = min;
+    }
+    if (max !== undefined && next > max) {
+        next = max;
+    }
+    const decimals = Math.min(
+        10,
+        Math.max(
+            decimalPlaces(step),
+            min !== undefined ? decimalPlaces(min) : 0,
+            decimalPlaces(next),
+        ),
+    );
+    const rounded = Number(next.toFixed(decimals));
+    return rounded === 0 ? 0 : rounded;
+};
+
+/** 计算步进器按 `delta` 个步长调整后的规整值。 */
+export const stepStepperValue = (
+    current: number,
+    delta: number,
+    field: Pick<Extract<SettingField, {kind: "stepper";}>, "min" | "max" | "step">,
+): number => {
+    const {min, max, step} = resolveStepperBounds(field);
+    const raw = current + delta * step;
+    const decimals = Math.min(
+        10,
+        Math.max(decimalPlaces(step), min !== undefined ? decimalPlaces(min) : 0, decimalPlaces(current)),
+    );
+    const precise = Number(raw.toFixed(decimals));
+    let next = precise;
+    if (min !== undefined && next < min) {
+        next = min;
+    }
+    if (max !== undefined && next > max) {
+        next = max;
+    }
+    const rounded = Number(next.toFixed(decimals));
+    return rounded === 0 ? 0 : rounded;
+};
+
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
     settings: readonly SettingField[],
@@ -182,6 +242,14 @@ export const normalizeConfig = (
                 } else {
                     warn?.(`"${field.key}" should be number, got ${JSON.stringify(value)}, falling back to default`);
                     result[field.key] = field.default;
+                }
+                break;
+            case "stepper":
+                if (typeof value === "number" && Number.isFinite(value)) {
+                    result[field.key] = normalizeStepperValue(value, field);
+                } else {
+                    warn?.(`"${field.key}" should be number, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = normalizeStepperValue(field.default, field);
                 }
                 break;
             case "select":
