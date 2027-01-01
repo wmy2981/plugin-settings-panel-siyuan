@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 11 种控件写法
+## 4. 条目模型与 12 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 11 种控件字段示例
+### 4.2 12 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -233,6 +233,20 @@ const allFields: SettingField[] = [
         options: [
             {value: "css", label: "CSS", icon: "iconCode"},
             {value: "js", label: "JS"},
+        ],
+    },
+    // 8. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，支持 min/max 与图标）
+    {
+        kind: "chips",
+        key: "visibleOn",
+        title: "生效场景",
+        description: "选择一个或多个生效场景",
+        default: ["desktop"],
+        min: 1,
+        options: [
+            {value: "desktop", label: "桌面端", icon: "iconLayout"},
+            {value: "mobile", label: "移动端", icon: "iconPhone"},
+            {value: "dock", label: "停靠栏", icon: "iconDock"},
         ],
     },
     // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）

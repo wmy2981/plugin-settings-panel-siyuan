@@ -8,6 +8,7 @@ import {isMobileFrontend} from "../core/frontend";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
+    normalizeChipsValue,
     normalizeSliderValue,
     normalizeStepperValue,
     resolveSliderBounds,
@@ -31,6 +32,7 @@ import {
     actionButtonHtml,
     buttonRowHtml,
     categoryEmptyHtml,
+    chipsRowHtml,
     customRowHtml,
     escapeHtml,
     markLastChildRow,
@@ -58,6 +60,7 @@ import {
     textareaRowHtml,
     textRowHtml,
     unavailableReasonRowHtml,
+    type RenderedChipOption,
     type RenderedSegmentedOption,
     type RenderedTab,
 } from "./html";
@@ -583,6 +586,16 @@ export class PanelRender {
         }));
     }
 
+    chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>): RenderedChipOption[] {
+        const raw = field.optionsProvider ? field.optionsProvider() : (field.options ?? []);
+        return raw.map((option) => ({
+            value: option.value,
+            label: this.host.t(option.label),
+            icon: option.icon,
+            iconSvg: option.iconSvg,
+        }));
+    }
+
     formatSliderValue(field: Extract<SettingField, {kind: "slider";}>, value: number): string {
         if (field.formatValue) {
             try {
@@ -668,6 +681,28 @@ export class PanelRender {
                         richText,
                     },
                 );
+            case "chips": {
+                const raw = config[field.key];
+                const selected = Array.isArray(raw) ?
+                    normalizeChipsValue(raw.filter((v): v is string => typeof v === "string"), field) :
+                    normalizeChipsValue(field.default, field);
+                return chipsRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    this.chipsOptionsOf(field),
+                    selected,
+                    {
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        layout: field.layout ?? "block",
+                        showCheckIcon: field.showCheckIcon,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
             case "note": {
                 const noteFormat = field.format ?? (richText ? "rich" : "plain");
                 return noteRowHtml(

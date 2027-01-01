@@ -41,6 +41,14 @@ export interface SegmentedOption extends SettingOption {
     iconSvg?: string;
 }
 
+/** 多选芯片（Filter Chip）选项。label 支持纯文本或 i18n key，可选附带图标。 */
+export interface ChipOption extends SettingOption {
+    /** 思源内置 SVG symbol 名（如 `iconTag`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+}
+
 /** 分级日志器接口。 */
 export interface PanelLogger {
     info(message: string, detail?: unknown): void;
@@ -131,6 +139,14 @@ export interface PanelClasses {
     readonly stepperInput: string;
     readonly stepperValue: string;
     readonly stepperUnit: string;
+    readonly chipsRow: string;
+    readonly chipsBlock: string;
+    readonly chips: string;
+    readonly chip: string;
+    readonly chipActive: string;
+    readonly chipCheck: string;
+    readonly chipIcon: string;
+    readonly chipLabel: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -270,7 +286,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 11 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented` 与自绘控件 `custom`）。 */
+/** 面板支持的 12 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -380,6 +396,28 @@ export type SettingField =
          * - `"row"`：标题右侧行内展示（窄屏自动换行铺满）。
          */
         layout?: "row" | "block";
+        className?: string;
+    }
+    | {
+        kind: "chips";
+        key: string;
+        title: string;
+        description?: string;
+        default: readonly string[];
+        options?: ChipOption[];
+        optionsProvider?: () => ChipOption[];
+        /** 最少需保持选中的数量（默认 `0`）。 */
+        min?: number;
+        /** 最多允许同时选中的数量（省略表示不限）。 */
+        max?: number;
+        /**
+         * 渲染布局：
+         * - `"block"`（默认）：标题与说明下方整行换行铺开；
+         * - `"row"`：标题右侧行内展示（窄屏自动换行铺满）。
+         */
+        layout?: "row" | "block";
+        /** 是否在选中芯片前显示勾选图标（默认 `true`）。 */
+        showCheckIcon?: boolean;
         className?: string;
     }
     | {

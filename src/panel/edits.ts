@@ -3,10 +3,13 @@
  */
 import type {ErrorReporter} from "../core/error";
 import {
+    normalizeChipsValue,
     normalizeStepperValue,
+    resolveChipsLimits,
     resolveStepperBounds,
     stepStepperValue,
 } from "../core/store";
+import type {PanelClasses} from "./classes";
 import type {
     ItemConfig,
     NormalizedSettingsItem,
@@ -21,6 +24,7 @@ import {
 
 export interface PanelEditsHost {
     readonly root: HTMLElement | undefined;
+    readonly classes: PanelClasses;
     readonly items: readonly NormalizedSettingsItem[];
     readonly store: SettingsStoreAdapter;
     readonly logger: PanelLogger;
@@ -51,6 +55,7 @@ interface ItemControlGroup {
     segmenteds: ControlBinding<HTMLElement>[];
     sliders: ControlBinding<HTMLInputElement>[];
     steppers: ControlBinding<HTMLElement>[];
+    chips: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -253,6 +258,54 @@ export class PanelEdits {
         return true;
     }
 
+    syncChipsDisplay(container: HTMLElement, selected: readonly string[]): void {
+        const c = this.host.classes;
+        const set = new Set(selected);
+        container.querySelectorAll<HTMLButtonElement>("[data-psp-chip-option]").forEach((button) => {
+            const value = button.dataset.pspChipOption ?? "";
+            const active = set.has(value);
+            button.classList.toggle("b3-chip--primary", active);
+            button.classList.toggle(c.chipActive, active);
+            button.setAttribute("aria-checked", active ? "true" : "false");
+        });
+    }
+
+    toggleChipOption(container: HTMLElement, encodedKey: string, value: string): void {
+        if (container.getAttribute("aria-disabled") === "true" || this.frozen) {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "chips";}> =>
+                entry.kind === "chips" && entry.key === key,
+        );
+        if (!field) {
+            return;
+        }
+        const currentRaw = this.host.store.get(itemId)[key];
+        const current = Array.isArray(currentRaw) ?
+            normalizeChipsValue(currentRaw.filter((v): v is string => typeof v === "string"), field) :
+            normalizeChipsValue(field.default, field);
+        const {min, max} = resolveChipsLimits(field);
+        const exists = current.includes(value);
+        let next: string[];
+        if (exists) {
+            if (current.length <= min) {
+                return;
+            }
+            next = current.filter((entry) => entry !== value);
+        } else {
+            if (max !== undefined && current.length >= max) {
+                return;
+            }
+            next = [...current, value];
+        }
+        this.syncChipsDisplay(container, next);
+        this.maybeAutoExpand(itemId, key, next);
+        void this.commit(itemId, {[key]: next});
+    }
+
     typeInput(encodedKey: string, raw: string): void {
         const target = this.targetOf(encodedKey);
         if (!target) {
@@ -402,7 +455,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -455,6 +508,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).steppers.push({element: wrap, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-chips]").forEach((chips) => {
+            const encoded = chips.dataset.pspChips;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).chips.push({element: chips, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -522,6 +585,15 @@ export class PanelEdits {
                     if (Number.isFinite(num)) {
                         this.syncStepperDisplay(element, encoded, num);
                     }
+                }
+            }
+            for (const {element, encoded, key} of group.chips) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const rawValue = config[key];
+                    const selected = Array.isArray(rawValue) ?
+                        rawValue.filter((entry): entry is string => typeof entry === "string") :
+                        [];
+                    this.syncChipsDisplay(element, selected);
                 }
             }
             for (const {element, encoded, key} of group.inputs) {

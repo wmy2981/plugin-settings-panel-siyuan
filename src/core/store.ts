@@ -163,6 +163,66 @@ export const stepStepperValue = (
     return rounded === 0 ? 0 : rounded;
 };
 
+/** 解析多选芯片字段的选中数量上下限（`min` >= 0，`max` >= `min`）。 */
+export const resolveChipsLimits = (
+    field: Pick<Extract<SettingField, {kind: "chips";}>, "min" | "max">,
+): {min: number; max?: number;} => {
+    const min = typeof field.min === "number" && Number.isFinite(field.min) && field.min > 0 ?
+        Math.floor(field.min) :
+        0;
+    const rawMax = typeof field.max === "number" && Number.isFinite(field.max) && field.max >= 0 ?
+        Math.floor(field.max) :
+        undefined;
+    const max = rawMax !== undefined && rawMax < min ? min : rawMax;
+    return {min, max};
+};
+
+/** 归一化多选芯片数组值：去重、校验合法静态选项并强制满足 `min`/`max` 约束。 */
+export const normalizeChipsValue = (
+    raw: readonly string[],
+    field: Pick<Extract<SettingField, {kind: "chips";}>, "default" | "options" | "optionsProvider" | "min" | "max">,
+): string[] => {
+    const {min, max} = resolveChipsLimits(field);
+    const allowed = field.options && !field.optionsProvider ?
+        new Set(field.options.map((option) => option.value)) :
+        undefined;
+    const result: string[] = [];
+    const seen = new Set<string>();
+    const push = (item: string): void => {
+        if (seen.has(item)) {
+            return;
+        }
+        if (allowed && !allowed.has(item)) {
+            return;
+        }
+        if (max !== undefined && result.length >= max) {
+            return;
+        }
+        seen.add(item);
+        result.push(item);
+    };
+    for (const item of raw) {
+        if (typeof item === "string") {
+            push(item);
+        }
+    }
+    if (result.length < min) {
+        for (const item of field.default) {
+            if (result.length >= min) {
+                break;
+            }
+            push(item);
+        }
+        for (const option of field.options ?? []) {
+            if (result.length >= min) {
+                break;
+            }
+            push(option.value);
+        }
+    }
+    return result;
+};
+
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
     settings: readonly SettingField[],
@@ -207,7 +267,7 @@ export const normalizeConfig = (
         }
         const value = source[field.key];
         if (typeof value === "undefined") {
-            result[field.key] = field.default;
+            result[field.key] = field.kind === "chips" ? normalizeChipsValue(field.default, field) : field.default;
             continue;
         }
         switch (field.kind) {
@@ -266,6 +326,14 @@ export const normalizeConfig = (
                         }, falling back to default`,
                     );
                     result[field.key] = field.default;
+                }
+                break;
+            case "chips":
+                if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) {
+                    result[field.key] = normalizeChipsValue(value, field);
+                } else {
+                    warn?.(`"${field.key}" should be string[], got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = normalizeChipsValue(field.default, field);
                 }
                 break;
             default:

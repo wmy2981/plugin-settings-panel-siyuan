@@ -223,6 +223,8 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.segmentedItem},
     ${R} .${c.stepper},
     ${R} .${c.stepperBtn},
+    ${R} .${c.chip},
+    ${R} .${c.chipCheck},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -1212,6 +1214,100 @@ ${R}.${c.mobile} .${c.stepperBtn} {
     flex-basis: 36px;
     width: 36px;
 }
+${R} .${c.chips} {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    min-width: 0;
+    max-width: 100%;
+}
+${R} .${c.chipsBlock} > .${c.chips} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips} {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    align-self: center;
+}
+${R} .config-items > .${c.chipsBlock}::after {
+    top: 26px;
+}
+${R} .${c.chip} {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 4px 10px;
+    border: 1px solid var(--b3-border-color);
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface);
+    font: inherit;
+    font-size: 12px;
+    line-height: 18px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+@media (hover: hover) {
+    ${R} .${c.chip}:hover:not(:disabled):not(.${c.chipActive}) {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.chip}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 1px;
+}
+${R} .${c.chip}.${c.chipActive} {
+    background-color: var(--b3-theme-primary);
+    border-color: var(--b3-theme-primary);
+    color: var(--b3-theme-on-primary);
+}
+${R} .${c.chip}:disabled {
+    cursor: default;
+}
+${R} .config-item:not(.${c.unavailable}) .${c.chips}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.chipCheck} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0;
+    height: 13px;
+    margin-inline-end: -5px;
+    overflow: hidden;
+    opacity: 0;
+    transition: width .15s ease, margin-inline-end .15s ease, opacity .15s ease;
+}
+${R} .${c.chip}.${c.chipActive} > .${c.chipCheck} {
+    width: 13px;
+    margin-inline-end: 0;
+    opacity: 1;
+}
+${R} .${c.chipCheck} > svg {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
+}
+${R} .${c.chipIcon} {
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
+    fill: currentColor;
+}
+${R} .${c.chipLabel} {
+    white-space: nowrap;
+}
+${R}.${c.mobile} .${c.chip} {
+    padding: 6px 12px;
+    min-height: 32px;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -1286,11 +1382,14 @@ ${R} .config-items > .${c.customBlock}::after {
         width: 8px;
     }
     .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after,
-    .b3-dialog__body ${R} .config-items > .${c.segmentedBlock}::after {
+    .b3-dialog__body ${R} .config-items > .${c.segmentedBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.chipsBlock}::after {
         top: 22px;
     }
-    .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented} {
+    .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
+    .b3-dialog__body ${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips} {
         width: 100%;
+        justify-content: flex-start;
         margin-top: 6px;
     }
     .b3-dialog__body ${R} .${c.customRow}:not(.${c.customBlock}) > .${c.customSlot} {

@@ -139,6 +139,7 @@ export {
     defineGroupItem,
     normalizeItem,
     type BuiltinStoreOptions,
+    type ChipOption,
     type CollapseMode,
     type CustomFieldHandle,
     type CustomFieldRenderContext,

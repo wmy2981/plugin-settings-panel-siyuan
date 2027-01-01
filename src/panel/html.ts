@@ -332,6 +332,94 @@ export const segmentedRowHtml = (
 </div>`;
 };
 
+export interface RenderedChipOption {
+    value: string;
+    label: string;
+    icon?: string;
+    iconSvg?: string;
+}
+
+const CHIP_CHECK_SVG =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.2 8.4L6.5 11.6L12.8 4.8"/></svg>';
+
+export const chipsControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    options: readonly RenderedChipOption[],
+    selected: readonly string[],
+    controlOptions: {
+        disabled?: boolean;
+        showCheckIcon?: boolean;
+    } = {},
+): string => {
+    const selectedSet = new Set(selected);
+    const disabled = controlOptions.disabled === true;
+    const showCheck = controlOptions.showCheckIcon !== false;
+    const itemsHtml = options.map((option) => {
+        const active = selectedSet.has(option.value);
+        const checkHtml = showCheck ?
+            `<span class="${c.chipCheck}" aria-hidden="true">${CHIP_CHECK_SVG}</span>` :
+            "";
+        const iconHtml = option.iconSvg ??
+            (option.icon ?
+                `<svg class="${c.chipIcon}" aria-hidden="true"><use xlink:href="#${
+                    escapeHtml(option.icon)
+                }"></use></svg>` :
+                "");
+        return `<button class="b3-chip b3-chip--middle ${c.chip}${
+            active ? ` b3-chip--primary ${c.chipActive}` : ""
+        }" type="button" role="checkbox" data-psp-chip-option="${escapeHtml(option.value)}" aria-checked="${
+            active ? "true" : "false"
+        }"${disabled ? " disabled" : ""}>${checkHtml}${iconHtml}<span class="${c.chipLabel}">${
+            escapeHtml(option.label)
+        }</span></button>`;
+    }).join("");
+    return `<div class="b3-chips ${c.chips}" data-psp-chips="${escapeHtml(key)}" role="group" aria-label="${
+        escapeHtml(label)
+    }"${disabled ? ' aria-disabled="true"' : ""}>${itemsHtml}</div>`;
+};
+
+export const chipsRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: readonly RenderedChipOption[],
+    selected: readonly string[],
+    rowOptions: {
+        description?: string;
+        disabled?: boolean;
+        layout?: "row" | "block";
+        showCheckIcon?: boolean;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    } = {},
+): string => {
+    const control = chipsControlHtml(c, key, title, options, selected, {
+        disabled: rowOptions.disabled,
+        showCheckIcon: rowOptions.showCheckIcon,
+    });
+    const isChild = rowOptions.isChild !== false;
+    const richText = rowOptions.richText !== false;
+    const extra = extraClass(rowOptions.className);
+    if ((rowOptions.layout ?? "block") === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.chipsRow} ${c.chipsBlock}${extra}" data-psp-row="${
+            escapeHtml(key)
+        }">
+    ${mainHtml(c, title, rowOptions.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.chipsRow}${extra}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(c, title, rowOptions.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
 export const selectRowHtml = (
     c: PanelClasses,
     key: string,

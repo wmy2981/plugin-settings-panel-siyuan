@@ -473,6 +473,10 @@ export class SettingsPanel {
         return this.renderer.segmentedOptionsOf(field);
     }
 
+    chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>): {value: string; label: string;}[] {
+        return this.renderer.chipsOptionsOf(field);
+    }
+
     syncSegmentedValue(container: HTMLElement, value: string, animate: boolean): void {
         this.segmented.selectValue(container, value, animate);
     }

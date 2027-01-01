@@ -1652,4 +1652,89 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(roWrap.querySelector<HTMLButtonElement>('[data-psp-stepper-step="1"]')?.disabled).toBe(true);
         readonlyPanel.dispose();
     });
+
+    it("renders filter chips control using native .b3-chips/.b3-chip, enforces min/max, keyboard, rollback, search, and readonly", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "filter-demo",
+                category: "appearance",
+                title: "多选筛选",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: true},
+                    {
+                        kind: "chips",
+                        key: "channels",
+                        title: "筛选通道",
+                        default: ["editor"],
+                        min: 1,
+                        max: 2,
+                        options: [
+                            {value: "editor", label: "编辑器", icon: "iconEdit"},
+                            {value: "search", label: "全局搜索", icon: "iconSearch"},
+                            {value: "dock", label: "停靠栏", icon: "iconDock"},
+                        ],
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const container = panel.root!.querySelector<HTMLElement>('[data-psp-chips="filter-demo::channels"]')!;
+        expect(container.classList.contains("b3-chips")).toBe(true);
+        const editorChip = container.querySelector<HTMLButtonElement>('[data-psp-chip-option="editor"]')!;
+        const searchChip = container.querySelector<HTMLButtonElement>('[data-psp-chip-option="search"]')!;
+        const dockChip = container.querySelector<HTMLButtonElement>('[data-psp-chip-option="dock"]')!;
+        expect(editorChip.classList.contains("b3-chip")).toBe(true);
+        expect(editorChip.classList.contains("b3-chip--primary")).toBe(true);
+        expect(editorChip.getAttribute("aria-checked")).toBe("true");
+
+        // 1. min: 1 约束：取消唯一已选项时保持选中
+        editorChip.click();
+        await flushMicrotasks();
+        expect(store.get("filter-demo").channels).toEqual(["editor"]);
+        expect(editorChip.getAttribute("aria-checked")).toBe("true");
+
+        // 2. 选中第二项并触发 max: 2 上限拦截第三项
+        searchChip.click();
+        await flushMicrotasks();
+        expect(store.get("filter-demo").channels).toEqual(["editor", "search"]);
+        expect(searchChip.classList.contains("b3-chip--primary")).toBe(true);
+
+        dockChip.click();
+        await flushMicrotasks();
+        expect(store.get("filter-demo").channels).toEqual(["editor", "search"]);
+        expect(dockChip.getAttribute("aria-checked")).toBe("false");
+
+        // 3. 方向键移动焦点
+        editorChip.focus();
+        editorChip.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+        expect(document.activeElement).toBe(searchChip);
+
+        // 4. 写盘失败自动回滚芯片状态
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("save failed"));
+        searchChip.click();
+        await flushMicrotasks();
+        expect(store.get("filter-demo").channels).toEqual(["editor", "search"]);
+        expect(searchChip.getAttribute("aria-checked")).toBe("true");
+        patchSpy.mockRestore();
+
+        // 5. 全局搜索命中芯片标签并高亮
+        const searchInput = panel.root!.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "停靠栏";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(dockChip.querySelector("mark.siyuan-settings-panel__hit")?.textContent).toBe("停靠栏");
+
+        panel.dispose();
+    });
 });

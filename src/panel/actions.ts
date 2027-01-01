@@ -307,6 +307,39 @@ export class PanelActions {
                 }
                 return;
             }
+            const chipOption = target?.closest?.("[data-psp-chip-option]") as HTMLButtonElement | null | undefined;
+            if (chipOption && scope.contains(chipOption)) {
+                const container = chipOption.closest<HTMLElement>("[data-psp-chips]");
+                if (!container || container.getAttribute("aria-disabled") === "true" || chipOption.disabled) {
+                    return;
+                }
+                const enabledChips = [
+                    ...container.querySelectorAll<HTMLButtonElement>("[data-psp-chip-option]"),
+                ].filter((btn) => !btn.disabled);
+                const currentIndex = enabledChips.indexOf(chipOption);
+                if (currentIndex < 0 || enabledChips.length === 0) {
+                    return;
+                }
+                const rtl = this.collapse.isRtlDirection(container);
+                const prevKey = rtl ? "ArrowRight" : "ArrowLeft";
+                const nextKey = rtl ? "ArrowLeft" : "ArrowRight";
+                let nextIndex = -1;
+                if (event.key === nextKey || event.key === "ArrowDown") {
+                    nextIndex = (currentIndex + 1) % enabledChips.length;
+                } else if (event.key === prevKey || event.key === "ArrowUp") {
+                    nextIndex = (currentIndex - 1 + enabledChips.length) % enabledChips.length;
+                } else if (event.key === "Home") {
+                    nextIndex = 0;
+                } else if (event.key === "End") {
+                    nextIndex = enabledChips.length - 1;
+                }
+                if (nextIndex >= 0) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    enabledChips[nextIndex]?.focus();
+                }
+                return;
+            }
             const stepperTarget = target?.closest?.("[data-psp-stepper], [data-psp-stepper-display]") as
                 | HTMLElement
                 | null
@@ -390,6 +423,18 @@ export class PanelActions {
                 }
                 return;
             }
+            const chipOption = target?.closest?.("[data-psp-chip-option]") as HTMLButtonElement | null | undefined;
+            if (chipOption && scope.contains(chipOption)) {
+                const container = chipOption.closest<HTMLElement>("[data-psp-chips]");
+                if (container && container.getAttribute("aria-disabled") !== "true" && !chipOption.disabled) {
+                    const encoded = container.dataset.pspChips;
+                    const value = chipOption.dataset.pspChipOption;
+                    if (encoded && value !== undefined) {
+                        this.edits.toggleChipOption(container, encoded, value);
+                    }
+                }
+                return;
+            }
             const stepBtn = target?.closest?.("[data-psp-stepper-step]") as HTMLButtonElement | null | undefined;
             if (stepBtn && scope.contains(stepBtn)) {
                 if (this.suppressStepperClickBtn === stepBtn) {
@@ -428,7 +473,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {

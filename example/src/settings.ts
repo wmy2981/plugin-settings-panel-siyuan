@@ -344,6 +344,20 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     ],
                 },
                 {
+                    kind: "chips",
+                    key: "visibleOn",
+                    title: "badgeChannelsTitle",
+                    description: "badgeChannelsDesc",
+                    default: ["desktop", "dock"],
+                    min: 1,
+                    options: [
+                        {value: "desktop", label: "badgeChannelDesktop", icon: "iconLayout"},
+                        {value: "mobile", label: "badgeChannelMobile", icon: "iconPhone"},
+                        {value: "dock", label: "badgeChannelDock", icon: "iconDock"},
+                        {value: "fullscreen", label: "badgeChannelFullscreen", icon: "iconFullscreen"},
+                    ],
+                },
+                {
                     kind: "custom",
                     key: "accentColor",
                     title: "badgeAccentTitle",

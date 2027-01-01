@@ -399,4 +399,33 @@ describe("CollapseStateStore", () => {
         });
         expect(warnings.length).toBe(2);
     });
+
+    it("normalizes chips fields with deduplication, option filtering, and min/max constraints", () => {
+        const settings: SettingField[] = [
+            {
+                kind: "chips",
+                key: "tags",
+                title: "Tags",
+                default: ["a"],
+                min: 1,
+                max: 2,
+                options: [
+                    {value: "a", label: "A"},
+                    {value: "b", label: "B"},
+                    {value: "c", label: "C"},
+                ],
+            },
+        ];
+        const warnings: string[] = [];
+        expect(normalizeConfig(settings, {tags: ["b", "b", "unknown", "c", "a"]}, (w) => warnings.push(w))).toEqual({
+            tags: ["b", "c"],
+        });
+        expect(normalizeConfig(settings, {tags: []}, (w) => warnings.push(w))).toEqual({
+            tags: ["a"],
+        });
+        expect(normalizeConfig(settings, {tags: "not-array"}, (w) => warnings.push(w))).toEqual({
+            tags: ["a"],
+        });
+        expect(warnings.length).toBe(1);
+    });
 });

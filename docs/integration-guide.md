@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 11 Field Kinds
+## 4. Item Models & All 12 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 11 Field Kinds
+### 4.2 Examples for All 12 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -233,6 +233,20 @@ const allFields: SettingField[] = [
         options: [
             {value: "css", label: "CSS", icon: "iconCode"},
             {value: "js", label: "JS"},
+        ],
+    },
+    // 8. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, with min/max & icons)
+    {
+        kind: "chips",
+        key: "visibleOn",
+        title: "Display Contexts",
+        description: "Select one or more active contexts",
+        default: ["desktop"],
+        min: 1,
+        options: [
+            {value: "desktop", label: "Desktop", icon: "iconLayout"},
+            {value: "mobile", label: "Mobile", icon: "iconPhone"},
+            {value: "dock", label: "Side Dock", icon: "iconDock"},
         ],
     },
     // 8. Action button (outline default / block + primary or pink + icon + dynamic label)
