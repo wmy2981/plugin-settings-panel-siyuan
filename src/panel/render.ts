@@ -485,6 +485,7 @@ export class PanelRender {
                             valueText: this.formatSliderValue(inlineField, value),
                             disabled,
                             showValue: inlineField.showValue,
+                            appearance: inlineField.appearance,
                         },
                     ),
                 };
@@ -954,6 +955,7 @@ export class PanelRender {
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         showValue: field.showValue,
+                        appearance: field.appearance,
                         isChild,
                         className: field.className,
                         richText,
