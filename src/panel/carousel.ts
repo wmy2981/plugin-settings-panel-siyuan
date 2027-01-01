@@ -129,8 +129,12 @@ export class PanelCarousel {
         let startX = 0;
         let startY = 0;
         let lastX = 0;
-        let paused = false;
+        let hovered = false;
+        let focused = false;
+        let touching = false;
         let timer: number | undefined;
+
+        const isPaused = (): boolean => hovered || focused || touching;
 
         const clearTimer = (): void => {
             if (timer !== undefined) {
@@ -146,7 +150,7 @@ export class PanelCarousel {
                 selectable ||
                 !Number.isFinite(autoplayMs) ||
                 autoplayMs < 1000 ||
-                paused ||
+                isPaused() ||
                 prefersReducedMotion(container.ownerDocument)
             ) {
                 return;
@@ -156,7 +160,7 @@ export class PanelCarousel {
                 return;
             }
             timer = view.setInterval(() => {
-                if (!container.isConnected || paused || container.getAttribute("aria-disabled") === "true") {
+                if (!container.isConnected || isPaused() || container.getAttribute("aria-disabled") === "true") {
                     return;
                 }
                 if (!this.step(container, 1, false)) {
@@ -165,12 +169,23 @@ export class PanelCarousel {
             }, autoplayMs);
         };
 
-        const pause = (): void => {
-            paused = true;
+        const onMouseEnter = (): void => {
+            hovered = true;
             clearTimer();
         };
-        const resume = (): void => {
-            paused = false;
+        const onMouseLeave = (): void => {
+            hovered = false;
+            armAutoplay();
+        };
+        const onFocusIn = (): void => {
+            focused = true;
+            clearTimer();
+        };
+        const onFocusOut = (event: FocusEvent): void => {
+            if (event.relatedTarget instanceof Node && container.contains(event.relatedTarget)) {
+                return;
+            }
+            focused = false;
             armAutoplay();
         };
 
@@ -220,7 +235,8 @@ export class PanelCarousel {
                 return;
             }
             event.stopPropagation();
-            pause();
+            touching = true;
+            clearTimer();
             touchActive = true;
             axis = "pending";
             startX = event.touches[0].clientX;
@@ -267,13 +283,14 @@ export class PanelCarousel {
             if (wasHorizontal) {
                 finishSwipe(lastX - startX, event.type === "touchcancel");
             }
-            resume();
+            touching = false;
+            armAutoplay();
         };
 
-        container.addEventListener("mouseenter", pause);
-        container.addEventListener("mouseleave", resume);
-        container.addEventListener("focusin", pause);
-        container.addEventListener("focusout", resume);
+        container.addEventListener("mouseenter", onMouseEnter);
+        container.addEventListener("mouseleave", onMouseLeave);
+        container.addEventListener("focusin", onFocusIn);
+        container.addEventListener("focusout", onFocusOut);
         if (isMobile) {
             viewport?.addEventListener("touchstart", onTouchStart, {passive: true});
             viewport?.addEventListener("touchmove", onTouchMove, {passive: false});
@@ -285,10 +302,10 @@ export class PanelCarousel {
 
         this.cleanups.push(() => {
             clearTimer();
-            container.removeEventListener("mouseenter", pause);
-            container.removeEventListener("mouseleave", resume);
-            container.removeEventListener("focusin", pause);
-            container.removeEventListener("focusout", resume);
+            container.removeEventListener("mouseenter", onMouseEnter);
+            container.removeEventListener("mouseleave", onMouseLeave);
+            container.removeEventListener("focusin", onFocusIn);
+            container.removeEventListener("focusout", onFocusOut);
             if (isMobile) {
                 viewport?.removeEventListener("touchstart", onTouchStart);
                 viewport?.removeEventListener("touchmove", onTouchMove);

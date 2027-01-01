@@ -104,6 +104,7 @@ export class PanelSearch {
     private scrollFrame?: number;
     private scrollFrameView?: Window;
     private tabBarTimer?: number;
+    private tabBarTimerView?: Window;
     private cachedIndex?: SearchIndex;
     private hasHighlights = false;
 
@@ -658,15 +659,19 @@ export class PanelSearch {
 
     private releaseTabBarHeight(root: HTMLElement): void {
         if (this.tabBarTimer !== undefined) {
-            window.clearTimeout(this.tabBarTimer);
+            (this.tabBarTimerView ?? window).clearTimeout(this.tabBarTimer);
             this.tabBarTimer = undefined;
+            this.tabBarTimerView = undefined;
         }
         const bar = root.querySelector<HTMLElement>(".layout-tab-bar");
         if (!bar) {
             return;
         }
-        this.tabBarTimer = window.setTimeout(() => {
+        const view = root.ownerDocument.defaultView ?? window;
+        this.tabBarTimerView = view;
+        this.tabBarTimer = view.setTimeout(() => {
             this.tabBarTimer = undefined;
+            this.tabBarTimerView = undefined;
             bar.style.removeProperty(TABBAR_HEIGHT_VAR);
         }, TABBAR_ANIM_MS);
     }
@@ -679,8 +684,9 @@ export class PanelSearch {
             this.scrollFrameView = undefined;
         }
         if (this.tabBarTimer !== undefined) {
-            window.clearTimeout(this.tabBarTimer);
+            (this.tabBarTimerView ?? window).clearTimeout(this.tabBarTimer);
             this.tabBarTimer = undefined;
+            this.tabBarTimerView = undefined;
         }
         this.active = false;
         this.searchText = "";
