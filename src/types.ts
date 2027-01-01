@@ -74,7 +74,7 @@ export interface CarouselSlide {
     action?: {
         label: string | ((context: PanelActionContext) => string);
         appearance?: "outline" | "block";
-        tone?: "primary" | "pink";
+        tone?: ButtonTone;
         icon?: string;
         iconSvg?: string;
         onClick: (context: PanelActionContext) => void | Promise<void>;
@@ -83,6 +83,9 @@ export interface CarouselSlide {
 
 /** 数值滑块的视觉与动画风格：`"smooth"`（默认，丝滑优化版）或 `"native"`（思源原生 `.b3-slider`）。 */
 export type SliderAppearance = "smooth" | "native";
+
+/** 按钮配色：`primary`（默认主题色）、`pink`（思源捐赠粉，仅 `block` 生效）或 `danger`（思源原生危险红，`outline` 与 `block` 均生效）。 */
+export type ButtonTone = "primary" | "pink" | "danger";
 
 /** 分级日志器接口。 */
 export interface PanelLogger {
@@ -308,8 +311,8 @@ export interface NoteAction {
     label: string | ((context: PanelActionContext) => string);
     /** 按钮外观：`outline`（默认次要按钮）或 `block`（填充块状按钮）。 */
     appearance?: "outline" | "block";
-    /** `block` 外观配色：`primary`（默认主题色）或 `pink`（思源捐赠粉）。 */
-    tone?: "primary" | "pink";
+    /** 按钮配色：`primary`（默认主题色）、`pink`（思源捐赠粉，仅 `block` 生效）或 `danger`（思源原生危险红，`outline` 与 `block` 均生效）。 */
+    tone?: ButtonTone;
     /** 思源内置 SVG symbol 名（如 `iconGithub`）。 */
     icon?: string;
     /** 自定义完整 SVG 标记。 */
@@ -632,7 +635,7 @@ export type SettingField =
         title: string;
         description?: string;
         appearance?: "outline" | "block";
-        tone?: "primary" | "pink";
+        tone?: ButtonTone;
         icon?: string;
         iconSvg?: string;
         label: string | ((context: PanelActionContext) => string);

@@ -139,6 +139,7 @@ export {
     defineGroupItem,
     normalizeItem,
     type BuiltinStoreOptions,
+    type ButtonTone,
     type CarouselSlide,
     type ChipOption,
     type CollapseMode,
