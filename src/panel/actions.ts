@@ -26,6 +26,7 @@ import type {PanelCollapse} from "./collapse-dom";
 import type {PanelEdits} from "./edits";
 import {parseBindKey} from "./rows";
 import type {PanelSegmented} from "./segmented";
+import type {PanelWheel} from "./wheel";
 
 export interface PanelActionsHost {
     readonly root: HTMLElement | undefined;
@@ -69,6 +70,7 @@ export class PanelActions {
         private readonly edits: PanelEdits,
         private readonly collapse: PanelCollapse,
         private readonly segmented: PanelSegmented,
+        private readonly wheel: PanelWheel,
     ) {
         this.clickGuard = new PendingClickGuard(host.reporter);
     }
@@ -307,6 +309,48 @@ export class PanelActions {
                 }
                 return;
             }
+            const wheelContainer = target?.closest?.("[data-psp-wheel]") as HTMLElement | null | undefined;
+            if (wheelContainer && scope.contains(wheelContainer)) {
+                if (wheelContainer.getAttribute("aria-disabled") === "true") {
+                    return;
+                }
+                const encoded = wheelContainer.dataset.pspWheel;
+                if (!encoded) {
+                    return;
+                }
+                const prev = wheelContainer.querySelector<HTMLButtonElement>(`.${c.wheelOptionActive}`)?.dataset
+                    .pspWheelOption;
+                let next: string | undefined;
+                if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    next = this.wheel.stepContainer(wheelContainer, 1);
+                } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    next = this.wheel.stepContainer(wheelContainer, -1);
+                } else if (event.key === "PageDown") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    next = this.wheel.stepContainer(wheelContainer, 3);
+                } else if (event.key === "PageUp") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    next = this.wheel.stepContainer(wheelContainer, -3);
+                } else if (event.key === "Home") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    next = this.wheel.selectBoundary(wheelContainer, "first");
+                } else if (event.key === "End") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    next = this.wheel.selectBoundary(wheelContainer, "last");
+                }
+                if (next !== undefined && next !== prev) {
+                    this.edits.commitControl(encoded, next);
+                }
+                return;
+            }
             const chipOption = target?.closest?.("[data-psp-chip-option]") as HTMLButtonElement | null | undefined;
             if (chipOption && scope.contains(chipOption)) {
                 const container = chipOption.closest<HTMLElement>("[data-psp-chips]");
@@ -423,6 +467,21 @@ export class PanelActions {
                 }
                 return;
             }
+            const wheelOption = target?.closest?.("[data-psp-wheel-option]") as HTMLButtonElement | null | undefined;
+            if (wheelOption && scope.contains(wheelOption)) {
+                const container = wheelOption.closest<HTMLElement>("[data-psp-wheel]");
+                if (container && container.getAttribute("aria-disabled") !== "true" && !wheelOption.disabled) {
+                    const encoded = container.dataset.pspWheel;
+                    const value = wheelOption.dataset.pspWheelOption;
+                    if (encoded && value !== undefined) {
+                        const changed = this.wheel.selectValue(container, value, true);
+                        if (changed) {
+                            this.edits.commitControl(encoded, value);
+                        }
+                    }
+                }
+                return;
+            }
             const chipOption = target?.closest?.("[data-psp-chip-option]") as HTMLButtonElement | null | undefined;
             if (chipOption && scope.contains(chipOption)) {
                 const container = chipOption.closest<HTMLElement>("[data-psp-chips]");
@@ -473,7 +532,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {

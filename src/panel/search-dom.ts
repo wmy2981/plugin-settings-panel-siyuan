@@ -74,6 +74,7 @@ export interface PanelSearchHost {
     selectOptionsOf(field: Extract<SettingField, {kind: "select";}>): {value: string; label: string;}[];
     segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): {value: string; label: string;}[];
     chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>): {value: string; label: string;}[];
+    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>): {value: string; label: string;}[];
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string;
     setItemDomCollapsed(
         pane: HTMLElement,
@@ -357,7 +358,7 @@ export class PanelSearch {
                 return;
             }
             row.querySelectorAll<HTMLElement>(
-                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}, .${c.chipLabel}`,
+                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}, .${c.chipLabel}, .${c.wheelLabel}`,
             ).forEach((target) => this.highlightText(target, keywords));
         });
         const group = pane.querySelector<HTMLElement>("[data-psp-search-group]");
@@ -513,6 +514,13 @@ export class PanelSearch {
             if (field.kind === "chips") {
                 if (field.optionsProvider) {
                     fields.push(fieldOf(...this.host.chipsOptionsOf(field).map((option) => option.label)));
+                } else {
+                    (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
+                }
+            }
+            if (field.kind === "wheel") {
+                if (field.optionsProvider) {
+                    fields.push(fieldOf(...this.host.wheelOptionsOf(field).map((option) => option.label)));
                 } else {
                     (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
                 }

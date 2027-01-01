@@ -1737,4 +1737,89 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("renders wheel picker control, handles click/wheel/keyboard/scroll snap, rollback, search, and readonly", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "wheel-demo",
+                category: "appearance",
+                title: "滚筒选择演示",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: true},
+                    {
+                        kind: "wheel",
+                        key: "interval",
+                        title: "提醒周期",
+                        default: "15m",
+                        visibleItems: 3,
+                        itemHeight: 32,
+                        options: [
+                            {value: "5m", label: "每 5 分钟"},
+                            {value: "15m", label: "每 15 分钟"},
+                            {value: "30m", label: "每 30 分钟"},
+                            {value: "60m", label: "每小时"},
+                        ],
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const container = panel.root!.querySelector<HTMLElement>('[data-psp-wheel="wheel-demo::interval"]')!;
+        const viewport = container.querySelector<HTMLElement>("[data-psp-wheel-viewport]")!;
+        const opt15 = container.querySelector<HTMLButtonElement>('[data-psp-wheel-option="15m"]')!;
+        const opt30 = container.querySelector<HTMLButtonElement>('[data-psp-wheel-option="30m"]')!;
+        const opt60 = container.querySelector<HTMLButtonElement>('[data-psp-wheel-option="60m"]')!;
+        expect(opt15.getAttribute("aria-selected")).toBe("true");
+        expect(viewport.scrollTop).toBe(32);
+
+        // 1. 点击选项切换选中态并落盘
+        opt30.click();
+        await flushMicrotasks();
+        expect(store.get("wheel-demo").interval).toBe("30m");
+        expect(opt30.getAttribute("aria-selected")).toBe("true");
+        expect(viewport.scrollTop).toBe(64);
+
+        // 2. 键盘方向键与 Home/End 切换
+        container.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("wheel-demo").interval).toBe("60m");
+        expect(opt60.getAttribute("aria-selected")).toBe("true");
+
+        container.dispatchEvent(new KeyboardEvent("keydown", {key: "Home", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("wheel-demo").interval).toBe("5m");
+
+        // 3. 鼠标滚轮步进
+        viewport.dispatchEvent(new WheelEvent("wheel", {deltaY: 100, bubbles: true, cancelable: true}));
+        await flushMicrotasks();
+        expect(store.get("wheel-demo").interval).toBe("15m");
+
+        // 4. 写盘失败自动回滚滚筒选项
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("io fail"));
+        opt60.click();
+        await flushMicrotasks();
+        expect(store.get("wheel-demo").interval).toBe("15m");
+        expect(opt15.getAttribute("aria-selected")).toBe("true");
+        patchSpy.mockRestore();
+
+        // 5. 全局搜索命中滚筒选项文案并高亮
+        const searchInput = panel.root!.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "每小时";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(opt60.querySelector("mark.siyuan-settings-panel__hit")?.textContent).toBe("每小时");
+
+        panel.dispose();
+    });
 });

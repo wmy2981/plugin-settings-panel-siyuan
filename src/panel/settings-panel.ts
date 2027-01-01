@@ -90,6 +90,7 @@ import {
 import {PanelSegmented} from "./segmented";
 import {PanelSwipe} from "./swipe";
 import {PanelTabs} from "./tabs";
+import {PanelWheel} from "./wheel";
 
 const ensureRegion = (parent: HTMLElement, className: string): HTMLElement => {
     const existing = parent.querySelector<HTMLElement>(`.${className}`);
@@ -256,6 +257,7 @@ export class SettingsPanel {
     private readonly search: PanelSearch;
     private readonly collapse: PanelCollapse;
     private readonly segmented: PanelSegmented;
+    private readonly wheel: PanelWheel;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -295,8 +297,9 @@ export class SettingsPanel {
         this.search = new PanelSearch(this);
         this.collapse = new PanelCollapse(this, this.collapseStore);
         this.segmented = new PanelSegmented(this);
+        this.wheel = new PanelWheel(this);
         this.renderer = new PanelRender(this, this.collapse);
-        this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented);
+        this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented, this.wheel);
     }
 
     // ------------------------------------------------------------ 公开状态与宿主能力
@@ -477,12 +480,25 @@ export class SettingsPanel {
         return this.renderer.chipsOptionsOf(field);
     }
 
+    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>): {value: string; label: string;}[] {
+        return this.renderer.wheelOptionsOf(field);
+    }
+
     syncSegmentedValue(container: HTMLElement, value: string, animate: boolean): void {
         this.segmented.selectValue(container, value, animate);
     }
 
+    syncWheelValue(container: HTMLElement, value: string, animate: boolean): void {
+        this.wheel.selectValue(container, value, animate);
+    }
+
+    commitWheelValue(encodedKey: string, value: string): void {
+        this.edits.commitControl(encodedKey, value);
+    }
+
     syncSegmentedLayout(): void {
         this.segmented.syncAll(false);
+        this.wheel.syncAll(false);
     }
 
     formatSliderValue(itemId: string, key: string, value: number): string {
@@ -963,6 +979,7 @@ export class SettingsPanel {
         this.swipe.dispose();
         this.search.dispose();
         this.segmented.dispose();
+        this.wheel.dispose();
         this.pendingMessages = [];
 
         const setting = new Setting({
@@ -984,6 +1001,7 @@ export class SettingsPanel {
                 this.tabs.unwatchTabBarEdges();
                 this.search.dispose();
                 this.segmented.dispose();
+        this.wheel.dispose();
                 this.collapseUnsubscribe?.();
                 this.collapseUnsubscribe = undefined;
                 this.collapseModeUnsubscribe?.();
@@ -1160,6 +1178,7 @@ export class SettingsPanel {
         this.close();
         this.swipe.dispose();
         this.segmented.dispose();
+        this.wheel.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1229,6 +1248,7 @@ export class SettingsPanel {
             this.appliedDialogClasses = nextDialogClasses;
         }
         this.segmented.syncAll(false);
+        this.wheel.syncAll(false);
     }
 
     private render(): void {
@@ -1254,6 +1274,7 @@ export class SettingsPanel {
         this.swipe.bind(panel);
         this.search.bind(panel);
         this.segmented.bind(panel);
+        this.wheel.bind(panel);
         this.applySearchAvailability();
         this.collapse.syncCollapseActionButtons();
         if (isMobileFrontend()) {
@@ -1307,6 +1328,7 @@ export class SettingsPanel {
             this.swipe.dispose();
             this.search.dispose();
             this.segmented.dispose();
+        this.wheel.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();
@@ -1339,6 +1361,7 @@ export class SettingsPanel {
             }
         });
         this.segmented.syncAll(false);
+        this.wheel.syncAll(false);
     }
 
     private async loadUnavailableConfigs(generation: number): Promise<void> {

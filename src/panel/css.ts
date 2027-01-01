@@ -225,6 +225,7 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.stepperBtn},
     ${R} .${c.chip},
     ${R} .${c.chipCheck},
+    ${R} .${c.wheelOption},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -1308,6 +1309,98 @@ ${R}.${c.mobile} .${c.chip} {
     padding: 6px 12px;
     min-height: 32px;
 }
+${R} .${c.wheel} {
+    position: relative;
+    flex: 0 0 var(--psp-control-width, 200px);
+    width: var(--psp-control-width, 200px);
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    box-shadow: inset 0 0 0 1px var(--b3-border-color);
+    overflow: hidden;
+    user-select: none;
+    outline: none;
+}
+${R} .${c.wheel}:focus-visible:not([aria-disabled="true"]) {
+    box-shadow: inset 0 0 0 1px var(--b3-theme-primary), 0 0 0 1px var(--b3-theme-primary);
+}
+${R} .config-item:not(.${c.unavailable}) .${c.wheel}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.wheelBlock} > .${c.wheel} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .config-items > .${c.wheelBlock}::after {
+    top: 26px;
+}
+${R} .${c.wheelHighlight} {
+    position: absolute;
+    inset-inline: 6px;
+    top: 50%;
+    height: var(--psp-wheel-item-height, 32px);
+    transform: translateY(-50%);
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-list-hover);
+    box-shadow: inset 0 1px 0 var(--b3-border-color), inset 0 -1px 0 var(--b3-border-color);
+    pointer-events: none;
+    z-index: 0;
+}
+${R} .${c.wheelViewport} {
+    position: relative;
+    z-index: 1;
+    height: calc(var(--psp-wheel-item-height, 32px) * var(--psp-wheel-visible, 5));
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
+}
+${R} .${c.wheelViewport}::-webkit-scrollbar {
+    display: none;
+}
+${R} .${c.wheelList} {
+    display: flex;
+    flex-direction: column;
+    padding-block: calc(var(--psp-wheel-item-height, 32px) * (var(--psp-wheel-visible, 5) - 1) / 2);
+}
+${R} .${c.wheelOption} {
+    flex: 0 0 var(--psp-wheel-item-height, 32px);
+    height: var(--psp-wheel-item-height, 32px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--b3-theme-on-surface);
+    opacity: .68;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    scroll-snap-align: center;
+    -webkit-tap-highlight-color: transparent;
+    transition: color .15s ease, opacity .15s ease, transform .15s ease;
+}
+${R} .${c.wheelOption}:disabled {
+    cursor: default;
+}
+${R} .${c.wheelOptionActive} {
+    color: var(--b3-theme-on-background);
+    font-weight: 600;
+    opacity: 1;
+}
+${R} .${c.wheelLabel} {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -1383,11 +1476,13 @@ ${R} .config-items > .${c.customBlock}::after {
     }
     .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after,
     .b3-dialog__body ${R} .config-items > .${c.segmentedBlock}::after,
-    .b3-dialog__body ${R} .config-items > .${c.chipsBlock}::after {
+    .b3-dialog__body ${R} .config-items > .${c.chipsBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.wheelBlock}::after {
         top: 22px;
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
-    .b3-dialog__body ${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips} {
+    .b3-dialog__body ${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips},
+    .b3-dialog__body ${R} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel} {
         width: 100%;
         justify-content: flex-start;
         margin-top: 6px;

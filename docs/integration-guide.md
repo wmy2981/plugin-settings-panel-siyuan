@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 12 Field Kinds
+## 4. Item Models & All 13 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 12 Field Kinds
+### 4.2 Examples for All 13 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -247,6 +247,19 @@ const allFields: SettingField[] = [
             {value: "desktop", label: "Desktop", icon: "iconLayout"},
             {value: "mobile", label: "Mobile", icon: "iconPhone"},
             {value: "dock", label: "Side Dock", icon: "iconDock"},
+        ],
+    },
+    // 9. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight, mouse wheel & keyboard support)
+    {
+        kind: "wheel",
+        key: "cadence",
+        title: "Refresh Cadence",
+        default: "15m",
+        visibleItems: 3,
+        options: [
+            {value: "5m", label: "Every 5 min"},
+            {value: "15m", label: "Every 15 min"},
+            {value: "60m", label: "Every hour"},
         ],
     },
     // 8. Action button (outline default / block + primary or pink + icon + dynamic label)

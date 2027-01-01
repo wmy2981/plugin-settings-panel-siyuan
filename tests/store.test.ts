@@ -428,4 +428,24 @@ describe("CollapseStateStore", () => {
         });
         expect(warnings.length).toBe(1);
     });
+
+    it("normalizes wheel fields against static options and falls back to default", () => {
+        const settings: SettingField[] = [
+            {
+                kind: "wheel",
+                key: "interval",
+                title: "Interval",
+                default: "15m",
+                options: [
+                    {value: "5m", label: "5 min"},
+                    {value: "15m", label: "15 min"},
+                    {value: "60m", label: "1 hour"},
+                ],
+            },
+        ];
+        const warnings: string[] = [];
+        expect(normalizeConfig(settings, {interval: "60m"}, (w) => warnings.push(w))).toEqual({interval: "60m"});
+        expect(normalizeConfig(settings, {interval: "invalid"}, (w) => warnings.push(w))).toEqual({interval: "15m"});
+        expect(warnings.length).toBe(1);
+    });
 });

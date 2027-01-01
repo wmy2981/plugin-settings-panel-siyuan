@@ -435,6 +435,27 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
+        // 4b. 独立顶层行：原生滚筒选择器（kind: "wheel"）
+        defineFieldItem({
+            id: "refresh-cadence",
+            category: "general",
+            field: {
+                kind: "wheel",
+                key: "cadence",
+                title: "refreshCadenceTitle",
+                description: "refreshCadenceDesc",
+                default: "15m",
+                visibleItems: 3,
+                options: [
+                    {value: "manual", label: "cadenceManual"},
+                    {value: "5m", label: "cadence5m"},
+                    {value: "15m", label: "cadence15m"},
+                    {value: "30m", label: "cadence30m"},
+                    {value: "60m", label: "cadence60m"},
+                ],
+            },
+        }),
+
         // 5. 可用性约束示例：仅 Electron 桌面端 + 最低思源版本
         defineGroupItem({
             id: "desktop-integration",

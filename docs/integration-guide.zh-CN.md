@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 12 种控件写法
+## 4. 条目模型与 13 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 12 种控件字段示例
+### 4.2 13 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -247,6 +247,19 @@ const allFields: SettingField[] = [
             {value: "desktop", label: "桌面端", icon: "iconLayout"},
             {value: "mobile", label: "移动端", icon: "iconPhone"},
             {value: "dock", label: "停靠栏", icon: "iconDock"},
+        ],
+    },
+    // 9. 滚筒选择器（纵向滚动吸附滚轮，支持 visibleItems、itemHeight、鼠标滚轮与键盘方向键）
+    {
+        kind: "wheel",
+        key: "cadence",
+        title: "刷新周期",
+        default: "15m",
+        visibleItems: 3,
+        options: [
+            {value: "5m", label: "每 5 分钟"},
+            {value: "15m", label: "每 15 分钟"},
+            {value: "60m", label: "每小时"},
         ],
     },
     // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）

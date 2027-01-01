@@ -147,6 +147,15 @@ export interface PanelClasses {
     readonly chipCheck: string;
     readonly chipIcon: string;
     readonly chipLabel: string;
+    readonly wheelRow: string;
+    readonly wheelBlock: string;
+    readonly wheel: string;
+    readonly wheelHighlight: string;
+    readonly wheelViewport: string;
+    readonly wheelList: string;
+    readonly wheelOption: string;
+    readonly wheelOptionActive: string;
+    readonly wheelLabel: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -286,7 +295,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 12 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips` 与自绘控件 `custom`）。 */
+/** 面板支持的 13 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -418,6 +427,26 @@ export type SettingField =
         layout?: "row" | "block";
         /** 是否在选中芯片前显示勾选图标（默认 `true`）。 */
         showCheckIcon?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "wheel";
+        key: string;
+        title: string;
+        description?: string;
+        default: string;
+        options?: SettingOption[];
+        optionsProvider?: () => SettingOption[];
+        /** 同时可见行数（自动归一化为奇数，范围 `3`..`7`，默认 `5`）。 */
+        visibleItems?: number;
+        /** 单项高度（px，默认 `32`）。 */
+        itemHeight?: number;
+        /**
+         * 渲染布局：
+         * - `"row"`（默认）：标题右侧紧凑滚筒（窄屏自动铺满）；
+         * - `"block"`：标题与说明下方整行铺开。
+         */
+        layout?: "row" | "block";
         className?: string;
     }
     | {

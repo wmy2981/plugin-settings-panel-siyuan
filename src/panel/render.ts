@@ -60,6 +60,7 @@ import {
     textareaRowHtml,
     textRowHtml,
     unavailableReasonRowHtml,
+    wheelRowHtml,
     type RenderedChipOption,
     type RenderedSegmentedOption,
     type RenderedTab,
@@ -596,6 +597,11 @@ export class PanelRender {
         }));
     }
 
+    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>): {value: string; label: string;}[] {
+        const raw = field.optionsProvider ? field.optionsProvider() : (field.options ?? []);
+        return raw.map((option) => ({value: option.value, label: this.host.t(option.label)}));
+    }
+
     formatSliderValue(field: Extract<SettingField, {kind: "slider";}>, value: number): string {
         if (field.formatValue) {
             try {
@@ -703,6 +709,24 @@ export class PanelRender {
                     },
                 );
             }
+            case "wheel":
+                return wheelRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    this.wheelOptionsOf(field),
+                    String(config[field.key] ?? field.default),
+                    {
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        visibleItems: field.visibleItems,
+                        itemHeight: field.itemHeight,
+                        layout: field.layout ?? "row",
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
             case "note": {
                 const noteFormat = field.format ?? (richText ? "rich" : "plain");
                 return noteRowHtml(

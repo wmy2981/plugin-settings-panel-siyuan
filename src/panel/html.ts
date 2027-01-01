@@ -420,6 +420,90 @@ export const chipsRowHtml = (
 </div>`;
 };
 
+export const wheelControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    options: readonly {value: string; label: string;}[],
+    current: string,
+    controlOptions: {
+        visibleItems?: number;
+        itemHeight?: number;
+        disabled?: boolean;
+    } = {},
+): string => {
+    const rawVisible = typeof controlOptions.visibleItems === "number" && Number.isFinite(controlOptions.visibleItems) ?
+        Math.round(controlOptions.visibleItems) :
+        5;
+    const clampedVisible = Math.min(7, Math.max(3, rawVisible));
+    const visibleItems = clampedVisible % 2 === 0 ? Math.min(7, clampedVisible + 1) : clampedVisible;
+    const itemHeight = typeof controlOptions.itemHeight === "number" &&
+        Number.isFinite(controlOptions.itemHeight) && controlOptions.itemHeight >= 24 ?
+        Math.round(controlOptions.itemHeight) :
+        32;
+    const disabled = controlOptions.disabled === true;
+    const hasMatch = options.some((option) => option.value === current);
+    const itemsHtml = options.map((option, index) => {
+        const active = option.value === current || (!hasMatch && index === 0);
+        return `<button class="${c.wheelOption}${active ? ` ${c.wheelOptionActive}` : ""}" type="button" role="option" data-psp-wheel-option="${
+            escapeHtml(option.value)
+        }" aria-selected="${active ? "true" : "false"}" tabindex="-1"${disabled ? " disabled" : ""}><span class="${c.wheelLabel}">${
+            escapeHtml(option.label)
+        }</span></button>`;
+    }).join("");
+
+    return `<div class="${c.wheel}" data-psp-wheel="${escapeHtml(key)}" data-psp-wheel-item-height="${itemHeight}" data-psp-wheel-visible="${visibleItems}" style="--psp-wheel-item-height:${itemHeight}px;--psp-wheel-visible:${visibleItems};" role="listbox" tabindex="${
+        disabled ? "-1" : "0"
+    }" aria-label="${escapeHtml(label)}"${disabled ? ' aria-disabled="true"' : ""}>
+    <div class="${c.wheelHighlight}" aria-hidden="true"></div>
+    <div class="${c.wheelViewport}" data-psp-wheel-viewport="1">
+        <div class="${c.wheelList}">${itemsHtml}</div>
+    </div>
+</div>`;
+};
+
+export const wheelRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: readonly {value: string; label: string;}[],
+    current: string,
+    rowOptions: {
+        description?: string;
+        disabled?: boolean;
+        visibleItems?: number;
+        itemHeight?: number;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    } = {},
+): string => {
+    const control = wheelControlHtml(c, key, title, options, current, {
+        visibleItems: rowOptions.visibleItems,
+        itemHeight: rowOptions.itemHeight,
+        disabled: rowOptions.disabled,
+    });
+    const isChild = rowOptions.isChild !== false;
+    const richText = rowOptions.richText !== false;
+    const extra = extraClass(rowOptions.className);
+    if (rowOptions.layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.wheelRow} ${c.wheelBlock}${extra}" data-psp-row="${
+            escapeHtml(key)
+        }">
+    ${mainHtml(c, title, rowOptions.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.wheelRow}${extra}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(c, title, rowOptions.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
 export const selectRowHtml = (
     c: PanelClasses,
     key: string,

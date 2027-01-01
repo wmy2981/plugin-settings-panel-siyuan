@@ -314,6 +314,7 @@ export const normalizeConfig = (
                 break;
             case "select":
             case "segmented":
+            case "wheel":
                 if (
                     typeof value === "string" &&
                     (!field.options || field.optionsProvider || field.options.some((option) => option.value === value))

@@ -38,6 +38,7 @@ export interface PanelEditsHost {
     setItemCollapse(itemId: string, collapsed: boolean): void;
     notifyChange(itemId: string, config: ItemConfig): void;
     syncSegmentedValue?(container: HTMLElement, value: string, animate: boolean): void;
+    syncWheelValue?(container: HTMLElement, value: string, animate: boolean): void;
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
@@ -56,6 +57,7 @@ interface ItemControlGroup {
     sliders: ControlBinding<HTMLInputElement>[];
     steppers: ControlBinding<HTMLElement>[];
     chips: ControlBinding<HTMLElement>[];
+    wheels: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -455,7 +457,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -518,6 +520,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).chips.push({element: chips, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-wheel]").forEach((wheel) => {
+            const encoded = wheel.dataset.pspWheel;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).wheels.push({element: wheel, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -594,6 +606,11 @@ export class PanelEdits {
                         rawValue.filter((entry): entry is string => typeof entry === "string") :
                         [];
                     this.syncChipsDisplay(element, selected);
+                }
+            }
+            for (const {element, encoded, key} of group.wheels) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.host.syncWheelValue?.(element, String(config[key] ?? ""), true);
                 }
             }
             for (const {element, encoded, key} of group.inputs) {
