@@ -1813,6 +1813,8 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain("var(--psp-wheel-item-height, 28px)");
         expect(css).not.toContain("var(--psp-wheel-item-height, 32px)");
         expect(css).not.toMatch(/stepper\s*\{[^}]*height:\s*36px/);
+        expect(css).toContain("border: 1px solid var(--b3-border-color);");
+        expect(css).not.toMatch(/stepper\s*\{[^}]*box-shadow:\s*inset/);
         expect(css).not.toMatch(/chip\s*\{[^}]*min-height:\s*30px/);
 
         panel.dispose();

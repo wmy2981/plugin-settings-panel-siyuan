@@ -1109,21 +1109,21 @@ ${R} .${c.stepper} {
     min-width: 0;
     max-width: 100%;
     height: 28px;
+    border: 1px solid var(--b3-border-color);
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-background);
-    box-shadow: inset 0 0 0 1px var(--b3-border-color);
     overflow: hidden;
-    transition: box-shadow .15s ease;
+    transition: border-color .15s ease, box-shadow .15s ease;
 }
 ${R} .${c.stepper}:focus-within:not([aria-disabled="true"]) {
-    box-shadow: inset 0 0 0 1px var(--b3-theme-primary);
+    border-color: var(--b3-theme-primary);
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.stepper}[aria-disabled="true"] {
     opacity: .6;
 }
 ${R} .${c.stepperBtn} {
-    flex: 0 0 28px;
-    width: 28px;
+    flex: 0 0 26px;
+    width: 26px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
