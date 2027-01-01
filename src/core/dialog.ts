@@ -31,6 +31,14 @@ import {
 
 export type DialogTarget = Dialog | Document | Element | null | undefined;
 
+const fallbackDialogStacks = new WeakMap<Document, Dialog[]>();
+const ALLOWED_TEXTAREA_RESIZE = new Set(["none", "both", "horizontal", "vertical"]);
+
+const isTopFallbackDialog = (doc: Document, dialog: Dialog): boolean => {
+    const stack = fallbackDialogStacks.get(doc);
+    return !stack || stack.length === 0 || stack[stack.length - 1] === dialog;
+};
+
 export type {
     ConfirmDialogOptions,
     DialogOptions,
@@ -203,7 +211,8 @@ const createFallbackDialogInDocument = (
             options.disableClose ||
             event.isComposing ||
             event.repeat ||
-            event.key !== "Escape"
+            event.key !== "Escape" ||
+            !isTopFallbackDialog(targetDoc, dialog)
         ) {
             return;
         }
@@ -226,6 +235,16 @@ const createFallbackDialogInDocument = (
                 return;
             }
             destroyed = true;
+            const stack = fallbackDialogStacks.get(targetDoc);
+            if (stack) {
+                const index = stack.lastIndexOf(dialog);
+                if (index >= 0) {
+                    stack.splice(index, 1);
+                }
+                if (stack.length === 0) {
+                    fallbackDialogStacks.delete(targetDoc);
+                }
+            }
             targetDoc.removeEventListener("keydown", onKeyDown, true);
             root.classList.remove("b3-dialog--open");
             root.remove();
@@ -244,6 +263,9 @@ const createFallbackDialogInDocument = (
                     return;
                 }
                 if (event.key === "Escape" && !event.repeat) {
+                    if (options.disableClose || !isTopFallbackDialog(targetDoc, dialog)) {
+                        return;
+                    }
                     dialog.destroy();
                     event.preventDefault();
                     event.stopPropagation();
@@ -304,6 +326,9 @@ const createFallbackDialogInDocument = (
     dialogEl.append(scrim, container);
     root.append(dialogEl);
     targetDoc.body.append(root);
+    const stack = fallbackDialogStacks.get(targetDoc) ?? [];
+    stack.push(dialog);
+    fallbackDialogStacks.set(targetDoc, stack);
     targetDoc.addEventListener("keydown", onKeyDown, true);
 
     return dialog;
@@ -462,9 +487,10 @@ const openInputFallback = (
 ): Dialog => {
     const cancelText = hostLanguage(targetDoc, "cancel", "Cancel");
     const confirmText = options.confirmText || hostLanguage(targetDoc, "confirm", "Confirm");
+    const safeResize = options.resize && ALLOWED_TEXTAREA_RESIZE.has(options.resize) ? options.resize : "none";
     const inputHTML = options.multiline ?
-        `<textarea spellcheck="false" class="b3-text-field fn__block" style="resize:${options.resize || "none"};${
-            options.resize === "vertical" ? "min-height:28px;max-height:min(480px, 50vh)" : ""
+        `<textarea spellcheck="false" class="b3-text-field fn__block" style="resize:${safeResize};${
+            safeResize === "vertical" ? "min-height:28px;max-height:min(480px, 50vh)" : ""
         }" data-dialog-input></textarea>` :
         `<input spellcheck="false" class="b3-text-field fn__block" value="" data-dialog-input>`;
 
