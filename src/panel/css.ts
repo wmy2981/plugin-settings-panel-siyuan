@@ -987,6 +987,31 @@ ${R} .config-item .b3-slider:disabled {
 ${R} .b3-switch {
     margin-inline-start: auto;
 }
+${R} .b3-button[data-psp-button-tone="danger"]:not(.b3-button--outline) {
+    background-color: var(--b3-theme-error);
+    color: var(--b3-theme-on-error, #fff);
+}
+${R} .b3-button[data-psp-button-tone="danger"]:not(.b3-button--outline):hover:not(:disabled),
+${R} .b3-button[data-psp-button-tone="danger"]:not(.b3-button--outline):focus-visible:not(:disabled) {
+    background-color: var(--b3-theme-error);
+    color: var(--b3-theme-on-error, #fff);
+    box-shadow: var(--b3-button-shadow);
+    filter: brightness(1.06);
+}
+${R} .b3-button.b3-button--outline[data-psp-button-tone="danger"] {
+    color: var(--b3-theme-error);
+    box-shadow: inset 0 0 0 0.6px var(--b3-theme-error);
+    background-color: transparent;
+}
+${R} .b3-button.b3-button--outline[data-psp-button-tone="danger"]:hover:not(:disabled),
+${R} .b3-button.b3-button--outline[data-psp-button-tone="danger"]:focus-visible:not(:disabled) {
+    color: var(--b3-theme-error);
+    background-color: color-mix(in srgb, var(--b3-theme-error) 10%, transparent);
+    box-shadow: inset 0 0 0 1px var(--b3-theme-error);
+}
+${R} .b3-button.b3-button--outline[data-psp-button-tone="danger"]:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--b3-theme-error) 16%, transparent);
+}
 ${R} .${c.textarea} {
     display: block;
     width: 100%;
