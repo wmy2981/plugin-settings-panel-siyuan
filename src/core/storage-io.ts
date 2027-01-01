@@ -16,6 +16,9 @@ export const mapLimit = async <T, R>(
     limit: number,
     run: (item: T, index: number) => Promise<R>,
 ): Promise<R[]> => {
+    if (items.length === 0) {
+        return [];
+    }
     const results = new Array<R>(items.length);
     let cursor = 0;
     const worker = async (): Promise<void> => {
@@ -28,7 +31,8 @@ export const mapLimit = async <T, R>(
             results[index] = await run(items[index], index);
         }
     };
-    const workers = Math.max(1, Math.min(limit, items.length));
+    const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 1;
+    const workers = Math.max(1, Math.min(safeLimit, items.length));
     await Promise.all(Array.from({length: workers}, () => worker()));
     return results;
 };
@@ -60,7 +64,15 @@ const statusOf = (response: unknown): StorageStatus => {
 /** 列出插件私有存储目录下的全部文件名（不含子目录）。目录不存在时返回空数组。 */
 export const listStoredFiles = async (plugin: Plugin, logger?: PanelLogger): Promise<string[]> => {
     const dir = `/data/storage/petal/${plugin.name}`;
-    const response: KernelResponse = await fetchSyncPost("/api/file/readDir", {path: dir}, undefined, false);
+    const response: KernelResponse | null | undefined = await fetchSyncPost(
+        "/api/file/readDir",
+        {path: dir},
+        undefined,
+        false,
+    );
+    if (!response || typeof response !== "object") {
+        throw new Error(`cannot list ${dir}: unexpected kernel response ${JSON.stringify(response)}`);
+    }
     if (response.code === 404) {
         return [];
     }
@@ -75,19 +87,33 @@ export const listStoredFiles = async (plugin: Plugin, logger?: PanelLogger): Pro
     return names;
 };
 
+export type StoredFileReadResult =
+    | {ok: true; value: unknown;}
+    | {ok: false; error: unknown;};
+
+/** 读取存储文件内容，区分“文件不存在（ok: true, value: null）”与“读取异常（ok: false）”。 */
+export const readStoredFileChecked = async (
+    plugin: Plugin,
+    storageName: string,
+    logger?: PanelLogger,
+): Promise<StoredFileReadResult> => {
+    try {
+        const stored = await plugin.loadData(storageName);
+        return {ok: true, value: stored === "" || stored === undefined ? null : stored};
+    } catch (error) {
+        logger?.warn(`cannot read ${storageName}`, error);
+        return {ok: false, error};
+    }
+};
+
 /** 读取存储文件内容；不存在或读取失败时返回 `null`。 */
 export const readStoredFile = async (
     plugin: Plugin,
     storageName: string,
     logger?: PanelLogger,
 ): Promise<unknown> => {
-    try {
-        const stored = await plugin.loadData(storageName);
-        return stored === "" || stored === undefined ? null : stored;
-    } catch (error) {
-        logger?.warn(`cannot read ${storageName}`, error);
-        return null;
-    }
+    const result = await readStoredFileChecked(plugin, storageName, logger);
+    return result.ok ? result.value : null;
 };
 
 /** 写入存储文件。 */

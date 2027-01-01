@@ -163,9 +163,12 @@ export const openMobileSheetDialog = (options: {content?: string;} = {}): Dialog
     return new Dialog(options);
 };
 
+const escapeMockAttr = (value: string): string =>
+    value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 export const openInputDialog = (options: Record<string, unknown>): Dialog => {
     mockState.inputDialogCalls.push(options);
-    return new Dialog({content: `<input data-dialog-input value="${String(options.value ?? "")}">`});
+    return new Dialog({content: `<input data-dialog-input value="${escapeMockAttr(String(options.value ?? ""))}">`});
 };
 
 export const openDatePicker = (options: Record<string, unknown>): {result: Promise<unknown>; destroy(): void;} => {

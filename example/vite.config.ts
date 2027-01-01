@@ -14,7 +14,38 @@ import {
 } from "vite";
 
 const root = import.meta.dirname;
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf8"));
+
+/** 从主项目 package.json 动态读取版本号，避免示例插件各处硬编码。 */
+function readRootVersion(): string {
+    const rootPkgPath = path.resolve(root, "../package.json");
+    const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, "utf8")) as {version?: unknown;};
+    if (typeof rootPkg.version !== "string" || !SEMVER.test(rootPkg.version)) {
+        throw new Error(`Root package.json version is missing or invalid: ${String(rootPkg.version)}`);
+    }
+    return rootPkg.version;
+}
+
+/** 构造带动态版本号的 plugin.json 对象（保持 version 位于 url 之后）。 */
+function buildRuntimeManifest(version: string): Record<string, unknown> {
+    const output: Record<string, unknown> = {};
+    let inserted = false;
+    for (const [key, value] of Object.entries(manifest as Record<string, unknown>)) {
+        if (key === "version") {
+            continue;
+        }
+        output[key] = value;
+        if (key === "url") {
+            output.version = version;
+            inserted = true;
+        }
+    }
+    if (!inserted) {
+        output.version = version;
+    }
+    return output;
+}
 
 /** 按 plugin.json 声明查找 assets/ 中的图标与预览图，声明但缺失时直接报错。 */
 function imageAssets(): {source: string; name: string;}[] {
@@ -42,7 +73,6 @@ function packageFiles(): {source: string; name: string;}[] {
         ...imageAssets(),
         ...readmes.map((name) => ({source: path.join(root, name), name})),
         {source: path.join(root, "LICENSE"), name: "LICENSE"},
-        {source: path.join(root, "plugin.json"), name: "plugin.json"},
     ];
     for (const file of files) {
         if (!fs.existsSync(file.source)) {
@@ -144,7 +174,7 @@ function assertConsoleKept(bundle: string): void {
 }
 
 /** 同步 i18n、校验日志保留并在生产模式下打包 package.zip。 */
-function buildArtifacts(options: {production: boolean; outDir: string;}): Plugin {
+function buildArtifacts(options: {production: boolean; outDir: string; version: string;}): Plugin {
     const outDir = path.join(root, options.outDir);
     return {
         name: "siyuan-plugin:artifacts",
@@ -158,7 +188,12 @@ function buildArtifacts(options: {production: boolean; outDir: string;}): Plugin
             }
             const indexCss = path.join(outDir, "index.css");
             if (!fs.existsSync(indexCss)) {
-                fs.writeFileSync(indexCss, "");
+                const srcCss = path.join(root, "src/index.css");
+                if (fs.existsSync(srcCss)) {
+                    fs.copyFileSync(srcCss, indexCss);
+                } else {
+                    fs.writeFileSync(indexCss, "");
+                }
             }
             const indexJs = fs.readFileSync(path.join(outDir, "index.js"), "utf8");
             assertConsoleKept(indexJs);
@@ -166,8 +201,15 @@ function buildArtifacts(options: {production: boolean; outDir: string;}): Plugin
                 return;
             }
             for (const file of packageFiles()) {
-                fs.copyFileSync(file.source, path.join(outDir, file.name));
+                const target = path.join(outDir, file.name);
+                fs.mkdirSync(path.dirname(target), {recursive: true});
+                fs.copyFileSync(file.source, target);
             }
+            fs.writeFileSync(
+                path.join(outDir, "plugin.json"),
+                `${JSON.stringify(buildRuntimeManifest(options.version), null, 2)}\n`,
+                "utf8",
+            );
             writePackageZip(outDir, path.join(root, "package.zip"));
         },
     };
@@ -176,9 +218,13 @@ function buildArtifacts(options: {production: boolean; outDir: string;}): Plugin
 export default defineConfig(({mode}) => {
     const production = mode === "production";
     const outDir = production ? "dist" : ".";
+    const version = readRootVersion();
 
     return {
         publicDir: false,
+        define: {
+            __PLUGIN_VERSION__: JSON.stringify(version),
+        },
         build: {
             outDir,
             emptyOutDir: production,
@@ -196,6 +242,6 @@ export default defineConfig(({mode}) => {
                 external: ["siyuan"],
             },
         },
-        plugins: [buildArtifacts({production, outDir})],
+        plugins: [buildArtifacts({production, outDir, version})],
     };
 });

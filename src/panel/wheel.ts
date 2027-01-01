@@ -22,7 +22,7 @@ const SCROLL_SETTLE_MS = 90;
 
 export class PanelWheel {
     private cleanups: (() => void)[] = [];
-    private readonly programmaticContainers = new WeakSet<HTMLElement>();
+    private readonly programmaticTimers = new Map<HTMLElement, {timer: number; view: Window;}>();
 
     constructor(private readonly host: PanelWheelHost) {}
 
@@ -127,26 +127,33 @@ export class PanelWheel {
         }
     }
 
+    private clearProgrammatic(container: HTMLElement): void {
+        const pending = this.programmaticTimers.get(container);
+        if (pending) {
+            pending.view.clearTimeout(pending.timer);
+            this.programmaticTimers.delete(container);
+        }
+    }
+
     private scrollToIndex(container: HTMLElement, index: number, animate: boolean): void {
         const viewport = container.querySelector<HTMLElement>("[data-psp-wheel-viewport]");
         if (!viewport) {
             return;
         }
         const top = Math.max(0, index * this.itemHeightOf(container));
-        this.programmaticContainers.add(container);
+        this.clearProgrammatic(container);
+        const view = container.ownerDocument.defaultView;
         const smooth = animate && !prefersReducedMotion(container.ownerDocument);
+        if (view) {
+            const timer = view.setTimeout(() => {
+                this.programmaticTimers.delete(container);
+            }, smooth ? 180 : 0);
+            this.programmaticTimers.set(container, {timer, view});
+        }
         if (smooth && typeof viewport.scrollTo === "function") {
             viewport.scrollTo({top, behavior: "smooth"});
         } else {
             viewport.scrollTop = top;
-        }
-        const view = container.ownerDocument.defaultView;
-        if (view) {
-            view.setTimeout(() => {
-                this.programmaticContainers.delete(container);
-            }, smooth ? 180 : 0);
-        } else {
-            this.programmaticContainers.delete(container);
         }
     }
 
@@ -188,7 +195,7 @@ export class PanelWheel {
         };
 
         const onScroll = (): void => {
-            if (this.programmaticContainers.has(container) || container.getAttribute("aria-disabled") === "true") {
+            if (this.programmaticTimers.has(container) || container.getAttribute("aria-disabled") === "true") {
                 return;
             }
             clearTimer();
@@ -227,6 +234,10 @@ export class PanelWheel {
     }
 
     dispose(): void {
+        for (const pending of this.programmaticTimers.values()) {
+            pending.view.clearTimeout(pending.timer);
+        }
+        this.programmaticTimers.clear();
         const list = this.cleanups.splice(0);
         list.forEach((cleanup) => cleanup());
     }

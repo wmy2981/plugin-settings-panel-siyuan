@@ -46,6 +46,8 @@ beforeEach(() => {
     if (typeof document !== "undefined") {
         document.head.innerHTML = "";
         document.body.innerHTML = "";
+        document.body.className = "";
+        document.documentElement.removeAttribute("dir");
     }
     window.siyuan = baseSiyuan() as unknown as typeof window.siyuan;
     window.open = vi.fn() as unknown as typeof window.open;
@@ -57,5 +59,6 @@ beforeEach(() => {
 
 afterEach(() => {
     closeOpenSettings();
+    vi.useRealTimers();
     vi.restoreAllMocks();
 });

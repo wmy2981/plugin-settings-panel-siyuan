@@ -8,6 +8,14 @@ const BIND_SEPARATOR = "::";
 
 export const bindKey = (itemId: string, key: string): string => `${itemId}${BIND_SEPARATOR}${key}`;
 
+/** 转义属性选择器内的动态字符串，防止特殊字符（如 `"`、`\`、`]`）引发 `querySelector` SyntaxError。 */
+export const escapeAttrValue = (value: string): string => {
+    if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+        return CSS.escape(value);
+    }
+    return value.replace(/["\\]/g, "\\$&");
+};
+
 export const parseBindKey = (value: string): [string, string] => {
     const index = value.indexOf(BIND_SEPARATOR);
     return index < 0 ?

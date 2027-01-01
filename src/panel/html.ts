@@ -7,6 +7,7 @@ import {
     renderRichBlock,
     renderRichInline,
 } from "../core/rich-text";
+import type {SliderAppearance} from "../types";
 import type {PanelClasses} from "./classes";
 
 export {escapeHtml};
@@ -38,7 +39,7 @@ export interface SubtitleCollapseOptions {
 export interface ActionButtonOptions {
     disabled?: boolean;
     appearance?: "outline" | "block";
-    tone?: "primary" | "pink";
+    tone?: "primary" | "pink" | "danger";
     icon?: string;
     iconSvg?: string;
     className?: string;
@@ -831,6 +832,7 @@ export interface SliderControlOptions {
     valueText: string;
     disabled?: boolean;
     showValue?: boolean;
+    appearance?: SliderAppearance;
 }
 
 export const sliderControlHtml = (
@@ -840,15 +842,32 @@ export const sliderControlHtml = (
     value: number,
     options: SliderControlOptions,
 ): string => {
+    const appearance: SliderAppearance = options.appearance === "native" ? "native" : "smooth";
+    const isNative = appearance === "native";
     const valueMod = options.showValue === true ?
         ` ${c.sliderShowValue}` :
         (options.showValue === false ? ` ${c.sliderHideValue}` : "");
+    const nativeMod = isNative ? ` ${c.sliderNative}` : "";
+    const span = options.max - options.min;
+    const progress = span > 0 ? Math.max(0, Math.min(1, (value - options.min) / span)) : 0;
+    const progressStyle = isNative ? "" : ` style="--psp-slider-progress:${progress};"`;
+    const smoothVisual = isNative ?
+        "" :
+        `
+        <div class="${c.sliderTrack}" aria-hidden="true">
+            <div class="${c.sliderFill}"></div>
+        </div>
+        <div class="${c.sliderThumbRail}" aria-hidden="true">
+            <div class="${c.sliderThumbPos}">
+                <div class="${c.sliderThumb}"></div>
+            </div>
+        </div>`;
     const escapedKey = escapeHtml(key);
     const escapedValueText = escapeHtml(options.valueText);
-    return `<div class="${c.slider}${valueMod} fn__size200 fn__flex-center" data-psp-slider-wrap="${escapedKey}"${
+    return `<div class="${c.slider}${valueMod}${nativeMod} fn__size200 fn__flex-center" data-psp-slider-wrap="${escapedKey}" data-psp-slider-appearance="${appearance}"${progressStyle}${
         options.disabled ? ' aria-disabled="true"' : ""
     }>
-    <div class="${c.sliderControl} b3-tooltips b3-tooltips__n" aria-label="${escapedValueText}">
+    <div class="${c.sliderControl} b3-tooltips b3-tooltips__n" aria-label="${escapedValueText}">${smoothVisual}
         <input class="b3-slider" type="range" data-psp-slider="${escapedKey}" value="${value}" min="${options.min}" max="${options.max}" step="${options.step}" aria-label="${
         escapeHtml(label)
     }" aria-valuetext="${escapedValueText}"${options.disabled ? " disabled" : ""}/>
@@ -1051,11 +1070,14 @@ export const actionButtonHtml = (
             `<svg class="b3-button__icon"><use xlink:href="#${escapeHtml(options.icon)}"></use></svg>` :
             "");
     const modifier = options.appearance === "block" ?
-        (options.tone === "pink" ? " b3-button--pink" : "") :
+        (options.tone === "danger" ?
+            " b3-button--error" :
+            (options.tone === "pink" ? " b3-button--pink" : "")) :
         " b3-button--outline";
-    const classes = `b3-button${modifier}${options.className ? ` ${options.className}` : ""}`;
+    const toneAttr = options.tone === "danger" ? ' data-psp-button-tone="danger"' : "";
+    const classes = `b3-button${modifier}${extraClass(options.className)}`;
     const disabled = options.disabled ? " disabled" : "";
-    return `<button class="${classes}" type="button" data-psp-button="${escapeHtml(key)}"${disabled}>${icon}${
+    return `<button class="${classes}" type="button" data-psp-button="${escapeHtml(key)}"${toneAttr}${disabled}>${icon}${
         escapeHtml(label)
     }</button>`;
 };
@@ -1072,9 +1094,9 @@ export const buttonRowHtml = (
         richText?: boolean;
     } = {},
 ): string => {
-    const button = options.appearance === "block" ?
-        actionButtonHtml(key, label, {...options, className: "fn__block"}) :
-        actionButtonHtml(key, label, {...options, className: "fn__flex-center fn__size200"});
+    const baseClass = options.appearance === "block" ? "fn__block" : "fn__flex-center fn__size200";
+    const mergedClass = options.className ? `${baseClass} ${options.className}` : baseClass;
+    const button = actionButtonHtml(key, label, {...options, className: mergedClass});
     const control = options.appearance === "block" ?
         `<div class="fn__flex-center fn__size200">${button}</div>` :
         button;

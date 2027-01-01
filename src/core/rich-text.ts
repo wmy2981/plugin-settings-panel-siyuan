@@ -98,18 +98,19 @@ const renderInlineCore = (
         return `${TOKEN_START}${index}${TOKEN_END}`;
     };
 
-    let work = input;
+    // 避免原始文本中的私用区字符与内部占位令牌冲突
+    let work = input.replace(/[\uE000\uE001]/g, (ch) => stash(ch));
 
-    // 1. 反斜杠转义（允许输出字面量标记字符）
-    work = work.replace(/\\([\\`*_{}[\]()#+\-.!~=<>&|])/g, (_m, ch: string) => stash(escapeHtml(ch)));
-
-    // 2. 行内代码（先保护内部文本，避免触发 Markdown 或占位符解析）
+    // 1. 行内代码（先保护内部文本与字面反斜杠，避免触发反斜杠转义、Markdown 或占位符解析）
     work = work.replace(/(`+)([^\n`]+?)\1/g, (_m, _ticks: string, code: string) => {
         const trimmed = code.length >= 2 && code.startsWith(" ") && code.endsWith(" ") && code.trim() !== "" ?
             code.slice(1, -1) :
             code;
         return stash(`<code>${escapeHtml(trimmed)}</code>`);
     });
+
+    // 2. 反斜杠转义（允许输出字面量标记字符）
+    work = work.replace(/\\([\\`*_{}[\]()#+\-.!~=<>&|])/g, (_m, ch: string) => stash(escapeHtml(ch)));
 
     // 3. 占位符替换 `{key}`（保留对已有 note 占位符外链的完全兼容）
     if (Object.keys(values).length > 0) {

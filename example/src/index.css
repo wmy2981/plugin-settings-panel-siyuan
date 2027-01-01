@@ -1,51 +1,38 @@
-.psp-example-badge {
-    position: fixed;
-    z-index: 30;
-    pointer-events: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: var(--b3-border-radius);
-    background: var(--b3-theme-surface);
-    color: var(--b3-theme-on-surface);
-    border: 1px solid var(--b3-border-color);
-    box-shadow: var(--b3-dialog-shadow);
-    font-size: 12px;
-    line-height: 1.4;
-    transition: opacity .16s ease, border-color .16s ease;
+.demo-psp-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  height: 22px;
+  border-radius: var(--b3-border-radius);
+  font-size: 12px;
+  line-height: 22px;
+  cursor: pointer;
+  color: var(--b3-theme-on-surface);
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
-.psp-example-badge__dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex: 0 0 auto;
-    background: var(--b3-theme-primary);
+.demo-psp-status-badge:hover {
+  background-color: var(--b3-list-hover);
 }
 
-.psp-example-badge--top-left {
-    top: 48px;
-    left: 16px;
+.demo-psp-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--demo-psp-accent, var(--b3-theme-primary));
 }
 
-.psp-example-badge--top-right {
-    top: 48px;
-    right: 16px;
+.demo-psp-custom-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.psp-example-badge--bottom-right {
-    right: 16px;
-    bottom: 36px;
-}
-
-.psp-example-badge--bottom-left {
-    left: 16px;
-    bottom: 36px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .psp-example-badge {
-        transition: none;
-    }
+.demo-psp-custom-count {
+  min-width: 28px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

@@ -74,12 +74,18 @@ export interface CarouselSlide {
     action?: {
         label: string | ((context: PanelActionContext) => string);
         appearance?: "outline" | "block";
-        tone?: "primary" | "pink";
+        tone?: ButtonTone;
         icon?: string;
         iconSvg?: string;
         onClick: (context: PanelActionContext) => void | Promise<void>;
     };
 }
+
+/** 数值滑块的视觉与动画风格：`"smooth"`（默认，丝滑优化版）或 `"native"`（思源原生 `.b3-slider`）。 */
+export type SliderAppearance = "smooth" | "native";
+
+/** 按钮配色：`primary`（默认主题色）、`pink`（思源捐赠粉，仅 `block` 生效）或 `danger`（思源原生危险红，`outline` 与 `block` 均生效）。 */
+export type ButtonTone = "primary" | "pink" | "danger";
 
 /** 分级日志器接口。 */
 export interface PanelLogger {
@@ -162,9 +168,15 @@ export interface PanelClasses {
     readonly sliderRow: string;
     readonly slider: string;
     readonly sliderControl: string;
+    readonly sliderTrack: string;
+    readonly sliderFill: string;
+    readonly sliderThumbRail: string;
+    readonly sliderThumbPos: string;
+    readonly sliderThumb: string;
     readonly sliderValue: string;
     readonly sliderShowValue: string;
     readonly sliderHideValue: string;
+    readonly sliderNative: string;
     readonly stepperRow: string;
     readonly stepper: string;
     readonly stepperBtn: string;
@@ -299,8 +311,8 @@ export interface NoteAction {
     label: string | ((context: PanelActionContext) => string);
     /** 按钮外观：`outline`（默认次要按钮）或 `block`（填充块状按钮）。 */
     appearance?: "outline" | "block";
-    /** `block` 外观配色：`primary`（默认主题色）或 `pink`（思源捐赠粉）。 */
-    tone?: "primary" | "pink";
+    /** 按钮配色：`primary`（默认主题色）、`pink`（思源捐赠粉，仅 `block` 生效）或 `danger`（思源原生危险红，`outline` 与 `block` 均生效）。 */
+    tone?: ButtonTone;
     /** 思源内置 SVG symbol 名（如 `iconGithub`）。 */
     icon?: string;
     /** 自定义完整 SVG 标记。 */
@@ -422,8 +434,14 @@ export type SettingField =
         /** 自定义提示气泡与数值展示格式化函数（优先级高于 `unit`）。 */
         formatValue?: (value: number) => string;
         /**
+         * 滑块视觉与动画风格：
+         * - `"smooth"`（默认）：优化版丝滑滑块，使用 GPU 合成自定义轨道与圆点，拖动时连续跟手无步进顿挫、松手平滑落位并支持边缘阻尼回弹；
+         * - `"native"`：思源原生 `.b3-slider` 视觉样式（仍保留防纵向滚动误触与禁用点击跳值的纯滑动手势保护）。
+         */
+        appearance?: SliderAppearance;
+        /**
          * 是否在滑块旁常驻显示当前数值：
-         * - 省略（默认）：桌面宽屏复用思源原生设置样式（悬停/聚焦显示 `b3-tooltips` 气泡），窄屏与移动端自动在右侧显示数值；
+         * - 省略（默认）：桌面宽屏悬停/聚焦通过 `b3-tooltips` 气泡显示，窄屏与移动端自动在右侧显示数值；
          * - `true`：桌面端与移动端均在滑块右侧显示当前数值；
          * - `false`：始终仅通过提示气泡显示数值。
          */
@@ -617,7 +635,7 @@ export type SettingField =
         title: string;
         description?: string;
         appearance?: "outline" | "block";
-        tone?: "primary" | "pink";
+        tone?: ButtonTone;
         icon?: string;
         iconSvg?: string;
         label: string | ((context: PanelActionContext) => string);

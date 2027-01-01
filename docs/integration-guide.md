@@ -191,17 +191,18 @@ const allFields: SettingField[] = [
     {kind: "textarea", key: "rules", title: "Rules", rows: 5, placeholder: "One rule per line", default: ""},
     // 4. Number (with min/max/step and unit suffix)
     {kind: "number", key: "timeout", title: "Timeout", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. Numeric slider (reuses SiYuan native .b3-slider + .b3-tooltips; optional unit, formatValue, and showValue)
+    // 5. Numeric slider (default appearance: "smooth" GPU-composited silky track/thumb with continuous drag & snap settle; set appearance: "native" for SiYuan native .b3-slider; both enforce scroll-safe slide-only gestures)
     {
         kind: "slider",
         key: "opacity",
         title: "Opacity",
-        description: "Adjust transparency with native SiYuan range slider",
+        description: "Adjust transparency with silky slide-only numeric slider",
         default: 90,
         min: 20,
         max: 100,
         step: 5,
         unit: "%",
+        appearance: "smooth", // optional; defaults to "smooth", or "native" for SiYuan .b3-slider
     },
     // 6. Stepper (native − / value / + stepper with min/max/step, unit, editable, formatValue, long-press & keyboard support)
     {
@@ -305,7 +306,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "Auto-Pause", description: "Autoplay pauses on hover/focus and never runs in selectable mode."},
         ],
     },
-    // 14. Action button (outline default / block + primary or pink + icon + dynamic label)
+    // 14. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
     {
         kind: "button",
         key: "export",

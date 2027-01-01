@@ -72,14 +72,14 @@ export class PanelEdits {
     private readonly dirtyControls = new Map<string, number>();
     private editSeq = 0;
     private flushTimer?: number;
-    private frozen = false;
+    private freezeDepth = 0;
     private controlIndex?: Map<string, ItemControlGroup>;
     private controlIndexRoot?: HTMLElement;
 
     constructor(private readonly host: PanelEditsHost) {}
 
     get isFrozen(): boolean {
-        return this.frozen;
+        return this.freezeDepth > 0;
     }
 
     invalidateControlIndex(): void {
@@ -90,17 +90,17 @@ export class PanelEdits {
     reset(): void {
         this.pending = new Map();
         this.dirtyControls.clear();
-        this.frozen = false;
+        this.freezeDepth = 0;
         this.clearFlushTimer();
         this.invalidateControlIndex();
     }
 
     freeze(): void {
-        this.frozen = true;
+        this.freezeDepth += 1;
     }
 
     unfreeze(): void {
-        this.frozen = false;
+        this.freezeDepth = Math.max(0, this.freezeDepth - 1);
     }
 
     discardAll(): void {
@@ -137,7 +137,12 @@ export class PanelEdits {
         void this.commit(target.itemId, {[target.key]: value});
     }
 
-    syncSliderDisplay(input: HTMLInputElement, encodedKey: string, raw: string | number): void {
+    syncSliderDisplay(
+        input: HTMLInputElement,
+        encodedKey: string,
+        raw: string | number,
+        visualProgress?: number,
+    ): void {
         const value = typeof raw === "number" ? raw : Number(raw);
         if (!Number.isFinite(value)) {
             return;
@@ -153,6 +158,19 @@ export class PanelEdits {
             tooltip.setAttribute("aria-label", label);
         }
         const wrap = input.closest<HTMLElement>("[data-psp-slider-wrap]");
+        if (wrap && wrap.dataset.pspSliderAppearance !== "native") {
+            let progress: number;
+            if (visualProgress !== undefined && Number.isFinite(visualProgress)) {
+                progress = Math.max(0, Math.min(1, visualProgress));
+            } else {
+                const min = Number(input.min);
+                const max = Number(input.max);
+                progress = Number.isFinite(min) && Number.isFinite(max) && max > min ?
+                    Math.max(0, Math.min(1, (value - min) / (max - min))) :
+                    0;
+            }
+            wrap.style.setProperty("--psp-slider-progress", String(progress));
+        }
         const output = wrap?.querySelector<HTMLElement>("[data-psp-slider-value]");
         if (output && output.textContent !== label) {
             output.textContent = label;
@@ -216,7 +234,7 @@ export class PanelEdits {
         delta: number,
         mode: "immediate" | "debounced" = "immediate",
     ): boolean {
-        if (wrap.getAttribute("aria-disabled") === "true" || this.frozen) {
+        if (wrap.getAttribute("aria-disabled") === "true" || this.isFrozen) {
             return false;
         }
         const resolved = this.findStepperField(encodedKey);
@@ -247,7 +265,7 @@ export class PanelEdits {
     }
 
     setStepperBound(wrap: HTMLElement, encodedKey: string, bound: "min" | "max"): boolean {
-        if (wrap.getAttribute("aria-disabled") === "true" || this.frozen) {
+        if (wrap.getAttribute("aria-disabled") === "true" || this.isFrozen) {
             return false;
         }
         const resolved = this.findStepperField(encodedKey);
@@ -337,7 +355,7 @@ export class PanelEdits {
     }
 
     toggleChipOption(container: HTMLElement, encodedKey: string, value: string): void {
-        if (container.getAttribute("aria-disabled") === "true" || this.frozen) {
+        if (container.getAttribute("aria-disabled") === "true" || this.isFrozen) {
             return;
         }
         const [itemId, key] = parseBindKey(encodedKey);
@@ -395,11 +413,19 @@ export class PanelEdits {
         if (!target) {
             return;
         }
-        const nextValue = target.numeric ? Number(raw) : raw;
-        if (target.autoExpand && typeof nextValue === "number" && Number.isFinite(nextValue)) {
-            this.maybeAutoExpand(target.itemId, target.key, nextValue);
+        if (target.numeric) {
+            const parsed = raw.trim() === "" ? Number.NaN : Number(raw);
+            if (!Number.isFinite(parsed)) {
+                this.syncControls(target.itemId);
+                return;
+            }
+            if (target.autoExpand) {
+                this.maybeAutoExpand(target.itemId, target.key, parsed);
+            }
+            void this.commit(target.itemId, {[target.key]: parsed});
+            return;
         }
-        void this.commit(target.itemId, {[target.key]: nextValue});
+        void this.commit(target.itemId, {[target.key]: raw});
     }
 
     private targetOf(
@@ -417,7 +443,7 @@ export class PanelEdits {
     }
 
     private commit(itemId: string, patch: ItemConfig): Promise<void> {
-        if (this.frozen) {
+        if (this.isFrozen) {
             return Promise.resolve();
         }
         this.markEdits(itemId, patch);
@@ -432,7 +458,7 @@ export class PanelEdits {
     }
 
     private schedule(itemId: string, patch: ItemConfig): void {
-        if (this.frozen) {
+        if (this.isFrozen) {
             return;
         }
         this.markEdits(itemId, patch);

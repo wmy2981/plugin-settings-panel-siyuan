@@ -8,9 +8,7 @@ on:
       - "v[0-9]*.[0-9]*.[0-9]*"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -20,6 +18,9 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,13 +39,16 @@ jobs:
 
       - name: Resolve and verify version
         id: meta
+        env:
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           pkg_name=$(node -p "require('./package.json').name")
           pkg_version=$(node -p "require('./package.json').version")
 
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            tag_name="${{ github.ref_name }}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag_name="${GITHUB_REF_NAME}"
           else
             tag_name="v${pkg_version}"
             if ! git rev-parse -q --verify "refs/tags/${tag_name}" >/dev/null; then
@@ -104,9 +108,12 @@ jobs:
 
       - name: Check if version already exists on npm
         id: npm_check
+        env:
+          PKG_NAME: ${{ steps.meta.outputs.pkg_name }}
+          PKG_VERSION: ${{ steps.meta.outputs.pkg_version }}
         run: |
           set -euo pipefail
-          pkg="${{ steps.meta.outputs.pkg_name }}@${{ steps.meta.outputs.pkg_version }}"
+          pkg="${PKG_NAME}@${PKG_VERSION}"
           if npm view "${pkg}" version >/dev/null 2>&1; then
             echo "${pkg} is already published on npm; skipping npm publish."
             echo "already_published=true" >> "$GITHUB_OUTPUT"
@@ -116,23 +123,27 @@ jobs:
 
       - name: Publish to npm via OIDC Trusted Publishing
         if: steps.npm_check.outputs.already_published != 'true'
+        env:
+          NPM_TAG: ${{ steps.meta.outputs.npm_tag }}
         run: |
           set -euo pipefail
           node -v
           npm -v
-          npm publish --provenance --access public --tag "${{ steps.meta.outputs.npm_tag }}" --ignore-scripts
+          npm publish --provenance --access public --tag "${NPM_TAG}" --ignore-scripts
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
         run: |
           set -euo pipefail
-          tag_name="${{ steps.meta.outputs.tag_name }}"
+          tag_name="${TAG_NAME}"
           if gh release view "${tag_name}" >/dev/null 2>&1; then
             echo "GitHub Release ${tag_name} already exists; skipping."
             exit 0
           fi
-          if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
+          if [ "${PRERELEASE}" = "true" ]; then
             gh release create "${tag_name}" --title "${tag_name}" --generate-notes --prerelease
           else
             gh release create "${tag_name}" --title "${tag_name}" --generate-notes

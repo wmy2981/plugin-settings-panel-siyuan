@@ -139,6 +139,7 @@ export {
     defineGroupItem,
     normalizeItem,
     type BuiltinStoreOptions,
+    type ButtonTone,
     type CarouselSlide,
     type ChipOption,
     type CollapseMode,
@@ -176,4 +177,5 @@ export {
     type SettingsStoreAdapter,
     type SettingsWindowMode,
     type SingleFileStoreOptions,
+    type SliderAppearance,
 } from "./types";

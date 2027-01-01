@@ -1,6 +1,5 @@
 {
   "name": "plugin-settings-panel-example",
-  "version": "0.1.0",
   "private": true,
   "description": "Example SiYuan plugin demonstrating @wmy2981/plugin-settings-panel-siyuan",
   "type": "module",
@@ -20,10 +19,6 @@
     "@wmy2981/plugin-settings-panel-siyuan": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
-    "sharp": "^0.35.6",
-    "siyuan": "1.3.1",
-    "typescript": "^6.0.3",
-    "vite": "^8.4.0"
+    "sharp": "^0.35.6"
   }
 }

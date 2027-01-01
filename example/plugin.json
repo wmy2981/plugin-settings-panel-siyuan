@@ -2,7 +2,6 @@
   "name": "plugin-settings-panel-example",
   "author": "wmy2981",
   "url": "https://github.com/wmy2981/plugin-settings-panel-siyuan",
-  "version": "0.1.0",
   "minAppVersion": "3.9.1",
   "backends": [
     "all"
@@ -14,11 +13,11 @@
   "settingsWindow": true,
   "displayName": {
     "default": "Settings Panel Example",
-    "zh-CN": "设置面板示例插件"
+    "zh-CN": "设置面板示例"
   },
   "description": {
-    "default": "Example plugin showcasing native-style settings panels and controls in SiYuan Note.",
-    "zh-CN": "展示思源笔记原生风格设置面板与各类交互控件的示例插件。"
+    "default": "Example plugin demonstrating all 16 settings controls, smooth & native sliders, search, collapsible groups, separate settings window, and config import/export.",
+    "zh-CN": "思源笔记设置面板控件示例插件，集中展示 16 种设置控件（含丝滑/原生滑块）、跨语搜索、分组折叠、独立设置窗口与配置导入导出效果。"
   },
   "readme": {
     "default": "README.md",

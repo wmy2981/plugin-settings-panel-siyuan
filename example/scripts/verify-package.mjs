@@ -13,6 +13,7 @@ import {fileURLToPath} from "node:url";
 import zlib from "node:zlib";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT_PKG_PATH = path.resolve(ROOT, "..", "package.json");
 const ZIP = path.join(ROOT, "package.zip");
 const MANIFEST_PATH = path.join(ROOT, "plugin.json");
 
@@ -121,8 +122,22 @@ if (!fs.existsSync(ZIP)) {
     process.exit(1);
 }
 
-const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+const rootPkg = JSON.parse(fs.readFileSync(ROOT_PKG_PATH, "utf8"));
+const expectedVersion = typeof rootPkg.version === "string" ? rootPkg.version : "";
+const sourceManifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
 const problems = [];
+
+if (Object.prototype.hasOwnProperty.call(sourceManifest, "version")) {
+    problems.push("example/plugin.json must not hardcode version (it is injected dynamically from root package.json)");
+}
+
+const zip = fs.readFileSync(ZIP);
+const entries = readEntries(zip);
+const names = entries.map((entry) => entry.name);
+const packedManifestEntry = entries.find((entry) => entry.name === "plugin.json");
+const manifest = packedManifestEntry
+    ? JSON.parse(readEntryBytes(zip, packedManifestEntry).toString("utf8"))
+    : sourceManifest;
 
 for (const field of ["name", "author", "url", "version"]) {
     if (typeof manifest[field] !== "string" || manifest[field].trim() === "") {
@@ -131,6 +146,9 @@ for (const field of ["name", "author", "url", "version"]) {
 }
 if (typeof manifest.version === "string" && !SEMVER.test(manifest.version)) {
     problems.push(`plugin.json version ${manifest.version} is not a valid semver without the v prefix`);
+}
+if (expectedVersion && manifest.version !== expectedVersion) {
+    problems.push(`packed plugin.json version ${String(manifest.version)} does not match root package.json version ${expectedVersion}`);
 }
 
 const readmeField = manifest.readme;
@@ -207,10 +225,6 @@ const imageLimits = new Map([
     [iconName, ICON_MAX_BYTES],
     ...(previewName ? [[previewName, PREVIEW_MAX_BYTES]] : []),
 ]);
-
-const zip = fs.readFileSync(ZIP);
-const entries = readEntries(zip);
-const names = entries.map((entry) => entry.name);
 
 required
     .filter((file) => !names.includes(file))
