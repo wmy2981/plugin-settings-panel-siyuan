@@ -966,6 +966,11 @@ ${R} .config-item .b3-text-field {
 ${R} .config-item input.b3-text-field[type="number"] {
     font-variant-numeric: tabular-nums;
 }
+${R} .config-item input.b3-text-field[type="number"]::-webkit-inner-spin-button,
+${R} .config-item input.b3-text-field[type="number"]::-webkit-outer-spin-button {
+    transform: scale(0.7);
+    transform-origin: center;
+}
 ${R} .config-item .b3-select:disabled,
 ${R} .config-item .b3-text-field:disabled,
 ${R} .config-item .b3-button:disabled,

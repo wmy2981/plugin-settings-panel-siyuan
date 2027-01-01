@@ -694,6 +694,13 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain("scrollbar-gutter: auto;");
     });
 
+    it("scales native number input spin buttons to stay proportional with input typography", () => {
+        const classes = createPanelClasses();
+        const css = buildPanelCss(classes, "number-spin-test");
+        expect(css).toContain('input.b3-text-field[type="number"]::-webkit-inner-spin-button');
+        expect(css).toContain("transform: scale(0.7);");
+    });
+
     it("keeps mobile search collapsible on short tabs and preserves tucked scroll on tab switch", async () => {
         mockState.frontend = "mobile";
         const {plugin} = createMemoryPlugin();
