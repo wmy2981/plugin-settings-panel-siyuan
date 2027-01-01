@@ -1,18 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Settings Panel Example">
+  <!-- 思源主色满版底色（蓝白互换），无圆角 -->
+  <rect width="160" height="160" fill="#3575F0"/>
+
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2F6FED"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
-    </linearGradient>
+    <!-- 柔和光晕：只垫在已生效的那几段下面，元素本身保持锐利 -->
+    <filter id="pspIconGlow" x="-50%" y="-120%" width="200%" height="340%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
   </defs>
-  <rect width="160" height="160" fill="url(#bg)"/>
-  <rect x="28" y="42" width="104" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.35"/>
-  <rect x="28" y="42" width="66" height="12" rx="6" fill="#FFFFFF"/>
-  <circle cx="94" cy="48" r="14" fill="#FFFFFF"/>
-  <rect x="28" y="74" width="104" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.35"/>
-  <rect x="28" y="74" width="38" height="12" rx="6" fill="#FFFFFF"/>
-  <circle cx="66" cy="80" r="14" fill="#FFFFFF"/>
-  <rect x="28" y="106" width="104" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.35"/>
-  <rect x="28" y="106" width="84" height="12" rx="6" fill="#FFFFFF"/>
-  <circle cx="112" cy="112" r="14" fill="#FFFFFF"/>
+
+  <!-- 光晕：浅色已生效段模糊后垫底 -->
+  <g fill="#F1F2F5" opacity="0.32" filter="url(#pspIconGlow)">
+    <rect x="30" y="40" width="60" height="8" rx="4"/>
+    <rect x="30" y="76" width="84" height="8" rx="4"/>
+    <rect x="30" y="112" width="46" height="8" rx="4"/>
+  </g>
+
+  <!-- 三条轨道：未生效部分用半透浅色，两端圆角 -->
+  <g fill="#F1F2F5" opacity="0.35">
+    <rect x="30" y="40" width="96" height="8" rx="4"/>
+    <rect x="30" y="76" width="96" height="8" rx="4"/>
+    <rect x="30" y="112" width="96" height="8" rx="4"/>
+  </g>
+
+  <!-- 已生效的部分用浅色，三条长度不同 -->
+  <g fill="#F1F2F5">
+    <rect x="30" y="40" width="60" height="8" rx="4"/>
+    <rect x="30" y="76" width="84" height="8" rx="4"/>
+    <rect x="30" y="112" width="46" height="8" rx="4"/>
+  </g>
+
+  <!-- 三个把手：主色描边，与底色一致 -->
+  <g fill="#F1F2F5" stroke="#3575F0" stroke-width="4">
+    <circle cx="90" cy="44" r="11"/>
+    <circle cx="114" cy="80" r="11"/>
+    <circle cx="76" cy="116" r="11"/>
+  </g>
 </svg>
