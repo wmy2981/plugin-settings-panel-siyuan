@@ -21,6 +21,16 @@ import {
     CollapseStateStore,
     hasCollapsibleSettings,
 } from "../core/collapse-store";
+import {
+    confirmInDocument,
+    openDialogInDocument,
+    openInputDialogInDocument,
+    openMobileSheetDialogInDocument,
+    type ConfirmDialogOptions,
+    type DialogOptions,
+    type InputDialogOptions,
+    type MobileSheetDialogOptions,
+} from "../core/dialog";
 import {ErrorReporter} from "../core/error";
 import {
     isMobileFrontend,
@@ -466,6 +476,57 @@ export class SettingsPanel {
             return;
         }
         showMessageInDocument(undefined, text, timeout, type);
+    }
+
+    /** 在面板所属窗口中打开自定义对话框（自动兼容 Electron 独立设置窗口）。 */
+    openDialog(options: DialogOptions): Dialog {
+        return openDialogInDocument(this.dialog, options);
+    }
+
+    /** 在面板所属窗口中打开自适应移动端抽屉/桌面端对话框（自动兼容 Electron 独立设置窗口）。 */
+    openMobileSheetDialog(options: MobileSheetDialogOptions): Dialog {
+        return openMobileSheetDialogInDocument(this.dialog, options);
+    }
+
+    /** 在面板所属窗口中打开单输入框对话框（自动兼容 Electron 独立设置窗口）。 */
+    openInputDialog(options: InputDialogOptions): Dialog {
+        return openInputDialogInDocument(this.dialog, options);
+    }
+
+    /** 在面板所属窗口中打开确认框（自动兼容 Electron 独立设置窗口）。 */
+    confirm(options: ConfirmDialogOptions): Dialog;
+    confirm(
+        title: string,
+        text: string,
+        confirmCallback?: (dialog?: Dialog) => void,
+        cancelCallback?: (dialog: Dialog) => void,
+        isDelete?: boolean,
+        extraAction?: {label: string; callback: () => void;},
+        confirmLabel?: string,
+    ): void;
+    confirm(
+        optionsOrTitle: ConfirmDialogOptions | string,
+        text?: string,
+        confirmCallback?: (dialog?: Dialog) => void,
+        cancelCallback?: (dialog: Dialog) => void,
+        isDelete?: boolean,
+        extraAction?: {label: string; callback: () => void;},
+        confirmLabel?: string,
+    ): Dialog | void {
+        if (typeof optionsOrTitle === "string") {
+            confirmInDocument(
+                this.dialog,
+                optionsOrTitle,
+                text ?? "",
+                confirmCallback,
+                cancelCallback,
+                isDelete,
+                extraAction,
+                confirmLabel,
+            );
+            return;
+        }
+        return confirmInDocument(this.dialog, optionsOrTitle);
     }
 
     // ------------------------------------------------------------ 运行时开发者配置热更新 API

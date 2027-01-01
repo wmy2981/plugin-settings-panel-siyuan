@@ -8,6 +8,7 @@ import {
 import {
     BUILTIN_LOCALES,
     compareVersion,
+    confirmInDocument,
     currentFrontends,
     fieldOf,
     highlightSegments,
@@ -15,16 +16,23 @@ import {
     matchField,
     matchIndex,
     normalizeItem,
+    openDialogInDocument,
     openExternalLink,
+    openInputDialogInDocument,
+    openMobileSheetDialogInDocument,
     parseQuery,
     parseVersion,
     preheatDialogLayer,
+    registerSettingsWindowBridge,
+    registerWindowDialogBridge,
     registerWindowShowMessage,
     resolveBuiltinLocale,
     showMessageInDocument,
     supportsCurrentFrontend,
     TextResolver,
     unavailableReasons,
+    unregisterSettingsWindowBridge,
+    unregisterWindowDialogBridge,
     unregisterWindowShowMessage,
     withoutMobileInputFocus,
 } from "../src/index";
@@ -199,10 +207,204 @@ describe("auxiliary host utilities", () => {
         showMessageInDocument(otherDoc, "Window Toast", 3000, "info");
         expect(otherDoc.querySelector(".b3-snackbar__content")?.textContent).toBe("Window Toast");
 
-        // 登记并撤回窗口桥接
+        // 登记并撤回窗口桥接（含兼容引用计数）
         registerWindowShowMessage();
+        registerSettingsWindowBridge();
+        const bridgeSym = Symbol.for("plugin-settings-panel-siyuan:dialogBridge");
+        const msgSym = Symbol.for("plugin-settings-panel-siyuan:showMessage");
+        expect((window as unknown as Record<symbol, unknown>)[msgSym]).toBeTypeOf("function");
+        expect((window as unknown as Record<symbol, unknown>)[bridgeSym]).toBeDefined();
         showMessageInDocument(document, "Main Toast");
         expect(mockState.messages.some((m) => m.text === "Main Toast")).toBe(true);
+
         unregisterWindowShowMessage();
+        // 尚有 registerSettingsWindowBridge 的引用，桥接应保持存活
+        expect((window as unknown as Record<symbol, unknown>)[bridgeSym]).toBeDefined();
+        unregisterSettingsWindowBridge();
+        expect((window as unknown as Record<symbol, unknown>)[msgSym]).toBeUndefined();
+        expect((window as unknown as Record<symbol, unknown>)[bridgeSym]).toBeUndefined();
+
+        registerWindowDialogBridge();
+        expect((window as unknown as Record<symbol, unknown>)[bridgeSym]).toBeDefined();
+        unregisterWindowDialogBridge();
+        expect((window as unknown as Record<symbol, unknown>)[bridgeSym]).toBeUndefined();
+    });
+
+    it("routes Dialog, confirm, mobile sheet, and input dialogs to the target independent window", async () => {
+        const dialogBridgeSym = Symbol.for("plugin-settings-panel-siyuan:dialogBridge");
+
+        // 1. 主窗口文档直接走原生 siyuan API
+        const mainDlg = openDialogInDocument(document, {content: "<p>main</p>"});
+        expect(mainDlg.element.ownerDocument).toBe(document);
+        expect(mockState.dialogCalls.length).toBe(1);
+        mainDlg.destroy();
+
+        openMobileSheetDialogInDocument(document, {content: "<p>sheet</p>"}).destroy();
+        expect(mockState.mobileSheetCalls.length).toBe(1);
+
+        openInputDialogInDocument(document, {title: "Main Input", value: "v", onConfirm: () => {}}).destroy();
+        expect(mockState.inputDialogCalls.length).toBe(1);
+
+        confirmInDocument(document, {title: "Main Confirm", text: "ok"})?.destroy();
+        confirmInDocument(document, "Main Confirm 2", "ok");
+        expect(mockState.confirmCalls.length).toBe(2);
+
+        const mainCallsBefore = {
+            dialog: mockState.dialogCalls.length,
+            sheet: mockState.mobileSheetCalls.length,
+            input: mockState.inputDialogCalls.length,
+            confirm: mockState.confirmCalls.length,
+        };
+
+        // 2. 目标窗口已注册 bridge 时，优先走目标窗口原生桥接，不触发主窗口 API
+        const bridgedDoc = document.implementation.createHTMLDocument("bridged-win");
+        const bridgedOpenDialog = vi.fn((opts: {content: string;}) => {
+            const el = bridgedDoc.createElement("div");
+            el.innerHTML = opts.content;
+            bridgedDoc.body.append(el);
+            return {element: el, editors: {}, data: undefined, resize() {}, destroy() { el.remove(); }, bindInput() {}} as unknown as Dialog;
+        });
+        const bridgedSheet = vi.fn((opts: {content: string;}) => bridgedOpenDialog(opts));
+        const bridgedInput = vi.fn(() => bridgedOpenDialog({content: "<input />"}));
+        const bridgedConfirm = vi.fn(() => bridgedOpenDialog({content: "<p>confirm</p>"}));
+        const fakeWin = {
+            [dialogBridgeSym]: {
+                openDialog: bridgedOpenDialog,
+                openMobileSheetDialog: bridgedSheet,
+                openInputDialog: bridgedInput,
+                confirm: bridgedConfirm,
+            },
+        };
+        Object.defineProperty(bridgedDoc, "defaultView", {value: fakeWin, configurable: true});
+
+        const bridgedDlg = openDialogInDocument(bridgedDoc, {content: "<p>via-bridge</p>"});
+        expect(bridgedDlg.element.ownerDocument).toBe(bridgedDoc);
+        expect(bridgedOpenDialog).toHaveBeenCalledTimes(1);
+
+        openMobileSheetDialogInDocument(bridgedDoc, {content: "<p>sheet-bridge</p>"});
+        expect(bridgedSheet).toHaveBeenCalledTimes(1);
+
+        openInputDialogInDocument(bridgedDoc, {title: "In", value: "x", onConfirm: () => {}});
+        expect(bridgedInput).toHaveBeenCalledTimes(1);
+
+        confirmInDocument(bridgedDoc, {title: "Confirm", text: "Body"});
+        confirmInDocument(bridgedDoc, "Confirm 2", "Body 2");
+        expect(bridgedConfirm).toHaveBeenCalledTimes(2);
+
+        // 主窗口完全未被触发
+        expect(mockState.dialogCalls.length).toBe(mainCallsBefore.dialog);
+        expect(mockState.mobileSheetCalls.length).toBe(mainCallsBefore.sheet);
+        expect(mockState.inputDialogCalls.length).toBe(mainCallsBefore.input);
+        expect(mockState.confirmCalls.length).toBe(mainCallsBefore.confirm);
+
+        // 3. 目标窗口未注册 bridge 但存在宿主弹窗原型链（模拟跨 realm AdaptiveDialog extends Dialog）
+        const protoDoc = document.implementation.createHTMLDocument("proto-win");
+        const remoteDialogInstances: unknown[] = [];
+        class RemoteDialog {
+            element: HTMLElement;
+            editors: Record<string, unknown> = {};
+            data: unknown;
+            constructor(opts: {content: string;}) {
+                const el = protoDoc.createElement("div");
+                el.className = "remote-dialog";
+                el.innerHTML = opts.content;
+                protoDoc.body.append(el);
+                this.element = el;
+                remoteDialogInstances.push(this);
+            }
+            resize(): void {}
+            destroy(): void {
+                this.element.remove();
+            }
+            bindInput(): void {}
+        }
+        class RemoteAdaptiveDialog extends RemoteDialog {}
+        const hostSettingsDialog = new RemoteAdaptiveDialog({content: "<div class='host'></div>"});
+        const createdFromProto = openDialogInDocument(hostSettingsDialog as unknown as Dialog, {
+            content: "<p>via-proto</p>",
+        });
+        expect(createdFromProto).toBeInstanceOf(RemoteDialog);
+        expect(createdFromProto).not.toBeInstanceOf(RemoteAdaptiveDialog);
+        expect(createdFromProto.element.ownerDocument).toBe(protoDoc);
+        expect(mockState.dialogCalls.length).toBe(mainCallsBefore.dialog);
+
+        // 4. 目标窗口既无 bridge 也无原生构造器 -> 在目标文档 body 上构建原生风格 fallback，绝不回落主窗口
+        const fallbackDoc = document.implementation.createHTMLDocument("fallback-win");
+        fallbackDoc.body.innerHTML = `<div id="message"><div class="b3-snackbars"></div></div>`;
+
+        const onDestroy = vi.fn();
+        const fbDlg = openDialogInDocument(fallbackDoc, {
+            title: "Fallback Dialog",
+            content: "<p class='fb-body'>Hello</p>",
+            width: "480px",
+            destroyCallback: onDestroy,
+        });
+        expect(fbDlg.element.ownerDocument).toBe(fallbackDoc);
+        expect(fallbackDoc.querySelector(".fb-body")?.textContent).toBe("Hello");
+        expect(mockState.dialogCalls.length).toBe(mainCallsBefore.dialog);
+        fallbackDoc.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+        expect(onDestroy).toHaveBeenCalledTimes(1);
+        expect(fallbackDoc.querySelector(".fb-body")).toBeNull();
+
+        // 4a. confirmInDocument fallback：返回 false 保留、抛错在目标文档弹出 toast、确认成功销毁
+        let attempt = 0;
+        const onCancel = vi.fn();
+        const confirmDlg = confirmInDocument(fallbackDoc, {
+            title: "Reset",
+            text: "Sure?",
+            isDelete: true,
+            confirm: async () => {
+                attempt++;
+                if (attempt === 1) {
+                    return false;
+                }
+                if (attempt === 2) {
+                    throw new Error("boom");
+                }
+                return true;
+            },
+            cancel: onCancel,
+        });
+        expect(confirmDlg.element.ownerDocument).toBe(fallbackDoc);
+        const confirmBtn = confirmDlg.element.querySelector<HTMLButtonElement>("#confirmDialogConfirmBtn")!;
+        expect(confirmBtn.classList.contains("b3-button--remove")).toBe(true);
+
+        confirmBtn.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(confirmDlg.element.isConnected).toBe(true);
+
+        confirmBtn.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(confirmDlg.element.isConnected).toBe(true);
+        expect(fallbackDoc.querySelector(".b3-snackbar--error")).not.toBeNull();
+
+        confirmBtn.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(confirmDlg.element.isConnected).toBe(false);
+        expect(onCancel).not.toHaveBeenCalled();
+
+        // 4b. openInputDialogInDocument fallback：跨文档输入、额外动作按钮与提交
+        const onInputConfirm = vi.fn((_val: string, d: Dialog) => d.destroy());
+        const onExtra = vi.fn();
+        const inputDlg = openInputDialogInDocument(fallbackDoc, {
+            title: "Edit",
+            label: "Name",
+            value: "initial",
+            actions: [{text: "Clear", onClick: onExtra}],
+            onConfirm: onInputConfirm,
+        });
+        expect(inputDlg.element.ownerDocument).toBe(fallbackDoc);
+        const inputEl = inputDlg.element.querySelector<HTMLInputElement>("[data-dialog-input]")!;
+        expect(inputEl.value).toBe("initial");
+        inputEl.value = "updated";
+        inputDlg.element.querySelector<HTMLButtonElement>("[data-input-action='0']")!.click();
+        expect(onExtra).toHaveBeenCalledWith("updated", inputDlg);
+        inputDlg.element.querySelector<HTMLButtonElement>("[data-input-confirm]")!.click();
+        expect(onInputConfirm).toHaveBeenCalledWith("updated", inputDlg);
+        expect(inputDlg.element.isConnected).toBe(false);
+        expect(mockState.dialogCalls.length).toBe(mainCallsBefore.dialog);
     });
 });

@@ -1,7 +1,16 @@
 /**
  * 思源插件设置面板核心类型定义。
  */
-import type {Plugin} from "siyuan";
+import type {
+    Dialog,
+    Plugin,
+} from "siyuan";
+import type {
+    ConfirmDialogOptions,
+    DialogOptions,
+    InputDialogOptions,
+    MobileSheetDialogOptions,
+} from "./core/window-bridge";
 
 /** 设置项适用的前端标识。 */
 export type PanelFrontend = "desktop" | "mobile" | "electron-desktop";
@@ -53,6 +62,8 @@ export interface PanelActionContext {
     readonly pluginName: string;
     /** 思源插件实例。 */
     readonly plugin: Plugin;
+    /** 当前设置面板挂载的文档（独立设置窗口模式下为独立窗口的 `Document`）。 */
+    readonly ownerDocument: Document | undefined;
     /** 注册插件卸载时的清理回调，返回退订函数。 */
     onUnload(listener: () => void): () => void;
     /** 读取某个条目当前的配置快照（浅拷贝副本）。 */
@@ -69,6 +80,23 @@ export interface PanelActionContext {
     setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number>;
     /** 在设置面板所属窗口中显示 toast（支持 Electron 独立设置窗口）。 */
     showMessage(text: string, timeout?: number, type?: "info" | "error"): void;
+    /** 在设置面板所属窗口中打开自定义对话框（支持 Electron 独立设置窗口）。 */
+    openDialog(options: DialogOptions): Dialog;
+    /** 在设置面板所属窗口中打开自适应移动端抽屉/桌面端对话框（支持 Electron 独立设置窗口）。 */
+    openMobileSheetDialog(options: MobileSheetDialogOptions): Dialog;
+    /** 在设置面板所属窗口中打开单输入框对话框（支持 Electron 独立设置窗口）。 */
+    openInputDialog(options: InputDialogOptions): Dialog;
+    /** 在设置面板所属窗口中打开确认框（支持 Electron 独立设置窗口）。 */
+    confirm(options: ConfirmDialogOptions): Dialog;
+    confirm(
+        title: string,
+        text: string,
+        confirmCallback?: (dialog?: Dialog) => void,
+        cancelCallback?: (dialog: Dialog) => void,
+        isDelete?: boolean,
+        extraAction?: {label: string; callback: () => void;},
+        confirmLabel?: string,
+    ): void;
 }
 
 /** 说明块（`kind: "note"`）配套的动作按钮。 */

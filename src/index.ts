@@ -100,11 +100,28 @@ export {
 export {preheatDialogLayer} from "./core/layer";
 export {openExternalLink} from "./core/link";
 export {
-    registerWindowShowMessage,
+    confirmInDocument,
+    openDialogInDocument,
+    openInputDialogInDocument,
+    openMobileSheetDialogInDocument,
+    type ConfirmDialogOptions,
+    type DialogOptions,
+    type DialogTarget,
+    type InputDialogOptions,
+    type MobileSheetDialogOptions,
+} from "./core/dialog";
+export {
     showMessageInDocument,
-    unregisterWindowShowMessage,
     type MessageType,
 } from "./core/message";
+export {
+    registerSettingsWindowBridge,
+    registerWindowDialogBridge,
+    registerWindowShowMessage,
+    unregisterSettingsWindowBridge,
+    unregisterWindowDialogBridge,
+    unregisterWindowShowMessage,
+} from "./core/window-bridge";
 export {PendingClickGuard} from "./core/click";
 
 // 声明辅助函数与全部公开类型

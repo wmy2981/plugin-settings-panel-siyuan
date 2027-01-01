@@ -1,10 +1,19 @@
 /**
  * 设置面板控件事件委托与动作行上下文。
  */
-import type {Plugin} from "siyuan";
+import type {
+    Dialog,
+    Plugin,
+} from "siyuan";
 import {PendingClickGuard} from "../core/click";
 import type {ErrorReporter} from "../core/error";
 import {openExternalLink} from "../core/link";
+import type {
+    ConfirmDialogOptions,
+    DialogOptions,
+    InputDialogOptions,
+    MobileSheetDialogOptions,
+} from "../core/window-bridge";
 import type {
     ItemConfig,
     NormalizedSettingsItem,
@@ -27,6 +36,19 @@ export interface PanelActionsHost {
     readonly store: SettingsStoreAdapter;
     t(key: string, fallback?: string): string;
     showMessage(text: string, timeout?: number, type?: "info" | "error"): void;
+    openDialog(options: DialogOptions): Dialog;
+    openMobileSheetDialog(options: MobileSheetDialogOptions): Dialog;
+    openInputDialog(options: InputDialogOptions): Dialog;
+    confirm(options: ConfirmDialogOptions): Dialog;
+    confirm(
+        title: string,
+        text: string,
+        confirmCallback?: (dialog?: Dialog) => void,
+        cancelCallback?: (dialog: Dialog) => void,
+        isDelete?: boolean,
+        extraAction?: {label: string; callback: () => void;},
+        confirmLabel?: string,
+    ): void;
     setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number>;
     notifyChange(itemId: string, config: ItemConfig): void;
 }
@@ -210,29 +232,57 @@ export class PanelActions {
     }
 
     actionContext(itemId: string): PanelActionContext {
+        const host = this.host;
+        const confirmAction: PanelActionContext["confirm"] = ((
+            optionsOrTitle: ConfirmDialogOptions | string,
+            text?: string,
+            confirmCallback?: (dialog?: Dialog) => void,
+            cancelCallback?: (dialog: Dialog) => void,
+            isDelete?: boolean,
+            extraAction?: {label: string; callback: () => void;},
+            confirmLabel?: string,
+        ): Dialog | void => {
+            if (typeof optionsOrTitle === "string") {
+                host.confirm(
+                    optionsOrTitle,
+                    text ?? "",
+                    confirmCallback,
+                    cancelCallback,
+                    isDelete,
+                    extraAction,
+                    confirmLabel,
+                );
+                return;
+            }
+            return host.confirm(optionsOrTitle);
+        }) as PanelActionContext["confirm"];
+
         return {
-            i18n: (key: string) => this.host.t(key),
+            i18n: (key: string) => host.t(key),
             itemId,
-            pluginName: this.host.plugin.name,
-            plugin: this.host.plugin,
+            pluginName: host.plugin.name,
+            plugin: host.plugin,
+            get ownerDocument(): Document | undefined {
+                return host.root?.ownerDocument;
+            },
             onUnload: (listener: () => void) => {
                 this.unloadListeners.add(listener);
                 return () => this.unloadListeners.delete(listener);
             },
-            configOf: (id: string) => ({...this.host.store.get(id)}),
+            configOf: (id: string) => ({...host.store.get(id)}),
             updateConfig: async (id: string, patch: ItemConfig) => {
-                await this.host.store.patch(id, patch);
+                await host.store.patch(id, patch);
                 this.edits.syncControls(id);
-                this.host.notifyChange(id, {...this.host.store.get(id)});
+                host.notifyChange(id, {...host.store.get(id)});
             },
             clearAllConfigs: async () => {
-                if (!this.host.store.clearAll) {
+                if (!host.store.clearAll) {
                     throw new Error("current storage adapter does not support clearAllConfigs()");
                 }
                 this.edits.discardAll();
                 this.edits.freeze();
                 try {
-                    await this.host.store.clearAll();
+                    await host.store.clearAll();
                     await this.collapse.store.clearAll();
                 } catch (error) {
                     this.edits.unfreeze();
@@ -240,30 +290,34 @@ export class PanelActions {
                 }
             },
             exportConfigs: async () => {
-                if (!this.host.store.exportAll) {
+                if (!host.store.exportAll) {
                     throw new Error("current storage adapter does not support exportConfigs()");
                 }
                 await this.edits.flushPending();
-                return this.host.store.exportAll();
+                return host.store.exportAll();
             },
             importConfigs: async (config: Record<string, unknown>) => {
-                if (!this.host.store.importMany) {
+                if (!host.store.importMany) {
                     throw new Error("current storage adapter does not support importConfigs()");
                 }
                 this.edits.freeze();
                 try {
                     await this.edits.flushPending();
-                    return await this.host.store.importMany(config);
+                    return await host.store.importMany(config);
                 } catch (error) {
                     this.edits.unfreeze();
                     throw error;
                 }
             },
             setAllCollapsed: (collapsed: boolean, excludeIds?: readonly string[]) =>
-                this.host.setAllCollapsed(collapsed, excludeIds),
+                host.setAllCollapsed(collapsed, excludeIds),
             showMessage: (text: string, timeout?: number, type?: "info" | "error") => {
-                this.host.showMessage(text, timeout, type);
+                host.showMessage(text, timeout, type);
             },
+            openDialog: (options: DialogOptions) => host.openDialog(options),
+            openMobileSheetDialog: (options: MobileSheetDialogOptions) => host.openMobileSheetDialog(options),
+            openInputDialog: (options: InputDialogOptions) => host.openInputDialog(options),
+            confirm: confirmAction,
         };
     }
 }

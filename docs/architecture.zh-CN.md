@@ -11,7 +11,7 @@ flowchart TD
     Entry["src/index.ts（公开导出）"] --> Panel["SettingsPanel（主编排）"]
     Entry --> Builtin["createPanelSettingsItems（内置设置项工厂）"]
     Entry --> Stores["SingleFileConfigStore / MultiFileConfigStore"]
-    Entry --> Utils["配套宿主工具（link / layer / message / click）"]
+    Entry --> Utils["配套宿主工具（link / layer / window-bridge / message / dialog / click）"]
 
     Panel --> Render["panel/render.ts"]
     Panel --> Actions["panel/actions.ts"]
@@ -73,7 +73,7 @@ sequenceDiagram
 
 1. **异步等待与超时兜底**：`Setting.open()` 走独立窗口时只发送开窗请求，`setting.dialog` 稍后才出现。面板通过 `showGeneration` 代数标记与定时器轮询等待，面板提前关闭或超时（默认 30s）自动清理并报错。
 2. **`ownerDocument` 样式与快捷键隔离**：样式表（`ensurePanelCss`、`preheatDialogLayer`）、搜索快捷键监听（捕获阶段 `keydown`）、滚动恢复 `requestAnimationFrame` 与临时 DOM 节点全部绑定在 `dialog.element.ownerDocument` 上，而非主窗口 `document`。
-3. **跨窗口 toast 路由**：通过 `showMessageInDocument(ownerDoc, ...)` 将提示路由到设置窗口自身（优先走目标窗口注册的 `registerWindowShowMessage()` 桥接，尚未加载桥接时回落至目标文档的 `#message` 渲染原生 `.b3-snackbar`）。对话框尚未建出前调用的 `panel.showMessage()` 会先暂存在 `pendingMessages`，就绪后立即弹出。
+3. **跨窗口 toast 与弹窗（modal）路由**：通过 `showMessageInDocument(ownerDoc, ...)` 路由提示，通过 `openDialogInDocument` / `openMobileSheetDialogInDocument` / `openInputDialogInDocument` / `confirmInDocument`（并直接挂载为 `panel.*` 与 `ctx.*` 方法）路由各类弹窗，优先走目标窗口注册的 `registerSettingsWindowBridge()`（或兼容的 `registerWindowShowMessage()`）桥接，未注册桥接时先提取独立设置窗口宿主对话框原型链上的原生 `Dialog` 构造器，最后回落至目标文档内的原生风格 `.b3-dialog` / `.b3-snackbar` 节点，确保绝不误弹到主窗口。对话框尚未建出前调用的 `panel.showMessage()` 会先暂存在 `pendingMessages`，就绪后立即弹出。
 4. **窗口宽度交还宿主**：当检测到 `.b3-dialog--window` 时，`PanelLayout.applyDesktopLayout()` 仅清零内容区内边距并禁止容器滚动，不再测量视口强写宽度或启动视口轮询。
 
 ## 3. 多插件样式隔离与原生视觉对齐

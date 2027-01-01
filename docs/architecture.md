@@ -11,7 +11,7 @@ flowchart TD
     Entry["src/index.ts (Public Exports)"] --> Panel["SettingsPanel (Main Orchestrator)"]
     Entry --> Builtin["createPanelSettingsItems (Preset Factory)"]
     Entry --> Stores["SingleFileConfigStore / MultiFileConfigStore"]
-    Entry --> Utils["Host Utilities (link / layer / message / click)"]
+    Entry --> Utils["Host Utilities (link / layer / window-bridge / message / dialog / click)"]
 
     Panel --> Render["panel/render.ts"]
     Panel --> Actions["panel/actions.ts"]
@@ -73,7 +73,7 @@ sequenceDiagram
 
 1. **Async Waiting & Timeout Fallback**: When `Setting.open()` opens a detached Electron window, it dispatches an asynchronous window-creation request and populates `setting.dialog` later. The panel tracks a `showGeneration` token and polls on a timer, automatically cleaning up and reporting an error if closed early or timed out (default 30s).
 2. **`ownerDocument` Style & Shortcut Isolation**: Stylesheet injection (`ensurePanelCss`, `preheatDialogLayer`), search keyboard shortcut listeners (capture-phase `keydown`), scroll restoration `requestAnimationFrame`, and dynamically created DOM nodes all target `dialog.element.ownerDocument` rather than the main window `document`.
-3. **Cross-Window Toast Routing**: `showMessageInDocument(ownerDoc, ...)` routes toasts to the settings window itself—first via the `registerWindowShowMessage()` bridge registered in that window, falling back to rendering native `.b3-snackbar` nodes inside that document's `#message` container. Any `panel.showMessage()` calls made before the dialog mounts are queued in `pendingMessages` and flushed immediately upon attachment.
+3. **Cross-Window Toast & Modal Routing**: `showMessageInDocument(ownerDoc, ...)` routes toasts to the settings window itself, and `openDialogInDocument` / `openMobileSheetDialogInDocument` / `openInputDialogInDocument` / `confirmInDocument` (exposed directly as `panel.*` and `ctx.*`) route modals to the detached window—first via the `registerSettingsWindowBridge()` (or `registerWindowShowMessage()`) bridge registered in that window, then via the detached window's native `Dialog` constructor extracted from the host dialog prototype chain, and finally falling back to native-styled `.b3-dialog` / `.b3-snackbar` nodes mounted inside `ownerDocument`. Any `panel.showMessage()` calls made before the dialog mounts are queued in `pendingMessages` and flushed immediately upon attachment.
 4. **Host-Controlled Window Width**: When `.b3-dialog--window` is detected, `PanelLayout.applyDesktopLayout()` only zeroes content padding and locks outer container scrolling without overriding width or polling the viewport.
 
 ## 3. Multi-Plugin Style Isolation & Native Visual Alignment

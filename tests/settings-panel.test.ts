@@ -449,6 +449,114 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         }
     });
 
+    it("opens action modals inside the independent settings window instead of the main window", async () => {
+        const {plugin} = createMemoryPlugin({name: "win-modal-plugin"});
+        const otherDoc = document.implementation.createHTMLDocument("settings-modal-win");
+        otherDoc.body.innerHTML = `<div id="message"><div class="b3-snackbars"></div></div>`;
+        mockState.settingAsWindow = true;
+        mockState.settingWindowDocument = otherDoc;
+
+        let capturedDoc: Document | undefined;
+        let openedDialogDoc: Document | undefined;
+        let confirmed = false;
+
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "tools",
+                category: "appearance",
+                title: "工具",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "button",
+                        key: "export",
+                        title: "导出",
+                        label: "导出 JSON",
+                        onClick: (ctx) => {
+                            capturedDoc = ctx.ownerDocument;
+                            const dlg = ctx.openDialog({
+                                title: "导出 JSON",
+                                content: `<div class="export-modal-content">{}</div>`,
+                                width: "480px",
+                            });
+                            openedDialogDoc = dlg.element.ownerDocument;
+                        },
+                    },
+                    {
+                        kind: "button",
+                        key: "reset",
+                        title: "重置",
+                        label: "重置配置",
+                        onClick: (ctx) => {
+                            ctx.confirm({
+                                title: "确认重置",
+                                text: "将重置全部设置",
+                                isDelete: true,
+                                confirm: () => {
+                                    confirmed = true;
+                                },
+                            });
+                        },
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            windowMode: "window",
+        });
+        panel.open();
+
+        expect(panel.root?.ownerDocument).toBe(otherDoc);
+        expect(mockState.dialogCalls.length).toBe(0);
+        expect(mockState.confirmCalls.length).toBe(0);
+
+        // 点击「导出 JSON」按钮，弹窗必须打开在独立设置窗口 otherDoc 内而非主窗口 document
+        const exportBtn = panel.root!.querySelector<HTMLButtonElement>('[data-psp-button="tools::export"]')!;
+        exportBtn.click();
+        await flushMicrotasks();
+
+        expect(capturedDoc).toBe(otherDoc);
+        expect(openedDialogDoc).toBe(otherDoc);
+        expect(otherDoc.querySelector(".export-modal-content")?.textContent).toBe("{}");
+        expect(document.querySelector(".export-modal-content")).toBeNull();
+        expect(mockState.dialogCalls.length).toBe(0);
+
+        // 点击「重置配置」按钮，确认框同样必须打开在独立设置窗口 otherDoc 内
+        const resetBtn = panel.root!.querySelector<HTMLButtonElement>('[data-psp-button="tools::reset"]')!;
+        resetBtn.click();
+        await flushMicrotasks();
+
+        const confirmBtn = otherDoc.querySelector<HTMLButtonElement>("#confirmDialogConfirmBtn");
+        expect(confirmBtn).not.toBeNull();
+        expect(document.querySelector("#confirmDialogConfirmBtn")).toBeNull();
+        expect(mockState.confirmCalls.length).toBe(0);
+
+        confirmBtn!.click();
+        await flushMicrotasks();
+        expect(confirmed).toBe(true);
+
+        // 直接调用 panel.openInputDialog / panel.openMobileSheetDialog 也路由到独立设置窗口
+        const sheetDlg = panel.openMobileSheetDialog({content: `<div class="sheet-in-win">ok</div>`});
+        expect(sheetDlg.element.ownerDocument).toBe(otherDoc);
+        const inputDlg = panel.openInputDialog({title: "输入", value: "abc", onConfirm: () => {}});
+        expect(inputDlg.element.ownerDocument).toBe(otherDoc);
+        expect(mockState.dialogCalls.length).toBe(0);
+        expect(mockState.mobileSheetCalls.length).toBe(0);
+        expect(mockState.inputDialogCalls.length).toBe(0);
+
+        sheetDlg.destroy();
+        inputDlg.destroy();
+        panel.dispose();
+    });
+
     it("isolates CSS styles and class prefixes across multiple plugins in the same document", async () => {
         const {plugin: pA} = createMemoryPlugin({name: "plugin-alpha"});
         const {plugin: pB} = createMemoryPlugin({name: "plugin-beta"});

@@ -51,7 +51,7 @@ docs/                 # Bilingual docs (*.md & *.zh-CN.md): development, archite
 
 ## Critical Guardrails
 
-1. **Zero global singletons**: Multiple plugins (potentially pinning different versions of this package) may run in the same SiYuan workspace. Keep all runtime state instance-scoped on `SettingsPanel` / store / helper instances. The only intentional cross-window bridge is `src/core/message.ts` (coordinated via `Symbol.for`).
+1. **Zero global singletons**: Multiple plugins (potentially pinning different versions of this package) may run in the same SiYuan workspace. Keep all runtime state instance-scoped on `SettingsPanel` / store / helper instances. The only intentional cross-window bridge is `src/core/window-bridge.ts` (coordinated via `Symbol.for`).
 2. **Browser-only runtime in `src/`**: Never import Node (`node:*`) or Electron APIs in `src/`. All storage I/O must go through `plugin.loadData` / `saveData` / `removeData` and SiYuan kernel `/api/file/*` endpoints.
 3. **Keep `siyuan` external & never augment it**: `vite.config.ts` keeps `"siyuan"` external. Never add `declare module "siyuan"` inside this package (causes type conflicts in downstream plugins); use native `siyuan >= 1.3.1` exports directly.
 4. **Independent settings window (`ownerDocument`) safety**: In Electron detached settings windows, the dialog lives in another `BrowserWindow`. Style injection (`ensurePanelCss`, `preheatDialogLayer`), DOM creation, capture `keydown` listeners, `requestAnimationFrame`, and toasts (`showMessageInDocument`) must target `dialog.element.ownerDocument`, never global `document`. Guard cross-realm `instanceof Element` checks.

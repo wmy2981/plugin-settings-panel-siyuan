@@ -16,7 +16,7 @@
     "node": ">=24.0.0"
   },
   "dependencies": {
-    "@wmy2981/plugin-settings-panel-siyuan": "^0.1.1"
+    "@wmy2981/plugin-settings-panel-siyuan": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

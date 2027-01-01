@@ -65,6 +65,7 @@ plugin-settings-panel-siyuan/
 │   │   ├── availability.ts       # Availability checks (enabled/frontends/version/custom)
 │   │   ├── click.ts              # Instance-scoped PendingClickGuard (multi-category dedupe)
 │   │   ├── collapse-store.ts     # Instance-scoped collapse state store & persistence
+│   │   ├── dialog.ts             # Cross-window modal routing (Dialog / confirm / input / mobile sheet)
 │   │   ├── error.ts              # Instance-scoped ErrorReporter
 │   │   ├── frontend.ts           # Frontend detection & mobile anti-autofocus guard
 │   │   ├── layer.ts              # Dialog entry GPU layer preheating
@@ -74,7 +75,8 @@ plugin-settings-panel-siyuan/
 │   │   ├── search.ts             # Pure global search engine (parsing, multi-locale match, safe highlight segments)
 │   │   ├── storage-io.ts         # Low-level petal storage I/O & bounded concurrency mapLimit
 │   │   ├── store.ts              # normalizeConfig + SingleFileConfigStore + MultiFileConfigStore
-│   │   └── version.ts            # SemVer parsing, comparison, and range checks
+│   │   ├── version.ts            # SemVer parsing, comparison, and range checks
+│   │   └── window-bridge.ts      # Cross-window toast & dialog bridge registration (Symbol.for)
 │   └── panel/                    # Settings panel UI orchestrator & interactive submodules
 │       ├── classes.ts            # Parameterized class-name factory & scope attribute constants
 │       ├── css.ts                # Plugin-scoped CSS generator & ownerDocument injection
@@ -106,7 +108,7 @@ plugin-settings-panel-siyuan/
 
 ## 4. Coding & Runtime Guardrails
 
-1. **Zero global singletons**: Multiple plugins (potentially pinning different versions of this package) may coexist in the same SiYuan workspace. All runtime state (layout mode, search state, collapse state, unavailable visibility, click guards, logger, error reporter) must live on instances. Never introduce mutable module-level singletons (the only intentional cross-window bridge is `message.ts`, coordinated via `Symbol.for`).
+1. **Zero global singletons**: Multiple plugins (potentially pinning different versions of this package) may coexist in the same SiYuan workspace. All runtime state (layout mode, search state, collapse state, unavailable visibility, click guards, logger, error reporter) must live on instances. Never introduce mutable module-level singletons (the only intentional cross-window bridge is `window-bridge.ts`, coordinated via `Symbol.for`).
 2. **No Node / Electron APIs**: Never import `node:fs`, `require("electron")`, or other non-browser runtime APIs. All persistence must go through `plugin.loadData` / `saveData` / `removeData` and kernel `/api/file/*` endpoints.
 3. **Keep `siyuan` external and avoid global module augmentation**:
    - `vite.config.ts` declares `rolldownOptions.external: ["siyuan"]`; `siyuan` must never be bundled into `dist/`.

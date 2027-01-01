@@ -25,13 +25,14 @@ pnpm add @wmy2981/plugin-settings-panel-siyuan
      "settingsWindow": true
    }
    ```
-2. 在插件入口的 `onload()` / `onunload()` 中调用跨窗口 toast 桥接：
+2. 在插件入口的 `onload()` / `onunload()` 中调用跨窗口桥接（同时覆盖 toast 与弹窗）：
    ```ts
    import {
-       registerWindowShowMessage,
-       unregisterWindowShowMessage,
+       registerSettingsWindowBridge,
+       unregisterSettingsWindowBridge,
    } from "@wmy2981/plugin-settings-panel-siyuan";
    ```
+   （原有的 `registerWindowShowMessage()` / `unregisterWindowShowMessage()` 保持完全兼容，并会自动一并登记弹窗桥接。）
 
 ## 2. 最小完整接入示例
 
@@ -40,10 +41,10 @@ import {Plugin} from "siyuan";
 import {
     defineFieldItem,
     defineGroupItem,
-    registerWindowShowMessage,
+    registerSettingsWindowBridge,
     SettingsPanel,
     SingleFileConfigStore,
-    unregisterWindowShowMessage,
+    unregisterSettingsWindowBridge,
     type PanelCategory,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
@@ -85,7 +86,7 @@ export default class MySiYuanPlugin extends Plugin {
     private panel!: SettingsPanel;
 
     async onload(): Promise<void> {
-        registerWindowShowMessage();
+        registerSettingsWindowBridge();
         this.store = new SingleFileConfigStore(this, {storageName: "settings"});
         await this.store.load(items);
 
@@ -106,7 +107,7 @@ export default class MySiYuanPlugin extends Plugin {
     }
 
     onunload(): void {
-        unregisterWindowShowMessage();
+        unregisterSettingsWindowBridge();
         this.panel?.dispose();
         this.store?.dispose();
     }
@@ -290,6 +291,7 @@ defineGroupItem({
 - `panel.setItems(items)` / `panel.setCategories(categories)`
 - `panel.updateConfig(partialConfig)`（批量热更新）
 - `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
+- `panel.openDialog(options)` / `panel.openMobileSheetDialog(options)` / `panel.openInputDialog(options)` / `panel.confirm(...)`（自动在面板所属窗口中打开，兼容独立设置窗口）
 
 ## 6. 按需暴露面板自身设置给终端用户
 
@@ -340,17 +342,20 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 
 ## 8. 配套工具函数
 
-除面板本身外，本包还直接导出了动作行弹窗常用的宿主适配工具（移动端底部抽屉与确认框请直接使用 `siyuan >= 1.3.1` 原生导出的 `openMobileSheetDialog` 与 `confirm`）：
+除面板本身外，本包还直接导出了动作行弹窗常用的宿主适配工具（在动作行 `onClick(ctx)` 中请优先使用 `ctx.openDialog` / `ctx.confirm` / `ctx.openMobileSheetDialog` / `ctx.openInputDialog`，确保独立设置窗口下弹窗不会错弹到主窗口）：
 
 - `preheatDialogLayer(dialog, classPrefix?)`：在自建弹窗返回后同步调用，消除移动端入场拆层闪烁。
 - `openExternalLink(href, event?)`：按思源事件顺序先 `emit("open-link")` 再打开外链。
 - `showMessageInDocument(doc, text, timeout?, type?)`：向指定文档窗口弹出 toast。
+- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗。
+- `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`：成对登记/撤回独立设置窗口的 toast 与弹窗原生桥接（兼容 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）。
 
 ## 9. 常见问题排查
 
-1. **独立设置窗口打开后界面无样式或 toast 出现在主窗口**：
+1. **独立设置窗口打开后界面无样式，或 toast / 弹窗出现在主窗口**：
    - 检查是否误将 `style.injectCss` 设为了 `false`。
-   - 检查 `plugin.json` 是否声明了 `"settingsWindow": true`，并在 `onload()` 中调用了 `registerWindowShowMessage()`。
+   - 检查 `plugin.json` 是否声明了 `"settingsWindow": true`，并在 `onload()` 中调用了 `registerSettingsWindowBridge()`（或 `registerWindowShowMessage()`）。
+   - 在动作按钮回调中，请使用 `ctx.openDialog` / `ctx.confirm` / `ctx.openInputDialog` / `ctx.openMobileSheetDialog`（或 `panel.*` / `*InDocument` 助手），不要直接调用主窗口导入的 `new Dialog` / `confirm`。
 2. **两个使用了本依赖的插件在同一个思源实例中互相影响样式**：
    - 默认已按 `plugin.name` 自动做 `[data-psp-scope]` 隔离；若在同一插件内创建了多个不同样式的 `SettingsPanel` 实例，请为它们分别传入不同的 `style.scopeId`。
 3. **点击设置项修改后立刻报错并自动回弹**：

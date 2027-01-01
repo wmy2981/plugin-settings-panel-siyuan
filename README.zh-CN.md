@@ -36,10 +36,10 @@ import {
     createPanelSettingsItems,
     defineFieldItem,
     defineGroupItem,
-    registerWindowShowMessage,
+    registerSettingsWindowBridge,
     SettingsPanel,
     SingleFileConfigStore,
-    unregisterWindowShowMessage,
+    unregisterSettingsWindowBridge,
     type PanelCategory,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
@@ -55,7 +55,7 @@ export default class MyPlugin extends Plugin {
     private unbindBuiltin?: () => void;
 
     async onload(): Promise<void> {
-        registerWindowShowMessage();
+        registerSettingsWindowBridge();
 
         // 可选：把面板自身功能按需暴露给终端用户
         const builtin = createPanelSettingsItems({
@@ -108,7 +108,7 @@ export default class MyPlugin extends Plugin {
     }
 
     onunload(): void {
-        unregisterWindowShowMessage();
+        unregisterSettingsWindowBridge();
         this.unbindBuiltin?.();
         this.panel?.dispose();
         this.store?.dispose();
@@ -120,7 +120,7 @@ export default class MyPlugin extends Plugin {
 
 - `openExternalLink(href, event?)`：跳转前向已加载插件派发 `open-link` 事件，未被拦截再打开外链。
 - `preheatDialogLayer(dialog, classPrefix?)`：在弹窗入场过渡前预热图层，避免移动端拆层闪烁。
-- `showMessageInDocument(doc, text, timeout?, type?)` 与 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`：支持 Electron 独立设置窗口的跨窗口 toast 路由。
+- `showMessageInDocument(doc, text, timeout?, type?)`、`openDialogInDocument(target, options)`、`openMobileSheetDialogInDocument(target, options)`、`openInputDialogInDocument(target, options)`、`confirmInDocument(target, ...)` 与 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`（兼容既有 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）：支持 Electron 独立设置窗口的跨窗口 toast 与弹窗路由。
 
 ## 完整文档
 

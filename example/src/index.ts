@@ -2,10 +2,10 @@ import "./index.css";
 
 import {Plugin} from "siyuan";
 import {
-    registerWindowShowMessage,
+    registerSettingsWindowBridge,
     SettingsPanel,
     SingleFileConfigStore,
-    unregisterWindowShowMessage,
+    unregisterSettingsWindowBridge,
     type ItemConfig,
     type SettingOption,
     type SettingsItemInput,
@@ -29,7 +29,7 @@ export default class SettingsPanelExamplePlugin extends Plugin {
     private badgeEl: HTMLDivElement | null = null;
 
     async onload(): Promise<void> {
-        registerWindowShowMessage();
+        registerSettingsWindowBridge();
 
         const bundle = createExampleSettings(() => this.getDynamicScopeOptions());
         this.allItems = bundle.items;
@@ -110,7 +110,7 @@ export default class SettingsPanelExamplePlugin extends Plugin {
     }
 
     onunload(): void {
-        unregisterWindowShowMessage();
+        unregisterSettingsWindowBridge();
         this.unbindBuiltin?.();
         this.unbindBuiltin = undefined;
         this.panel?.dispose();

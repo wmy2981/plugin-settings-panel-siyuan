@@ -65,6 +65,7 @@ plugin-settings-panel-siyuan/
 │   │   ├── availability.ts       # 可用性判定（enabled/frontends/version/custom）
 │   │   ├── click.ts              # 实例级 PendingClickGuard（多分类按钮防重）
 │   │   ├── collapse-store.ts     # 实例级折叠状态存储与持久化
+│   │   ├── dialog.ts             # 跨独立窗口弹窗路由（Dialog / confirm / input / mobile sheet）
 │   │   ├── error.ts              # 实例级 ErrorReporter
 │   │   ├── frontend.ts           # 前端判别与移动端防软键盘自动聚焦
 │   │   ├── layer.ts              # 弹窗入场图层预热
@@ -74,7 +75,8 @@ plugin-settings-panel-siyuan/
 │   │   ├── search.ts             # 全局搜索纯算法（解析、同字段多语匹配、安全高亮分段）
 │   │   ├── storage-io.ts         # 低层 petal 存储 IO 与并发限流 mapLimit
 │   │   ├── store.ts              # normalizeConfig + SingleFileConfigStore + MultiFileConfigStore
-│   │   └── version.ts            # SemVer 解析比较与区间校验
+│   │   ├── version.ts            # SemVer 解析比较与区间校验
+│   │   └── window-bridge.ts      # 跨独立窗口 toast 与弹窗桥接注册（Symbol.for）
 │   └── panel/                    # 设置面板 UI 编排与交互子模块
 │       ├── classes.ts            # 参数化类名工厂与作用域属性常量
 │       ├── css.ts                # 按插件名隔离的 CSS 生成器与 ownerDocument 注入
@@ -106,7 +108,7 @@ plugin-settings-panel-siyuan/
 
 ## 4. 必须遵守的编码与运行时红线
 
-1. **零全局单例**：本包可能在同一思源工作空间中被多个插件（甚至不同版本）同时引入。所有运行态（布局模式、搜索开关、折叠状态、不可用显隐、点击防重集合、日志器、错误上报）必须挂在实例上，严禁使用模块级可变全局变量（`message.ts` 的跨窗口桥接除外，它显式按 `Symbol.for` 协调主/子窗口）。
+1. **零全局单例**：本包可能在同一思源工作空间中被多个插件（甚至不同版本）同时引入。所有运行态（布局模式、搜索开关、折叠状态、不可用显隐、点击防重集合、日志器、错误上报）必须挂在实例上，严禁使用模块级可变全局变量（`window-bridge.ts` 的跨窗口桥接除外，它显式按 `Symbol.for` 协调主/子窗口）。
 2. **严禁使用 Node / Electron API**：不得引入 `node:fs`、`require("electron")` 等非浏览器运行期 API；一切持久化只能经由 `plugin.loadData` / `saveData` / `removeData` 及内核 `/api/file/*`。
 3. **`siyuan` 必须保持 external 且不污染全局声明**：
    - `vite.config.ts` 已配置 `rolldownOptions.external: ["siyuan"]`，禁止将 `siyuan` 打进产物。

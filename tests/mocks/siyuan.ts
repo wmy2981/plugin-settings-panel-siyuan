@@ -22,6 +22,10 @@ export const mockState = {
     frontend: "desktop",
     userAgent: electronDesktopUserAgent,
     messages: [] as MessageCall[],
+    dialogCalls: [] as unknown[],
+    mobileSheetCalls: [] as unknown[],
+    inputDialogCalls: [] as unknown[],
+    confirmCalls: [] as unknown[],
     settings: [] as Setting[],
     settingTitles: [] as (string | undefined)[],
     settingOpenError: null as Error | null,
@@ -52,6 +56,10 @@ export const resetMockState = (): void => {
     mockState.frontend = "desktop";
     mockState.userAgent = electronDesktopUserAgent;
     mockState.messages = [];
+    mockState.dialogCalls = [];
+    mockState.mobileSheetCalls = [];
+    mockState.inputDialogCalls = [];
+    mockState.confirmCalls = [];
     mockState.settings = [];
     mockState.settingTitles = [];
     mockState.settingOpenError = null;
@@ -84,9 +92,14 @@ export const dialogMarkup = (
 
 export class Dialog {
     element: HTMLElement;
+    editors: Record<string, unknown> = {};
+    data: unknown;
     destroyed = false;
+    private destroyCallback?: (options?: Record<string, unknown>) => void;
 
-    constructor(options: {content?: string;} = {}) {
+    constructor(options: {content?: string; destroyCallback?: (options?: Record<string, unknown>) => void;} = {}) {
+        mockState.dialogCalls.push(options);
+        this.destroyCallback = options.destroyCallback;
         const wrapper = document.createElement("div");
         wrapper.innerHTML = dialogMarkup();
         this.element = wrapper;
@@ -99,11 +112,55 @@ export class Dialog {
         document.body.append(this.element);
     }
 
-    destroy(): void {
+    resize(): void {
+        // noop in mock
+    }
+
+    bindInput(
+        inputElement: HTMLInputElement | HTMLTextAreaElement,
+        enterEvent?: () => void,
+        bindEnter = true,
+    ): void {
+        inputElement.focus();
+        inputElement.addEventListener("keydown", (rawEvent: Event) => {
+            const event = rawEvent as KeyboardEvent;
+            if (event.key === "Enter" && bindEnter) {
+                enterEvent?.();
+            }
+        });
+    }
+
+    destroy(options?: Record<string, unknown>): void {
+        if (this.destroyed) {
+            return;
+        }
         this.destroyed = true;
         this.element.remove();
+        this.destroyCallback?.(options);
     }
 }
+
+export const openMobileSheetDialog = (options: {content?: string;} = {}): Dialog => {
+    mockState.mobileSheetCalls.push(options);
+    return new Dialog(options);
+};
+
+export const openInputDialog = (options: Record<string, unknown>): Dialog => {
+    mockState.inputDialogCalls.push(options);
+    return new Dialog({content: `<input data-dialog-input value="${String(options.value ?? "")}">`});
+};
+
+export const confirm = (
+    optionsOrTitle: Record<string, unknown> | string,
+    text?: string,
+    ...rest: unknown[]
+): Dialog | void => {
+    mockState.confirmCalls.push(typeof optionsOrTitle === "string" ? [optionsOrTitle, text, ...rest] : optionsOrTitle);
+    if (typeof optionsOrTitle === "string") {
+        return;
+    }
+    return new Dialog({content: String(optionsOrTitle.text ?? "")});
+};
 
 export class Setting {
     dialog?: Dialog;

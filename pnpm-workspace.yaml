@@ -1,7 +1,4 @@
 packages:
   - example
-linkWorkspacePackages: false
 allowBuilds:
   esbuild: true
-minimumReleaseAgeExclude:
-  - '@wmy2981/plugin-settings-panel-siyuan@0.1.1'

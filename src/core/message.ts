@@ -6,47 +6,23 @@
  * 这里按目标 `Document` 自动路由，确保提示始终落在用户正在看的那个窗口。
  */
 import {showMessage} from "siyuan";
+import {
+    registerWindowShowMessage,
+    SHOW_MESSAGE_BRIDGE,
+    unregisterWindowShowMessage,
+    type BridgeWindow,
+    type MessageType,
+} from "./window-bridge";
 
-export type MessageType = "info" | "error";
+export {
+    registerWindowShowMessage,
+    unregisterWindowShowMessage,
+    type MessageType,
+};
 
-type ShowMessageFn = (text: string, timeout?: number, type?: MessageType) => void;
-
-interface TargetWindow extends Window {
-    [SHOW_MESSAGE_BRIDGE]?: ShowMessageFn;
-}
-
-const SHOW_MESSAGE_BRIDGE = Symbol.for("plugin-settings-panel-siyuan:showMessage");
 const HIDE_ANIMATION_MS = 250;
 
 let fallbackSeq = 0;
-let registeredBridge: ShowMessageFn | undefined;
-
-/**
- * 在当前窗口登记原生 `showMessage` 桥接，供主窗口的设置面板在跨窗口时调用。
- * 插件若声明了 `settingsWindow: true`，建议在 `onload()` 调用一次、`onunload()` 取消登记。
- */
-export const registerWindowShowMessage = (): void => {
-    if (typeof window === "undefined") {
-        return;
-    }
-    const bridge: ShowMessageFn = (text, timeout, type) => {
-        showMessage(text, timeout, type);
-    };
-    registeredBridge = bridge;
-    (window as TargetWindow)[SHOW_MESSAGE_BRIDGE] = bridge;
-};
-
-/** 卸载时撤掉当前窗口登记的 `showMessage` 桥接。 */
-export const unregisterWindowShowMessage = (): void => {
-    if (typeof window === "undefined" || !registeredBridge) {
-        return;
-    }
-    const target = window as TargetWindow;
-    if (target[SHOW_MESSAGE_BRIDGE] === registeredBridge) {
-        delete target[SHOW_MESSAGE_BRIDGE];
-    }
-    registeredBridge = undefined;
-};
 
 const hideFallbackMessage = (targetDoc: Document, id: string): void => {
     const container = targetDoc.getElementById("message");
@@ -85,7 +61,7 @@ const showFallbackInDocument = (
     if (!container || !list) {
         return false;
     }
-    const targetWin = targetDoc.defaultView as TargetWindow | null;
+    const targetWin = targetDoc.defaultView as BridgeWindow | null;
     const timerHost = targetWin ?? window;
     const id = `psp-toast-${++fallbackSeq}`;
 
@@ -148,7 +124,7 @@ export const showMessageInDocument = (
         showMessage(text, timeout, type);
         return;
     }
-    const targetWin = targetDoc.defaultView as TargetWindow | null;
+    const targetWin = targetDoc.defaultView as BridgeWindow | null;
     const bridge = targetWin?.[SHOW_MESSAGE_BRIDGE];
     if (typeof bridge === "function") {
         bridge(text, timeout, type);

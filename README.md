@@ -36,10 +36,10 @@ import {
     createPanelSettingsItems,
     defineFieldItem,
     defineGroupItem,
-    registerWindowShowMessage,
+    registerSettingsWindowBridge,
     SettingsPanel,
     SingleFileConfigStore,
-    unregisterWindowShowMessage,
+    unregisterSettingsWindowBridge,
     type PanelCategory,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
@@ -55,7 +55,7 @@ export default class MyPlugin extends Plugin {
     private unbindBuiltin?: () => void;
 
     async onload(): Promise<void> {
-        registerWindowShowMessage();
+        registerSettingsWindowBridge();
 
         const builtin = createPanelSettingsItems({
             category: "panel",
@@ -107,7 +107,7 @@ export default class MyPlugin extends Plugin {
     }
 
     onunload(): void {
-        unregisterWindowShowMessage();
+        unregisterSettingsWindowBridge();
         this.unbindBuiltin?.();
         this.panel?.dispose();
         this.store?.dispose();
@@ -119,7 +119,7 @@ export default class MyPlugin extends Plugin {
 
 - `openExternalLink(href, event?)`: Dispatches `open-link` across loaded plugins before `window.open`.
 - `preheatDialogLayer(dialog, classPrefix?)`: Preheats GPU layer before dialog entry transition.
-- `showMessageInDocument(doc, text, timeout?, type?)` & `registerWindowShowMessage()` / `unregisterWindowShowMessage()`: Cross-window toast routing for independent settings windows.
+- `showMessageInDocument(doc, text, timeout?, type?)`, `openDialogInDocument(target, options)`, `openMobileSheetDialogInDocument(target, options)`, `openInputDialogInDocument(target, options)`, `confirmInDocument(target, ...)`, and `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()` (plus backward-compatible `registerWindowShowMessage()` / `unregisterWindowShowMessage()`): Cross-window toast and modal routing for independent settings windows.
 
 ## Documentation
 

@@ -25,13 +25,14 @@ To support SiYuan 3.8.7+'s "Open settings in a separate window" feature:
      "settingsWindow": true
    }
    ```
-2. Register and unregister the cross-window toast bridge in your plugin's `onload()` / `onunload()`:
+2. Register and unregister the cross-window bridge (toasts + modals) in your plugin's `onload()` / `onunload()`:
    ```ts
    import {
-       registerWindowShowMessage,
-       unregisterWindowShowMessage,
+       registerSettingsWindowBridge,
+       unregisterSettingsWindowBridge,
    } from "@wmy2981/plugin-settings-panel-siyuan";
    ```
+   (Existing `registerWindowShowMessage()` / `unregisterWindowShowMessage()` remain fully supported and automatically register the modal bridge as well.)
 
 ## 2. Minimal End-to-End Example
 
@@ -40,10 +41,10 @@ import {Plugin} from "siyuan";
 import {
     defineFieldItem,
     defineGroupItem,
-    registerWindowShowMessage,
+    registerSettingsWindowBridge,
     SettingsPanel,
     SingleFileConfigStore,
-    unregisterWindowShowMessage,
+    unregisterSettingsWindowBridge,
     type PanelCategory,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
@@ -85,7 +86,7 @@ export default class MySiYuanPlugin extends Plugin {
     private panel!: SettingsPanel;
 
     async onload(): Promise<void> {
-        registerWindowShowMessage();
+        registerSettingsWindowBridge();
         this.store = new SingleFileConfigStore(this, {storageName: "settings"});
         await this.store.load(items);
 
@@ -106,7 +107,7 @@ export default class MySiYuanPlugin extends Plugin {
     }
 
     onunload(): void {
-        unregisterWindowShowMessage();
+        unregisterSettingsWindowBridge();
         this.panel?.dispose();
         this.store?.dispose();
     }
@@ -290,6 +291,7 @@ All methods below take effect immediately while the panel is open (flushing pend
 - `panel.setItems(items)` / `panel.setCategories(categories)`
 - `panel.updateConfig(partialConfig)` (batch hot-update)
 - `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
+- `panel.openDialog(options)` / `panel.openMobileSheetDialog(options)` / `panel.openInputDialog(options)` / `panel.confirm(...)` (automatically open in the panel's window, including detached settings windows)
 
 ## 6. Exposing Panel-Self Settings to End Users
 
@@ -340,17 +342,20 @@ const unbind = builtin.bind(panel, store); // Syncs initial values and hot-updat
 
 ## 8. Auxiliary Utilities
 
-Beyond the panel itself, this package exports host helpers commonly used in action rows (for mobile bottom sheets and confirmations, use `openMobileSheetDialog` and `confirm` directly from `siyuan >= 1.3.1`):
+Beyond the panel itself, this package exports host helpers commonly used in action rows (inside action `onClick(ctx)` callbacks, prefer `ctx.openDialog` / `ctx.confirm` / `ctx.openMobileSheetDialog` / `ctx.openInputDialog` so modals always open inside an independent settings window rather than the main window):
 
 - `preheatDialogLayer(dialog, classPrefix?)`: Call synchronously right after creating a custom `Dialog` to prevent mobile layer-teardown flicker.
 - `openExternalLink(href, event?)`: Emits `open-link` across loaded plugins before opening an external URL.
 - `showMessageInDocument(doc, text, timeout?, type?)`: Displays a toast inside the specified document's window.
+- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`: Opens SiYuan modals inside the target dialog/document's window.
+- `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`: Registers/unregisters both toast and modal bridges for independent settings windows (backward-compatible with `registerWindowShowMessage()` / `unregisterWindowShowMessage()`).
 
 ## 9. Troubleshooting
 
-1. **Independent settings window opens unstyled or toasts appear in the main window**:
+1. **Independent settings window opens unstyled, or toasts / modals appear in the main window**:
    - Check that `style.injectCss` was not set to `false`.
-   - Ensure `plugin.json` declares `"settingsWindow": true` and `registerWindowShowMessage()` is called in `onload()`.
+   - Ensure `plugin.json` declares `"settingsWindow": true` and `registerSettingsWindowBridge()` (or `registerWindowShowMessage()`) is called in `onload()`.
+   - Inside action button callbacks, use `ctx.openDialog` / `ctx.confirm` / `ctx.openInputDialog` / `ctx.openMobileSheetDialog` (or `panel.*` / `*InDocument` helpers) instead of calling `new Dialog` / `confirm` directly from the main window's `siyuan` module.
 2. **Two plugins using this package interfere with each other's styles**:
    - Isolation is enabled automatically via `[data-psp-scope]` derived from `plugin.name`. If you create multiple differently styled `SettingsPanel` instances inside the same plugin, pass distinct `style.scopeId` values.
 3. **Editing a control immediately reports an error and reverts**:

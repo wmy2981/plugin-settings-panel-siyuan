@@ -1,4 +1,3 @@
-import {confirm, Dialog} from "siyuan";
 import {
     createPanelSettingsItems,
     defineFieldItem,
@@ -47,7 +46,7 @@ async function openExportDialog(ctx: PanelActionContext): Promise<void> {
     const json = JSON.stringify(exported, null, 2);
 
     let unregisterUnload: (() => void) | undefined;
-    const dialog = new Dialog({
+    const dialog = ctx.openDialog({
         title: ctx.i18n("dialogExportTitle"),
         content: "<div class=\"psp-example-json-dialog\"></div><div class=\"b3-dialog__action\"></div>",
         width: "520px",
@@ -102,7 +101,7 @@ async function openExportDialog(ctx: PanelActionContext): Promise<void> {
 /** 使用思源原生 Dialog 粘贴 JSON 并批量导入配置。 */
 function openImportDialog(ctx: PanelActionContext): void {
     let unregisterUnload: (() => void) | undefined;
-    const dialog = new Dialog({
+    const dialog = ctx.openDialog({
         title: ctx.i18n("dialogImportTitle"),
         content: "<div class=\"psp-example-json-dialog\"></div><div class=\"b3-dialog__action\"></div>",
         width: "520px",
@@ -390,7 +389,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
                     tone: "pink",
                     icon: "iconTrashcan",
                     onClick: (ctx) => {
-                        confirm({
+                        ctx.confirm({
                             title: ctx.i18n("resetConfirmTitle"),
                             text: ctx.i18n("resetConfirmText"),
                             isDelete: true,
