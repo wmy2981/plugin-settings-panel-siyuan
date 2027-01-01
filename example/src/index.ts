@@ -188,7 +188,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         title: "fieldLabel",
                         description: "fieldLabelDesc",
                         placeholder: "fieldLabelPlaceholder",
-                        default: "PSP Dev Ref",
+                        default: "Sample",
                     },
                     {
                         kind: "number",
