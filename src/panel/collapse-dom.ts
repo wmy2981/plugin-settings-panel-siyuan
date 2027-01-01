@@ -9,11 +9,23 @@ import type {PanelClasses} from "./classes";
 import {
     bindKey,
     refreshChildMarks,
+    refreshItemChildMarks,
     refreshLastRow,
     rowsByItem,
 } from "./rows";
 
 const COLLAPSE_ANIM_MS = 200;
+const COLLAPSE_FALLBACK_PADDING_MS = 60;
+
+interface CollapseAnimationState {
+    rows: HTMLElement[];
+    frameId?: number;
+    frameView?: Window;
+    timer?: number;
+    timerView?: Window;
+    listenerEl?: HTMLElement;
+    onTransitionEnd?: (event: TransitionEvent) => void;
+}
 
 export interface PanelCollapseHost {
     readonly root: HTMLElement | undefined;
@@ -32,8 +44,7 @@ export interface PanelCollapseHost {
 
 export class PanelCollapse {
     readonly store: CollapseStateStore;
-    private readonly collapseTimers = new Map<string, number>();
-    private readonly animatingRows = new Map<string, HTMLElement[]>();
+    private readonly animations = new Map<string, CollapseAnimationState>();
 
     constructor(
         private readonly host: PanelCollapseHost,
@@ -148,7 +159,7 @@ export class PanelCollapse {
             }
             const visiblePane = !pane.classList.contains("fn__none");
             this.setItemDomCollapsed(pane, itemId, rows, collapsed, animate && visiblePane);
-            refreshChildMarks(itemRows, c);
+            refreshItemChildMarks(rows, c);
             refreshLastRow(pane, c);
         });
     }
@@ -217,6 +228,40 @@ export class PanelCollapse {
             return;
         }
 
+        const view = pane.ownerDocument.defaultView;
+        const scheduleSecondFrame = (state: CollapseAnimationState, apply: () => void): void => {
+            if (view && typeof view.requestAnimationFrame === "function") {
+                state.frameView = view;
+                state.frameId = view.requestAnimationFrame(() => {
+                    state.frameId = undefined;
+                    state.frameView = undefined;
+                    if (this.animations.get(animKey) !== state) {
+                        return;
+                    }
+                    apply();
+                });
+                return;
+            }
+            void targetChildren[0].offsetHeight;
+            apply();
+        };
+
+        const bindCompletion = (state: CollapseAnimationState, onComplete: () => void): void => {
+            const watchEl = targetChildren[targetChildren.length - 1];
+            const onTransitionEnd = (event: TransitionEvent): void => {
+                if (event.target !== watchEl || event.propertyName !== "height") {
+                    return;
+                }
+                onComplete();
+            };
+            state.listenerEl = watchEl;
+            state.onTransitionEnd = onTransitionEnd;
+            watchEl.addEventListener("transitionend", onTransitionEnd);
+            const timerHost = view ?? window;
+            state.timerView = view ?? undefined;
+            state.timer = timerHost.setTimeout(onComplete, COLLAPSE_ANIM_MS + COLLAPSE_FALLBACK_PADDING_MS);
+        };
+
         if (collapsed) {
             const heights = targetChildren.map((child) => child.offsetHeight);
             if (heights.every((height) => height <= 0)) {
@@ -227,26 +272,29 @@ export class PanelCollapse {
                 child.classList.add(c.animatingChild);
                 child.style.height = `${heights[index]}px`;
             });
-            void targetChildren[0].offsetHeight;
-            targetChildren.forEach((child) => {
-                child.style.height = "0px";
-                child.style.paddingTop = "0px";
-                child.style.paddingBottom = "0px";
-                child.style.opacity = "0";
-                child.style.borderBottomColor = "transparent";
-            });
-            this.animatingRows.set(animKey, targetChildren);
-            const timer = window.setTimeout(() => {
-                this.collapseTimers.delete(animKey);
-                this.animatingRows.delete(animKey);
-                this.resetAnimatingStyles(targetChildren);
+            const state: CollapseAnimationState = {rows: targetChildren};
+            this.animations.set(animKey, state);
+            const finish = (): void => {
+                if (this.animations.get(animKey) !== state) {
+                    return;
+                }
+                this.cleanupAnimationState(animKey, state);
                 children.forEach((child) => child.classList.add(c.collapsedChild));
                 if (pane.isConnected) {
-                    refreshChildMarks(rowsByItem(pane), c);
+                    refreshItemChildMarks(rows, c);
                     refreshLastRow(pane, c);
                 }
-            }, COLLAPSE_ANIM_MS);
-            this.collapseTimers.set(animKey, timer);
+            };
+            scheduleSecondFrame(state, () => {
+                targetChildren.forEach((child) => {
+                    child.style.height = "0px";
+                    child.style.paddingTop = "0px";
+                    child.style.paddingBottom = "0px";
+                    child.style.opacity = "0";
+                    child.style.borderBottomColor = "transparent";
+                });
+                bindCompletion(state, finish);
+            });
             return;
         }
 
@@ -263,21 +311,44 @@ export class PanelCollapse {
             child.style.borderBottomColor = "transparent";
             child.classList.add(c.animatingChild);
         });
-        void targetChildren[0].offsetHeight;
-        targetChildren.forEach((child, index) => {
-            child.style.height = `${heights[index]}px`;
-            child.style.removeProperty("padding-top");
-            child.style.removeProperty("padding-bottom");
-            child.style.removeProperty("border-bottom-color");
-            child.style.removeProperty("opacity");
+        const state: CollapseAnimationState = {rows: targetChildren};
+        this.animations.set(animKey, state);
+        const finish = (): void => {
+            if (this.animations.get(animKey) !== state) {
+                return;
+            }
+            this.cleanupAnimationState(animKey, state);
+        };
+        scheduleSecondFrame(state, () => {
+            targetChildren.forEach((child, index) => {
+                child.style.height = `${heights[index]}px`;
+                child.style.removeProperty("padding-top");
+                child.style.removeProperty("padding-bottom");
+                child.style.removeProperty("border-bottom-color");
+                child.style.removeProperty("opacity");
+            });
+            bindCompletion(state, finish);
         });
-        this.animatingRows.set(animKey, targetChildren);
-        const timer = window.setTimeout(() => {
-            this.collapseTimers.delete(animKey);
-            this.animatingRows.delete(animKey);
-            this.resetAnimatingStyles(targetChildren);
-        }, COLLAPSE_ANIM_MS);
-        this.collapseTimers.set(animKey, timer);
+    }
+
+    private cleanupAnimationState(animKey: string, state: CollapseAnimationState): void {
+        this.animations.delete(animKey);
+        if (state.frameId !== undefined) {
+            state.frameView?.cancelAnimationFrame(state.frameId);
+            state.frameId = undefined;
+            state.frameView = undefined;
+        }
+        if (state.timer !== undefined) {
+            (state.timerView ?? window).clearTimeout(state.timer);
+            state.timer = undefined;
+            state.timerView = undefined;
+        }
+        if (state.listenerEl && state.onTransitionEnd) {
+            state.listenerEl.removeEventListener("transitionend", state.onTransitionEnd);
+            state.listenerEl = undefined;
+            state.onTransitionEnd = undefined;
+        }
+        this.resetAnimatingStyles(state.rows);
     }
 
     private resetAnimatingStyles(rows: HTMLElement[]): void {
@@ -293,20 +364,14 @@ export class PanelCollapse {
     }
 
     cancelCollapseAnimation(animKey: string): void {
-        const timer = this.collapseTimers.get(animKey);
-        if (timer !== undefined) {
-            window.clearTimeout(timer);
-            this.collapseTimers.delete(animKey);
-        }
-        const rows = this.animatingRows.get(animKey);
-        if (rows) {
-            this.animatingRows.delete(animKey);
-            this.resetAnimatingStyles(rows);
+        const state = this.animations.get(animKey);
+        if (state) {
+            this.cleanupAnimationState(animKey, state);
         }
     }
 
     clearAllCollapseAnimations(): void {
-        for (const animKey of [...this.collapseTimers.keys()]) {
+        for (const animKey of [...this.animations.keys()]) {
             this.cancelCollapseAnimation(animKey);
         }
     }

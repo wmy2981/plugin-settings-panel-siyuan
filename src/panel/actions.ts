@@ -34,6 +34,7 @@ export interface PanelActionsHost {
     readonly reporter: ErrorReporter;
     readonly items: readonly NormalizedSettingsItem[];
     readonly store: SettingsStoreAdapter;
+    findItem?(itemId: string): NormalizedSettingsItem | undefined;
     t(key: string, fallback?: string): string;
     showMessage(text: string, timeout?: number, type?: "info" | "error"): void;
     openDialog(options: DialogOptions): Dialog;
@@ -216,7 +217,9 @@ export class PanelActions {
         itemId: string,
         key: string,
     ): {onClick: (context: PanelActionContext) => void | Promise<void>;} | undefined {
-        const item = this.host.items.find((entry) => entry.id === itemId);
+        const item = this.host.findItem ?
+            this.host.findItem(itemId) :
+            this.host.items.find((entry) => entry.id === itemId);
         for (const field of item?.settings ?? []) {
             if (field.kind === "button" && field.key === key) {
                 return field;

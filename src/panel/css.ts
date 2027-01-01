@@ -321,6 +321,7 @@ ${R} > .${c.views} > .${c.panes} > .${c.view} {
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-gutter: stable;
+    contain: layout style;
     box-sizing: border-box;
     padding: var(--psp-view-padding, 4px 24px 24px);
 }
@@ -341,6 +342,7 @@ ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
     position: static;
     overflow: visible;
     scrollbar-gutter: auto;
+    contain: style;
     padding: 8px;
 }
 ${R}.${c.mobile}.${c.mobileNewTabBar}.${c.tabsLayout}:not(.${c.searchActive}) {
@@ -551,6 +553,7 @@ ${R} .config-items > .${c.collapsedChild} {
 ${R} .config-items > .${c.animatingChild} {
     overflow: hidden;
     box-sizing: border-box;
+    contain: layout style paint;
     will-change: height, opacity;
     transition: height var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1), opacity .16s ease,
         padding-top var(--psp-collapse-duration, .2s) cubic-bezier(.2, 0, 0, 1),
@@ -635,6 +638,9 @@ ${R} .config-item__unit {
 ${R} .config-item,
 ${R} .config-item__main {
     min-width: 0;
+}
+${R} .config-items > .config-item {
+    contain: style;
 }
 ${R} label.config-item > .config-item__main:first-child,
 ${R} div.config-item > .config-item__main:first-child {

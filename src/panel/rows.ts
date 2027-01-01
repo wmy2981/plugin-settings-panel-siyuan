@@ -97,25 +97,47 @@ export const rowsByItem = (pane: HTMLElement): Map<string, HTMLElement[]> => {
 };
 
 export const refreshLastRow = (pane: HTMLElement, c: PanelClasses): void => {
-    pane.querySelector<HTMLElement>(`.${LAST_ROW_CLASS}`)?.classList.remove(LAST_ROW_CLASS);
-    const rows = pane.querySelectorAll<HTMLElement>(`.config-item:not(.fn__none):not(.${c.collapsedChild})`);
-    rows[rows.length - 1]?.classList.add(LAST_ROW_CLASS);
+    const container = pane.querySelector<HTMLElement>(".config-items");
+    if (!container) {
+        return;
+    }
+    const prev = container.querySelector<HTMLElement>(`.${LAST_ROW_CLASS}`);
+    const children = container.children;
+    let next: HTMLElement | undefined;
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+        const el = children[i] as HTMLElement;
+        if (
+            el.classList.contains("config-item") &&
+            !el.classList.contains("fn__none") &&
+            !el.classList.contains(c.collapsedChild)
+        ) {
+            next = el;
+            break;
+        }
+    }
+    if (prev === next) {
+        return;
+    }
+    prev?.classList.remove(LAST_ROW_CLASS);
+    next?.classList.add(LAST_ROW_CLASS);
+};
+
+export const refreshItemChildMarks = (rows: readonly HTMLElement[], c: PanelClasses): void => {
+    let last: HTMLElement | undefined;
+    for (const row of rows) {
+        if (!row.classList.contains(c.child)) {
+            continue;
+        }
+        if (row.classList.contains(c.lastChild)) {
+            row.classList.remove(c.lastChild);
+        }
+        if (!row.classList.contains("fn__none") && !row.classList.contains(c.collapsedChild)) {
+            last = row;
+        }
+    }
+    last?.classList.add(c.lastChild);
 };
 
 export const refreshChildMarks = (items: Map<string, HTMLElement[]>, c: PanelClasses): void => {
-    items.forEach((rows) => {
-        let last: HTMLElement | undefined;
-        rows.forEach((row) => {
-            if (!row.classList.contains(c.child)) {
-                return;
-            }
-            if (row.classList.contains(c.lastChild)) {
-                row.classList.remove(c.lastChild);
-            }
-            if (!row.classList.contains("fn__none") && !row.classList.contains(c.collapsedChild)) {
-                last = row;
-            }
-        });
-        last?.classList.add(c.lastChild);
-    });
+    items.forEach((rows) => refreshItemChildMarks(rows, c));
 };

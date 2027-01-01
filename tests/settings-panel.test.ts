@@ -952,4 +952,62 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("handles rapid animated collapse/expand toggles cleanly and avoids scanning unrelated items on control edits", async () => {
+        const {plugin} = createMemoryPlugin();
+        const unrelatedHook = vi.fn(() => null);
+        const items: SettingsItemInput[] = [
+            ...createBaseItems(),
+            defineGroupItem({
+                id: "unrelated-item",
+                category: "editor",
+                title: "无关项",
+                unavailableReason: unrelatedHook,
+                settings: [{kind: "switch", key: "enabled", title: "启用", default: false}],
+            }),
+        ];
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            collapse: {mode: "expanded", animate: true, persist: false},
+        });
+        panel.open();
+
+        // 渲染后重置计数，切换 modal-blur 的开关不应触发无关条目的 unavailableReason
+        unrelatedHook.mockClear();
+        const blurSwitch = panel.root!.querySelector<HTMLInputElement>('[data-psp-switch="modal-blur::enabled"]')!;
+        blurSwitch.checked = true;
+        blurSwitch.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(unrelatedHook).not.toHaveBeenCalled();
+
+        // 模拟带高度的子行，快速连续折叠->展开->折叠，通过 transitionend 正常收尾无残留内联样式
+        const blurChildren = [
+            ...panel.root!.querySelectorAll<HTMLElement>('[data-psp-item="modal-blur"].siyuan-settings-panel__child'),
+        ];
+        blurChildren.forEach((el) => {
+            Object.defineProperty(el, "offsetHeight", {configurable: true, value: 40});
+        });
+
+        const toggleBtn = panel.root!.querySelector<HTMLButtonElement>('[data-psp-collapse-toggle="modal-blur"]')!;
+        toggleBtn.click(); // collapse
+        toggleBtn.click(); // expand mid-animation
+        toggleBtn.click(); // collapse again
+        await new Promise((resolve) => setTimeout(resolve, 30));
+
+        const lastChild = blurChildren[blurChildren.length - 1];
+        const transitionEnd = new Event("transitionend", {bubbles: true}) as TransitionEvent;
+        Object.defineProperty(transitionEnd, "propertyName", {value: "height"});
+        lastChild.dispatchEvent(transitionEnd);
+
+        expect(blurChildren.every((el) => el.classList.contains("siyuan-settings-panel__child--collapsed"))).toBe(true);
+        expect(blurChildren.every((el) => el.style.height === "")).toBe(true);
+
+        panel.dispose();
+    });
 });

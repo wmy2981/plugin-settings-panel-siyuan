@@ -95,11 +95,17 @@ export class PanelSearch {
     private scrollFrame?: number;
     private scrollFrameView?: Window;
     private tabBarTimer?: number;
+    private cachedIndex?: SearchIndex;
+    private hasHighlights = false;
 
     constructor(private readonly host: PanelSearchHost) {}
 
     get isActive(): boolean {
         return this.active;
+    }
+
+    invalidateIndex(): void {
+        this.cachedIndex = undefined;
     }
 
     bind(panel: HTMLElement): void {
@@ -237,7 +243,8 @@ export class PanelSearch {
             return;
         }
         const c = this.host.classes;
-        const hits = matchIndex(this.buildSearchIndex(), keywords);
+        const index = this.cachedIndex ?? (this.cachedIndex = this.buildSearchIndex());
+        const hits = matchIndex(index, keywords);
         this.clearHighlights(root);
         const showUnavailable = this.host.isShowUnavailable();
         const unavailableAll = this.host.unavailableItemsAll();
@@ -308,6 +315,7 @@ export class PanelSearch {
             return;
         }
         this.active = false;
+        this.cachedIndex = undefined;
         const root = this.host.root;
         if (!root) {
             return;
@@ -385,12 +393,17 @@ export class PanelSearch {
                 mark.className = c.hit;
                 mark.textContent = segment.text;
                 fragment.append(mark);
+                this.hasHighlights = true;
             });
             node.replaceWith(fragment);
         });
     }
 
     private clearHighlights(root: HTMLElement): void {
+        if (!this.hasHighlights) {
+            return;
+        }
+        this.hasHighlights = false;
         const c = this.host.classes;
         const touched = new Set<Element>();
         root.querySelectorAll(`mark.${c.hit}`).forEach((mark) => {
@@ -592,5 +605,7 @@ export class PanelSearch {
         this.active = false;
         this.searchText = "";
         this.searchSnapshot = undefined;
+        this.cachedIndex = undefined;
+        this.hasHighlights = false;
     }
 }

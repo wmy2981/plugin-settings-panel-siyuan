@@ -229,6 +229,7 @@ export class SettingsPanel {
     private config: ResolvedConfig;
     private categoryList: PanelCategory[];
     private allItemsList: NormalizedSettingsItem[];
+    private itemsById = new Map<string, NormalizedSettingsItem>();
     private readonly collapseActionItems = new Set<string>();
 
     private setting?: Setting;
@@ -267,6 +268,7 @@ export class SettingsPanel {
         this.config = resolveConfig(options);
         this.categoryList = [...(options.categories ?? [])];
         this.allItemsList = options.items.map(normalizeItem);
+        this.rebuildItemIndex();
 
         const collapseObj = typeof options.collapse === "object" && options.collapse !== null ?
             options.collapse :
@@ -369,6 +371,18 @@ export class SettingsPanel {
 
     get items(): readonly NormalizedSettingsItem[] {
         return this.visibleItemsAll();
+    }
+
+    findItem(itemId: string): NormalizedSettingsItem | undefined {
+        const item = this.itemsById.get(itemId);
+        if (!item) {
+            return undefined;
+        }
+        return unavailableReasons(item, this.logger).length === 0 ? item : undefined;
+    }
+
+    private rebuildItemIndex(): void {
+        this.itemsById = new Map(this.allItemsList.map((item) => [item.id, item]));
     }
 
     t(key: string, fallback?: string): string {
@@ -670,6 +684,8 @@ export class SettingsPanel {
     /** 动态替换面板条目清单（打开状态下冲刷待写输入并重绘）。 */
     setItems(items: readonly SettingsItemInput[]): void {
         this.allItemsList = items.map(normalizeItem);
+        this.rebuildItemIndex();
+        this.search.invalidateIndex();
         this.unavailableConfigs = new Map();
         this.unavailableConfigsLoaded = false;
         if (this.dialog) {
@@ -683,6 +699,7 @@ export class SettingsPanel {
     /** 动态替换分类页签清单（打开状态下冲刷待写输入并重绘）。 */
     setCategories(categories: readonly PanelCategory[]): void {
         this.categoryList = [...categories];
+        this.search.invalidateIndex();
         if (this.dialog) {
             this.applyPanelLayout();
         }
@@ -1176,6 +1193,8 @@ export class SettingsPanel {
     }
 
     bindPanel(panel: HTMLElement, full: boolean): void {
+        this.edits.invalidateControlIndex();
+        this.search.invalidateIndex();
         this.actions.bindControls(panel);
         if (!full) {
             return;

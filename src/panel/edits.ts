@@ -21,6 +21,7 @@ export interface PanelEditsHost {
     readonly reporter: ErrorReporter;
     readonly debounceMs: number;
     readonly autoExpandOnEnable: boolean;
+    findItem?(itemId: string): NormalizedSettingsItem | undefined;
     isCollapseEnabled(): boolean;
     isDisposed(): boolean;
     isItemCollapsedInDom(itemId: string): boolean;
@@ -29,12 +30,26 @@ export interface PanelEditsHost {
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
+interface ControlBinding<T extends HTMLElement> {
+    readonly element: T;
+    readonly encoded: string;
+    readonly key: string;
+}
+
+interface ItemControlGroup {
+    switches: ControlBinding<HTMLInputElement>[];
+    selects: ControlBinding<HTMLSelectElement>[];
+    inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
+}
+
 export class PanelEdits {
     private pending = new Map<string, ItemConfig>();
     private readonly dirtyControls = new Map<string, number>();
     private editSeq = 0;
     private flushTimer?: number;
     private frozen = false;
+    private controlIndex?: Map<string, ItemControlGroup>;
+    private controlIndexRoot?: HTMLElement;
 
     constructor(private readonly host: PanelEditsHost) {}
 
@@ -42,11 +57,17 @@ export class PanelEdits {
         return this.frozen;
     }
 
+    invalidateControlIndex(): void {
+        this.controlIndex = undefined;
+        this.controlIndexRoot = undefined;
+    }
+
     reset(): void {
         this.pending = new Map();
         this.dirtyControls.clear();
         this.frozen = false;
         this.clearFlushTimer();
+        this.invalidateControlIndex();
     }
 
     freeze(): void {
@@ -63,12 +84,18 @@ export class PanelEdits {
         this.dirtyControls.clear();
     }
 
+    private lookupItem(itemId: string): NormalizedSettingsItem | undefined {
+        return this.host.findItem ?
+            this.host.findItem(itemId) :
+            this.host.items.find((entry) => entry.id === itemId);
+    }
+
     commitControl(encodedKey: string, value: unknown): void {
         const target = this.targetOf(encodedKey);
         if (!target) {
             return;
         }
-        const item = this.host.items.find((entry) => entry.id === target.itemId);
+        const item = this.lookupItem(target.itemId);
         if (item && this.host.autoExpandOnEnable && this.host.isCollapseEnabled()) {
             const prevConfig = this.host.store.get(target.itemId);
             const wasEnabled = item.isEnabled ? item.isEnabled(prevConfig) : prevConfig.enabled === true;
@@ -109,7 +136,7 @@ export class PanelEdits {
 
     private targetOf(encodedKey: string): {itemId: string; key: string; numeric: boolean;} | undefined {
         const [itemId, key] = parseBindKey(encodedKey);
-        const item = this.host.items.find((entry) => entry.id === itemId);
+        const item = this.lookupItem(itemId);
         if (!item) {
             this.host.logger.warn(`control "${encodedKey}" has no matching item, change discarded`);
             return undefined;
@@ -215,51 +242,88 @@ export class PanelEdits {
         this.applyConfig(itemId, this.host.store.get(itemId));
     }
 
-    applyConfig(itemId: string, config: ItemConfig): void {
-        const root = this.host.root;
-        if (!root) {
-            return;
+    private ensureControlIndex(root: HTMLElement): Map<string, ItemControlGroup> {
+        if (this.controlIndex && this.controlIndexRoot === root) {
+            return this.controlIndex;
         }
-        const keyOf = (encoded: string | undefined): string | undefined => {
-            if (typeof encoded !== "string") {
-                return undefined;
+        const map = new Map<string, ItemControlGroup>();
+        const groupOf = (itemId: string): ItemControlGroup => {
+            let group = map.get(itemId);
+            if (!group) {
+                group = {switches: [], selects: [], inputs: []};
+                map.set(itemId, group);
+            }
+            return group;
+        };
+        root.querySelectorAll<HTMLInputElement>("[data-psp-switch]").forEach((input) => {
+            const encoded = input.dataset.pspSwitch;
+            if (!encoded) {
+                return;
             }
             const [id, key] = parseBindKey(encoded);
-            return id === itemId ? key : undefined;
-        };
-        const inFlight = (encoded: string | undefined): boolean =>
-            typeof encoded === "string" && this.dirtyControls.has(encoded);
-
-        root.querySelectorAll<HTMLInputElement>("[data-psp-switch]").forEach((input) => {
-            const key = keyOf(input.dataset.pspSwitch);
-            if (key && !inFlight(input.dataset.pspSwitch)) {
-                const next = config[key] === true;
-                if (input.checked !== next) {
-                    input.checked = next;
-                }
+            if (key) {
+                groupOf(id).switches.push({element: input, encoded, key});
             }
         });
         root.querySelectorAll<HTMLSelectElement>("[data-psp-select]").forEach((select) => {
-            const key = keyOf(select.dataset.pspSelect);
-            if (key && !inFlight(select.dataset.pspSelect)) {
-                const next = String(config[key] ?? "");
-                if (select.value !== next) {
-                    select.value = next;
-                }
+            const encoded = select.dataset.pspSelect;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).selects.push({element: select, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
             "[data-psp-number], [data-psp-text], [data-psp-textarea]",
         ).forEach((input) => {
             const encoded = input.dataset.pspNumber ?? input.dataset.pspText ?? input.dataset.pspTextarea;
-            const key = keyOf(encoded);
-            if (key && !inFlight(encoded)) {
-                const next = String(config[key] ?? "");
-                if (input.value !== next) {
-                    input.value = next;
-                }
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).inputs.push({element: input, encoded, key});
             }
         });
+        this.controlIndex = map;
+        this.controlIndexRoot = root;
+        return map;
+    }
+
+    applyConfig(itemId: string, config: ItemConfig): void {
+        const root = this.host.root;
+        if (!root) {
+            return;
+        }
+        const group = this.ensureControlIndex(root).get(itemId);
+        if (group) {
+            for (const {element, encoded, key} of group.switches) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const next = config[key] === true;
+                    if (element.checked !== next) {
+                        element.checked = next;
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.selects) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const next = String(config[key] ?? "");
+                    if (element.value !== next) {
+                        element.value = next;
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.inputs) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const next = String(config[key] ?? "");
+                    if (element.value !== next) {
+                        element.value = next;
+                    }
+                }
+            }
+        }
         this.host.syncCustomFields?.(itemId, config);
     }
 }
