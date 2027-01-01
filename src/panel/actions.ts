@@ -70,6 +70,8 @@ export interface PanelActionsHost {
 const SLIDER_DRAG_LOCK_DISTANCE = 6;
 const SLIDER_TOUCH_MOUSE_SUPPRESS_MS = 500;
 const SLIDER_FALLBACK_TRACK_WIDTH = 200;
+const SLIDER_EDGE_RUBBER_DAMPING = 0.12;
+const SLIDER_EDGE_RUBBER_MAX_PX = 4;
 
 const parseSliderAttr = (raw: string): number | undefined => {
     if (raw.trim() === "") {
@@ -210,6 +212,9 @@ export class PanelActions {
             rectWidth :
             (slider.clientWidth || control.clientWidth || SLIDER_FALLBACK_TRACK_WIDTH);
         const rtl = isSliderRtl(slider);
+        const isSmooth = wrap.dataset.pspSliderAppearance !== "native";
+        const span = bounds.max - bounds.min;
+        const startProgress = span > 0 ? Math.max(0, Math.min(1, (startValue - bounds.min) / span)) : 0;
 
         let axis: "pending" | "x" | "y" = "pending";
         let lastValue = startValue;
@@ -217,6 +222,7 @@ export class PanelActions {
 
         const cleanup = (): void => {
             delete wrap.dataset.pspSliderDragging;
+            wrap.style.removeProperty("--psp-slider-overshoot");
             if (mode === "touch") {
                 doc.removeEventListener("touchmove", onTouchMove, true);
                 doc.removeEventListener("touchend", onTouchEnd, true);
@@ -256,26 +262,44 @@ export class PanelActions {
             if (event.cancelable) {
                 event.preventDefault();
             }
-            const span = bounds.max - bounds.min;
             if (span <= 0) {
                 return;
             }
             const signedDx = rtl ? -dx : dx;
-            const nextValue = normalizeSliderValue(startValue + (signedDx / trackWidth) * span, bounds);
+            const rawProgress = startProgress + signedDx / trackWidth;
+            const clampedProgress = Math.max(0, Math.min(1, rawProgress));
+            if (isSmooth) {
+                wrap.style.setProperty("--psp-slider-progress", String(clampedProgress));
+                if (rawProgress < 0 || rawProgress > 1) {
+                    const excessLogicalPx = (rawProgress < 0 ? rawProgress : rawProgress - 1) * trackWidth;
+                    const visualExcessPx = rtl ? -excessLogicalPx : excessLogicalPx;
+                    const overshootPx = Math.sign(visualExcessPx) *
+                        Math.min(SLIDER_EDGE_RUBBER_MAX_PX, Math.abs(visualExcessPx) * SLIDER_EDGE_RUBBER_DAMPING);
+                    wrap.style.setProperty("--psp-slider-overshoot", `${overshootPx.toFixed(2)}px`);
+                } else {
+                    wrap.style.removeProperty("--psp-slider-overshoot");
+                }
+            }
+
+            const nextValue = normalizeSliderValue(bounds.min + clampedProgress * span, bounds);
             if (nextValue !== lastValue) {
                 lastValue = nextValue;
                 changed = true;
                 slider.value = String(nextValue);
-                this.edits.syncSliderDisplay(slider, encodedKey, nextValue);
+                this.edits.syncSliderDisplay(slider, encodedKey, nextValue, isSmooth ? clampedProgress : undefined);
                 this.edits.typeInput(encodedKey, String(nextValue));
             }
         };
 
         const finish = (cancelled: boolean): void => {
-            const shouldCommit = axis === "x" && changed && slider.isConnected && !slider.disabled;
+            const wasHorizontal = axis === "x";
+            const shouldCommit = wasHorizontal && changed && slider.isConnected && !slider.disabled;
             cleanup();
-            if (shouldCommit && !cancelled) {
+            if (wasHorizontal && slider.isConnected) {
+                // 释放后恢复平滑过渡，使滑块从连续跟手位置丝滑落位到步进对齐值
                 this.edits.syncSliderDisplay(slider, encodedKey, slider.value);
+            }
+            if (shouldCommit && !cancelled) {
                 this.edits.commitInput(encodedKey, slider.value);
             } else if (shouldCommit && cancelled) {
                 void this.edits.flushPending();
