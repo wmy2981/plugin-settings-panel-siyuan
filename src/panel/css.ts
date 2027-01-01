@@ -1440,6 +1440,7 @@ ${R} .${c.date} {
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+    overflow-anchor: none;
 }
 ${R} .${c.dateTrigger},
 ${R} .${c.colorTrigger} {
@@ -1507,6 +1508,7 @@ ${R} .${c.dateClear} {
     inset-inline-end: 4px;
     top: 50%;
     transform: translateY(-50%);
+    overflow-anchor: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1545,6 +1547,7 @@ ${R} .${c.color} {
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+    overflow-anchor: none;
 }
 ${R} .${c.colorPresets} {
     display: inline-flex;
@@ -1603,6 +1606,7 @@ ${R} .${c.colorClear} {
     inset-inline-end: 4px;
     top: 50%;
     transform: translateY(-50%);
+    overflow-anchor: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;

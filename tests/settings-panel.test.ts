@@ -1899,11 +1899,19 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(store.get("schedule-demo").startDate).toBe("2026-06-15");
         expect(textEl.textContent).toBe("2026-06-15");
 
-        // 2. 点击清空按钮立即清空并隐藏清空按钮；required 字段不渲染清空按钮
+        // 2. 点击清空按钮立即清空并隐藏清空按钮（若清空按钮正处于聚焦态，安全回焦到触发按钮）；required 字段不渲染清空按钮
+        const contentEl = panel.root!.querySelector<HTMLElement>(".b3-dialog__content")!;
+        contentEl.scrollTop = 240;
+        const dateMousedown = new MouseEvent("mousedown", {bubbles: true, cancelable: true});
+        clearBtn.dispatchEvent(dateMousedown);
+        expect(dateMousedown.defaultPrevented).toBe(true);
+        clearBtn.focus();
         clearBtn.click();
         await flushMicrotasks();
         expect(store.get("schedule-demo").startDate).toBe("");
         expect(clearBtn.classList.contains("fn__none")).toBe(true);
+        expect(document.activeElement).toBe(trigger);
+        expect(contentEl.scrollTop).toBe(240);
         const timeWrap = panel.root!.querySelector<HTMLElement>('[data-psp-date-wrap="schedule-demo::reminderTime"]')!;
         expect(timeWrap.querySelector("[data-psp-date-clear]")).toBeNull();
 
@@ -2015,11 +2023,19 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(store.get("color-demo").tint).toBe("#8b5cf6");
         expect(codeEl.textContent).toBe("#8b5cf6");
 
-        // 3. 点击清空按钮恢复为空值
+        // 3. 点击清空按钮恢复为空值（若清空按钮正处于聚焦态，安全回焦到触发按钮并保持滚动位置）
+        const colorContentEl = panel.root!.querySelector<HTMLElement>(".b3-dialog__content")!;
+        colorContentEl.scrollTop = 300;
+        const colorMousedown = new MouseEvent("mousedown", {bubbles: true, cancelable: true});
+        clearBtn.dispatchEvent(colorMousedown);
+        expect(colorMousedown.defaultPrevented).toBe(true);
+        clearBtn.focus();
         clearBtn.click();
         await flushMicrotasks();
         expect(store.get("color-demo").tint).toBe("");
         expect(clearBtn.classList.contains("fn__none")).toBe(true);
+        expect(document.activeElement).toBe(trigger);
+        expect(colorContentEl.scrollTop).toBe(300);
 
         // 4. 旧版思源无 openColorPicker 时自动降级到原生对话框内取色器 + HEX 输入
         mockState.disableNativeColorPicker = true;

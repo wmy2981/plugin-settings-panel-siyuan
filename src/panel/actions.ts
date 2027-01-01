@@ -198,6 +198,39 @@ export class PanelActions {
         };
     }
 
+    /** 清除日期/颜色后保护移动端滚动容器 scrollTop，避免按钮隐藏触发的向上跳动。 */
+    private runWithScrollGuard(wrap: HTMLElement, action: () => void): void {
+        const scrollContainer = wrap.closest<HTMLElement>(".b3-dialog__content");
+        if (!scrollContainer) {
+            action();
+            return;
+        }
+        const savedScrollTop = scrollContainer.scrollTop;
+        action();
+        if (scrollContainer.scrollTop !== savedScrollTop) {
+            scrollContainer.scrollTop = savedScrollTop;
+        }
+        const view = scrollContainer.ownerDocument.defaultView;
+        if (!view || typeof view.requestAnimationFrame !== "function") {
+            return;
+        }
+        let cancelled = false;
+        const cancel = (): void => {
+            cancelled = true;
+            scrollContainer.removeEventListener("touchstart", cancel);
+            scrollContainer.removeEventListener("wheel", cancel);
+        };
+        scrollContainer.addEventListener("touchstart", cancel, {passive: true, once: true});
+        scrollContainer.addEventListener("wheel", cancel, {passive: true, once: true});
+        view.requestAnimationFrame(() => {
+            scrollContainer.removeEventListener("touchstart", cancel);
+            scrollContainer.removeEventListener("wheel", cancel);
+            if (!cancelled && scrollContainer.isConnected && scrollContainer.scrollTop !== savedScrollTop) {
+                scrollContainer.scrollTop = savedScrollTop;
+            }
+        });
+    }
+
     bindControls(scope: HTMLElement): void {
         const c = this.host.classes;
         const onPointerDown = (event: Event): void => {
@@ -205,6 +238,16 @@ export class PanelActions {
             const slider = target?.closest?.("[data-psp-slider]") as HTMLInputElement | null | undefined;
             if (slider && scope.contains(slider) && !slider.disabled) {
                 this.armSliderPointerBlur(slider);
+                return;
+            }
+            const clearBtn = target?.closest?.("[data-psp-date-clear], [data-psp-color-clear]") as
+                | HTMLButtonElement
+                | null
+                | undefined;
+            if (clearBtn && scope.contains(clearBtn) && !clearBtn.disabled) {
+                if (event.type === "mousedown") {
+                    event.preventDefault();
+                }
                 return;
             }
             const stepBtn = target?.closest?.("[data-psp-stepper-step]") as HTMLButtonElement | null | undefined;
@@ -553,11 +596,15 @@ export class PanelActions {
             }
             const dateClear = target?.closest?.("[data-psp-date-clear]") as HTMLButtonElement | null | undefined;
             if (dateClear && scope.contains(dateClear)) {
+                event.preventDefault();
+                event.stopPropagation();
                 const wrap = dateClear.closest<HTMLElement>("[data-psp-date-wrap]");
                 const encoded = dateClear.dataset.pspDateClear;
                 if (wrap && encoded && !dateClear.disabled && wrap.getAttribute("aria-disabled") !== "true") {
-                    this.edits.syncDateDisplay(wrap, encoded, "");
-                    this.edits.commitControl(encoded, "");
+                    this.runWithScrollGuard(wrap, () => {
+                        this.edits.syncDateDisplay(wrap, encoded, "");
+                        this.edits.commitControl(encoded, "");
+                    });
                 }
                 return;
             }
@@ -572,11 +619,15 @@ export class PanelActions {
             }
             const colorClear = target?.closest?.("[data-psp-color-clear]") as HTMLButtonElement | null | undefined;
             if (colorClear && scope.contains(colorClear)) {
+                event.preventDefault();
+                event.stopPropagation();
                 const wrap = colorClear.closest<HTMLElement>("[data-psp-color-wrap]");
                 const encoded = colorClear.dataset.pspColorClear;
                 if (wrap && encoded && !colorClear.disabled && wrap.getAttribute("aria-disabled") !== "true") {
-                    this.edits.syncColorDisplay(wrap, encoded, "");
-                    this.edits.commitControl(encoded, "");
+                    this.runWithScrollGuard(wrap, () => {
+                        this.edits.syncColorDisplay(wrap, encoded, "");
+                        this.edits.commitControl(encoded, "");
+                    });
                 }
                 return;
             }

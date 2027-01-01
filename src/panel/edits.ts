@@ -281,6 +281,9 @@ export class PanelEdits {
         }
         const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-date-clear]");
         if (clearBtn) {
+            if (isEmpty && clearBtn.ownerDocument.activeElement === clearBtn) {
+                wrap.querySelector<HTMLButtonElement>("[data-psp-date-trigger]")?.focus?.({preventScroll: true});
+            }
             clearBtn.classList.toggle("fn__none", isEmpty);
         }
     }
@@ -309,6 +312,9 @@ export class PanelEdits {
         }
         const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-clear]");
         if (clearBtn) {
+            if (isEmpty && clearBtn.ownerDocument.activeElement === clearBtn) {
+                wrap.querySelector<HTMLButtonElement>("[data-psp-color-trigger]")?.focus?.({preventScroll: true});
+            }
             clearBtn.classList.toggle("fn__none", isEmpty);
         }
         wrap.querySelectorAll<HTMLButtonElement>("[data-psp-color-preset]").forEach((btn) => {
