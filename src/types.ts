@@ -276,9 +276,7 @@ export interface SettingsStoreAdapter {
 export interface BuiltinStoreOptions {
     /** 写盘后是否立即读回校验（默认 `true`）。 */
     verifyWrite?: boolean;
-    /** 调试日志开关（默认 `false`）。 */
-    debug?: boolean;
-    /** 自定义日志器。 */
+    /** 自定义日志器（详细日志开关由插件自行实现并注入）。 */
     logger?: PanelLogger;
 }
 
@@ -440,9 +438,7 @@ export interface SettingsPanelConfig {
     i18n?: PanelI18nOptions;
     /** 样式与隔离配置。 */
     style?: PanelStyleOptions;
-    /** 调试日志开关（默认 `false`）。 */
-    debug?: boolean;
-    /** 自定义日志器。 */
+    /** 自定义日志器（详细日志输出开关由插件自行实现并注入；未提供时默认仅输出 error）。 */
     logger?: PanelLogger;
     /** 错误回调（默认同时通过独立窗口安全 toast 提示用户）。 */
     onError?: (scope: string, error: unknown) => void;

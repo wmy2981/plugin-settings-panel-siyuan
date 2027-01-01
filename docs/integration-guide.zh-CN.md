@@ -275,7 +275,7 @@ defineGroupItem({
 | `preheatLayer` | `true` | 弹窗入场前预热 GPU 图层，避免移动端拆层闪烁 |
 | `i18n` | 自动匹配 `window.siyuan.config.lang` | `{ locale, resolver, messages }` 语种覆盖、自定义解析器与局部文案覆写 |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式与追加自定义 CSS |
-| `debug` / `logger` / `onError` / `onChange` | — | 实例级调试日志、自定义日志器、错误回调与落盘变更回调 |
+| `logger` / `onError` / `onChange` | — | 实例级自定义日志器（详细日志输出开关由插件自行实现；未提供时默认仅输出 error）、错误回调与落盘变更回调 |
 
 ### 5.2 运行时热更新方法
 

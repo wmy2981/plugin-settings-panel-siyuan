@@ -235,7 +235,6 @@ export class SettingsPanel {
         this.classes = createPanelClasses(options.style?.classPrefix);
         this.scopeId = sanitizeScopeId(options.style?.scopeId ?? options.plugin.name);
         this.logger = createPanelLogger(`${options.plugin.name}:settings-panel`, {
-            debug: options.debug,
             logger: options.logger,
         });
         this.reporter = new ErrorReporter(options.plugin.name, this.logger, options.onError);

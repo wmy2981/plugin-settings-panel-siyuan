@@ -5,6 +5,7 @@ import {
     it,
     vi,
 } from "vitest";
+import {createPanelLogger} from "../src/core/logger";
 import {
     BUILTIN_LOCALES,
     compareVersion,
@@ -406,5 +407,37 @@ describe("auxiliary host utilities", () => {
         expect(onInputConfirm).toHaveBeenCalledWith("updated", inputDlg);
         expect(inputDlg.element.isConnected).toBe(false);
         expect(mockState.dialogCalls.length).toBe(mainCallsBefore.dialog);
+    });
+
+    it("delegates verbose logging to custom logger and defaults to error-only console output", () => {
+        const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        try {
+            const defaultLogger = createPanelLogger("my-plugin");
+            defaultLogger.info("hidden info", {a: 1});
+            defaultLogger.warn("hidden warn");
+            defaultLogger.error("visible error", {code: 500});
+            expect(logSpy).not.toHaveBeenCalled();
+            expect(warnSpy).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledWith("[my-plugin] visible error", {code: 500});
+
+            const custom = {
+                info: vi.fn(),
+                warn: vi.fn(),
+                error: vi.fn(),
+            };
+            const wrapped = createPanelLogger("my-plugin", {logger: custom});
+            wrapped.info("hello", {x: 1});
+            wrapped.warn("careful");
+            wrapped.error("boom", new Error("fail"));
+            expect(custom.info).toHaveBeenCalledWith("[my-plugin] hello", {x: 1});
+            expect(custom.warn).toHaveBeenCalledWith("[my-plugin] careful", undefined);
+            expect(custom.error).toHaveBeenCalledWith("[my-plugin] boom", expect.any(Error));
+        } finally {
+            logSpy.mockRestore();
+            warnSpy.mockRestore();
+            errorSpy.mockRestore();
+        }
     });
 });

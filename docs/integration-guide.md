@@ -275,7 +275,7 @@ defineGroupItem({
 | `preheatLayer` | `true` | Preheat GPU layer before dialog entry to prevent mobile flicker |
 | `i18n` | Auto-matched from `window.siyuan.config.lang` | `{ locale, resolver, messages }` locale override, custom resolver, and partial message overrides |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, and extra custom CSS |
-| `debug` / `logger` / `onError` / `onChange` | — | Instance-scoped debug logging, custom logger, error callback, and persisted change hook |
+| `logger` / `onError` / `onChange` | — | Custom instance-scoped logger (plugins manage verbose logging themselves; errors still log by default), error callback, and persisted change hook |
 
 ### 5.2 Live Runtime Hot-Update Methods
 

@@ -142,7 +142,6 @@ export default class SettingsPanelExamplePlugin extends Plugin {
         if (itemId === "debug-logging") {
             const verbose = Boolean(config.enabled);
             this.logger.setVerbose(verbose);
-            this.panel?.updateConfig({debug: verbose});
             return;
         }
         if (itemId === "quick-badge") {

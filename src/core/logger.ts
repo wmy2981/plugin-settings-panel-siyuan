@@ -1,43 +1,26 @@
 /**
- * 实例级分级日志器（无全局单例状态）。
+ * 实例级分级日志器（无全局单例状态；未注入自定义 `logger` 时默认仅输出 error，详细日志开关由插件自行控制）。
  */
 import type {PanelLogger} from "../types";
 
 export const createPanelLogger = (
     prefix: string,
-    options: {debug?: boolean; logger?: PanelLogger;} = {},
+    options: {logger?: PanelLogger;} = {},
 ): PanelLogger => {
     const custom = options.logger;
-    const debug = options.debug === true;
     const tag = `[${prefix}]`;
     return {
         info(message: string, detail?: unknown): void {
-            if (custom) {
-                custom.info(`${tag} ${message}`, detail);
+            if (!custom) {
                 return;
             }
-            if (!debug) {
-                return;
-            }
-            if (detail === undefined) {
-                console.log(`${tag} ${message}`);
-            } else {
-                console.log(`${tag} ${message}`, detail);
-            }
+            custom.info(`${tag} ${message}`, detail);
         },
         warn(message: string, detail?: unknown): void {
-            if (custom) {
-                custom.warn(`${tag} ${message}`, detail);
+            if (!custom) {
                 return;
             }
-            if (!debug) {
-                return;
-            }
-            if (detail === undefined) {
-                console.warn(`${tag} ${message}`);
-            } else {
-                console.warn(`${tag} ${message}`, detail);
-            }
+            custom.warn(`${tag} ${message}`, detail);
         },
         error(message: string, detail?: unknown): void {
             if (custom) {
