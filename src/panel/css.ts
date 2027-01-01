@@ -228,6 +228,12 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.collapseBtn} svg,
     ${R} .${c.segmentedTrack}.${c.segmentedAnimated} > .${c.segmentedThumb},
     ${R} .${c.segmentedItem},
+    ${R} .${c.sliderTrack},
+    ${R} .${c.sliderFill},
+    ${R} .${c.sliderThumbRail},
+    ${R} .${c.sliderThumbPos},
+    ${R} .${c.sliderThumb},
+    ${R} .${c.sliderValue},
     ${R} .${c.stepper},
     ${R} .${c.stepperBtn},
     ${R} .${c.chip},
@@ -1123,6 +1129,10 @@ ${R} .${c.segmentedLabel} {
     white-space: nowrap;
 }
 ${R} .${c.slider} {
+    --psp-slider-progress: 0;
+    --psp-slider-overshoot: 0px;
+    --psp-slider-thumb-size: 16px;
+    --psp-slider-track-height: 4px;
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
@@ -1135,26 +1145,137 @@ ${R} .${c.slider} {
     user-select: none;
     -webkit-user-select: none;
 }
+${R}.${c.mobile} .${c.slider} {
+    --psp-slider-thumb-size: 18px;
+    --psp-slider-track-height: 5px;
+}
 ${R} .${c.sliderControl} {
+    position: relative;
     flex: 1 1 auto;
     min-width: 0;
+    height: 28px;
     display: flex;
     align-items: center;
     touch-action: pan-y;
     cursor: grab;
+    -webkit-tap-highlight-color: transparent;
 }
 ${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderControl} {
     cursor: grabbing;
 }
+${R} .${c.sliderTrack} {
+    position: relative;
+    width: calc(100% - var(--psp-slider-thumb-size, 16px));
+    margin-inline: auto;
+    height: var(--psp-slider-track-height, 4px);
+    border-radius: 999px;
+    background-color: var(--b3-theme-surface-lighter, var(--b3-border-color));
+    overflow: hidden;
+    pointer-events: none;
+    transform: translate3d(var(--psp-slider-overshoot, 0px), 0, 0);
+    will-change: transform, height;
+    transition: height .18s cubic-bezier(.22, 1, .36, 1),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderTrack} {
+    height: calc(var(--psp-slider-track-height, 4px) + 2px);
+    transition: height .18s cubic-bezier(.22, 1, .36, 1),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.sliderFill} {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--b3-theme-primary);
+    transform-origin: left center;
+    transform: scaleX(var(--psp-slider-progress, 0));
+    will-change: transform;
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+[dir="rtl"] ${R} .${c.sliderFill} {
+    transform-origin: right center;
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderFill} {
+    transition: none;
+}
+${R} .${c.sliderThumbRail} {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform: translate3d(var(--psp-slider-overshoot, 0px), 0, 0);
+    will-change: transform;
+    transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderThumbRail} {
+    transition: none;
+}
+${R} .${c.sliderThumbPos} {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0;
+    width: calc(100% - var(--psp-slider-thumb-size, 16px));
+    height: 0;
+    pointer-events: none;
+    transform: translate3d(calc(var(--psp-slider-progress, 0) * 100%), 0, 0);
+    will-change: transform;
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+[dir="rtl"] ${R} .${c.sliderThumbPos} {
+    transform: translate3d(calc(var(--psp-slider-progress, 0) * -100%), 0, 0);
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderThumbPos} {
+    transition: none;
+}
+${R} .${c.sliderThumb} {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    width: var(--psp-slider-thumb-size, 16px);
+    height: var(--psp-slider-thumb-size, 16px);
+    border-radius: 50%;
+    box-sizing: border-box;
+    background-color: var(--b3-theme-background);
+    border: 2px solid var(--b3-theme-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 0 0 0 transparent;
+    transform: translate3d(0, -50%, 0) scale(1);
+    will-change: transform, box-shadow;
+    transition: transform .2s cubic-bezier(.22, 1, .36, 1),
+        box-shadow .2s cubic-bezier(.22, 1, .36, 1),
+        border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${R} .${c.slider}:not([aria-disabled="true"]) .${c.sliderControl}:hover .${c.sliderThumb} {
+        transform: translate3d(0, -50%, 0) scale(1.1);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, .22), 0 0 0 4px color-mix(in srgb, var(--b3-theme-primary) 14%, transparent);
+    }
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] .${c.sliderThumb} {
+    transform: translate3d(0, -50%, 0) scale(1.18);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .24), 0 0 0 6px color-mix(in srgb, var(--b3-theme-primary) 20%, transparent);
+}
+${R} .${c.sliderControl}:has(> .b3-slider:focus-visible) .${c.sliderThumb} {
+    transform: translate3d(0, -50%, 0) scale(1.1);
+    box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 4px var(--b3-theme-primary);
+}
 ${R} .${c.sliderControl} > .b3-slider {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     min-width: 0;
     height: 28px;
     margin: 0;
     box-sizing: border-box;
+    opacity: 0;
     pointer-events: none;
     touch-action: pan-y;
+}
+${R} .${c.slider}.${c.sliderNative} .${c.sliderControl} > .b3-slider {
+    position: static;
+    opacity: 1;
 }
 ${R} .${c.slider}[aria-disabled="true"] .${c.sliderControl} {
     cursor: default;
@@ -1171,6 +1292,10 @@ ${R} .${c.sliderValue} {
     line-height: 20px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    transition: color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.slider}[data-psp-slider-dragging="true"] > .${c.sliderValue} {
+    color: var(--b3-theme-primary);
 }
 ${R} .${c.slider}.${c.sliderShowValue} > .${c.sliderValue} {
     display: inline-block;
