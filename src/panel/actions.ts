@@ -1228,7 +1228,10 @@ export class PanelActions {
                 try {
                     await host.store.clearAll();
                     await this.collapse.store.clearAll();
-                    host.items.forEach((item) => this.edits.syncControls(item.id));
+                    host.items.forEach((item) => {
+                        this.edits.syncControls(item.id);
+                        host.notifyChange(item.id, {...host.store.get(item.id)});
+                    });
                     this.collapse.syncAllCollapseStates();
                 } finally {
                     this.edits.unfreeze();
@@ -1249,7 +1252,10 @@ export class PanelActions {
                 try {
                     await this.edits.flushPending();
                     const result = await host.store.importMany(config);
-                    result.applied.forEach((id) => this.edits.syncControls(id));
+                    result.applied.forEach((id) => {
+                        this.edits.syncControls(id);
+                        host.notifyChange(id, {...host.store.get(id)});
+                    });
                     return result;
                 } finally {
                     this.edits.unfreeze();
