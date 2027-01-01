@@ -39,7 +39,7 @@ export interface SubtitleCollapseOptions {
 export interface ActionButtonOptions {
     disabled?: boolean;
     appearance?: "outline" | "block";
-    tone?: "primary" | "pink";
+    tone?: "primary" | "pink" | "danger";
     icon?: string;
     iconSvg?: string;
     className?: string;
@@ -1070,11 +1070,14 @@ export const actionButtonHtml = (
             `<svg class="b3-button__icon"><use xlink:href="#${escapeHtml(options.icon)}"></use></svg>` :
             "");
     const modifier = options.appearance === "block" ?
-        (options.tone === "pink" ? " b3-button--pink" : "") :
+        (options.tone === "danger" ?
+            " b3-button--error" :
+            (options.tone === "pink" ? " b3-button--pink" : "")) :
         " b3-button--outline";
+    const toneAttr = options.tone === "danger" ? ' data-psp-button-tone="danger"' : "";
     const classes = `b3-button${modifier}${options.className ? ` ${options.className}` : ""}`;
     const disabled = options.disabled ? " disabled" : "";
-    return `<button class="${classes}" type="button" data-psp-button="${escapeHtml(key)}"${disabled}>${icon}${
+    return `<button class="${classes}" type="button" data-psp-button="${escapeHtml(key)}"${toneAttr}${disabled}>${icon}${
         escapeHtml(label)
     }</button>`;
 };
