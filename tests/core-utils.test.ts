@@ -1,3 +1,4 @@
+import {Dialog} from "siyuan";
 import {
     describe,
     expect,
@@ -15,14 +16,12 @@ import {
     matchIndex,
     normalizeItem,
     openExternalLink,
-    openSheetDialog,
     parseQuery,
     parseVersion,
     preheatDialogLayer,
     registerWindowShowMessage,
     resolveBuiltinLocale,
     showMessageInDocument,
-    showSheetConfirm,
     supportsCurrentFrontend,
     TextResolver,
     unavailableReasons,
@@ -187,17 +186,12 @@ describe("auxiliary host utilities", () => {
         expect(window.open).toHaveBeenCalledWith("https://example.com", "_blank");
     });
 
-    it("wraps openSheetDialog, showSheetConfirm, preheatDialogLayer, and cross-window messages", () => {
-        const dialog = openSheetDialog({content: "<p>hi</p>"});
-        expect(mockState.sheetDialogs.length).toBe(1);
+    it("handles preheatDialogLayer and cross-window messages", () => {
+        const dialog = new Dialog({content: "<p>hi</p>"});
 
         preheatDialogLayer(dialog, "my-panel");
         expect(dialog.element.querySelector(".b3-dialog__container")?.classList.contains("my-panel-layer")).toBe(true);
         expect(document.getElementById("my-panel-layer-local-css")?.textContent).toContain("will-change: transform");
-
-        const onConfirm = vi.fn();
-        showSheetConfirm({title: "Confirm", text: "Sure?", confirm: onConfirm});
-        expect(onConfirm).toHaveBeenCalledTimes(1);
 
         // 跨窗口 fallback 渲染到目标文档 #message
         const otherDoc = document.implementation.createHTMLDocument("settings-window");

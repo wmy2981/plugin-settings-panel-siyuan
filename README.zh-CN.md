@@ -26,7 +26,7 @@
 pnpm add @wmy2981/plugin-settings-panel-siyuan
 ```
 
-Peer 依赖：`siyuan >= 1.0.0`。
+Peer 依赖：`siyuan >= 1.3.1`。
 
 ## 快速开始
 
@@ -118,10 +118,16 @@ export default class MyPlugin extends Plugin {
 
 ## 配套工具导出
 
-- `openSheetDialog(options)` / `showSheetConfirm(options)`：在思源 3.9.0+ 移动端自动使用底部抽屉，桌面端与旧版宿主回退为普通弹窗与确认框。
 - `openExternalLink(href, event?)`：跳转前向已加载插件派发 `open-link` 事件，未被拦截再打开外链。
 - `preheatDialogLayer(dialog, classPrefix?)`：在弹窗入场过渡前预热图层，避免移动端拆层闪烁。
 - `showMessageInDocument(doc, text, timeout?, type?)` 与 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`：支持 Electron 独立设置窗口的跨窗口 toast 路由。
+
+## 完整文档
+
+- [文档导航](./docs/README.zh-CN.md)
+- [思源插件接入全流程指南](./docs/integration-guide.zh-CN.md)
+- [开发全流程指南](./docs/development.zh-CN.md)
+- [架构与内部机制详解](./docs/architecture.zh-CN.md)
 
 ## 许可证
 

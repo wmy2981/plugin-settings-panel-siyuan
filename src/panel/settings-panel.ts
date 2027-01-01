@@ -79,21 +79,6 @@ import {
 import {PanelSwipe} from "./swipe";
 import {PanelTabs} from "./tabs";
 
-interface SettingOptions {
-    destroyCallback?: () => void;
-    openInWindow?: boolean;
-}
-
-type SettingWithDialog = Setting & {
-    dialog?: Dialog;
-    close?: () => void;
-};
-
-type SettingConstructor = new(options: SettingOptions) => SettingWithDialog;
-
-const createSetting = (options: SettingOptions): SettingWithDialog =>
-    new (Setting as unknown as SettingConstructor)(options);
-
 const ensureRegion = (parent: HTMLElement, className: string): HTMLElement => {
     const existing = parent.querySelector<HTMLElement>(`.${className}`);
     if (existing) {
@@ -214,7 +199,7 @@ export class SettingsPanel {
     private allItemsList: NormalizedSettingsItem[];
     private readonly collapseActionItems = new Set<string>();
 
-    private setting?: SettingWithDialog;
+    private setting?: Setting;
     private dialog?: Dialog;
     private windowDialogTimer?: number;
     private disposed = false;
@@ -756,7 +741,7 @@ export class SettingsPanel {
         this.search.dispose();
         this.pendingMessages = [];
 
-        const setting = createSetting({
+        const setting = new Setting({
             openInWindow,
             destroyCallback: () => {
                 void this.edits.flushPending();
@@ -819,10 +804,10 @@ export class SettingsPanel {
         if (this.config.windowMode === "dialog") {
             return false;
         }
-        return (window.siyuan?.config?.system as {settingsWindow?: boolean;} | undefined)?.settingsWindow === true;
+        return window.siyuan?.config?.system?.settingsWindow === true;
     }
 
-    private waitForWindowDialog(setting: SettingWithDialog, generation: number): void {
+    private waitForWindowDialog(setting: Setting, generation: number): void {
         const started = Date.now();
         this.clearWindowDialogTimer();
         this.windowDialogTimer = window.setInterval(() => {
@@ -925,7 +910,7 @@ export class SettingsPanel {
         }
         this.clearWindowDialogTimer();
         this.pendingMessages = [];
-        this.setting?.close?.();
+        this.setting?.close();
     }
 
     dispose(): void {

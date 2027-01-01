@@ -26,7 +26,7 @@ A reusable, SiYuan native-style settings panel engine and pluggable storage laye
 pnpm add @wmy2981/plugin-settings-panel-siyuan
 ```
 
-Peer dependency: `siyuan >= 1.0.0`.
+Peer dependency: `siyuan >= 1.3.1`.
 
 ## Quick Start
 
@@ -117,10 +117,16 @@ export default class MyPlugin extends Plugin {
 
 ## Auxiliary Exports
 
-- `openSheetDialog(options)` / `showSheetConfirm(options)`: Mobile bottom sheet on SiYuan 3.9.0+, regular `Dialog` / `confirm` on desktop and older hosts.
 - `openExternalLink(href, event?)`: Dispatches `open-link` across loaded plugins before `window.open`.
 - `preheatDialogLayer(dialog, classPrefix?)`: Preheats GPU layer before dialog entry transition.
 - `showMessageInDocument(doc, text, timeout?, type?)` & `registerWindowShowMessage()` / `unregisterWindowShowMessage()`: Cross-window toast routing for independent settings windows.
+
+## Documentation
+
+- [Documentation Index](./docs/README.md)
+- [Integration Guide](./docs/integration-guide.md)
+- [Development Workflow](./docs/development.md)
+- [Architecture & Internals](./docs/architecture.md)
 
 ## License
 

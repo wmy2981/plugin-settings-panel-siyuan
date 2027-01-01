@@ -97,13 +97,6 @@ export {
 } from "./i18n/index";
 
 // 配套 UI 与宿主工具
-export {
-    openSheetDialog,
-    showSheetConfirm,
-    type MobileSheetOptions,
-    type SheetConfirmOptions,
-    type SheetDialogOptions,
-} from "./core/dialog";
 export {preheatDialogLayer} from "./core/layer";
 export {openExternalLink} from "./core/link";
 export {

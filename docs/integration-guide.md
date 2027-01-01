@@ -1,0 +1,359 @@
+# SiYuan Plugin Integration Guide
+
+[简体中文](./integration-guide.zh-CN.md) | English
+
+This handbook is for SiYuan Note plugin developers integrating `@wmy2981/plugin-settings-panel-siyuan`, covering everything from installation and storage setup to advanced customization.
+
+## 1. Installation & Prerequisites
+
+### Install Package
+
+```bash
+pnpm add @wmy2981/plugin-settings-panel-siyuan
+```
+
+- Peer dependency: `siyuan >= 1.3.1` (keep `siyuan` configured as external in your plugin bundler so it is provided by the SiYuan host at runtime).
+- Module formats: Ships ESM (`dist/index.js`), CJS (`dist/index.cjs`), and TypeScript declarations (`dist/index.d.ts`), ready to bundle into your plugin's `index.js` with Vite, esbuild, or Rollup.
+
+### Enable Independent Settings Window Support (Optional, Recommended)
+
+To support SiYuan 3.8.7+'s "Open settings in a separate window" feature:
+
+1. Declare in your plugin's `plugin.json`:
+   ```json
+   {
+     "settingsWindow": true
+   }
+   ```
+2. Register and unregister the cross-window toast bridge in your plugin's `onload()` / `onunload()`:
+   ```ts
+   import {
+       registerWindowShowMessage,
+       unregisterWindowShowMessage,
+   } from "@wmy2981/plugin-settings-panel-siyuan";
+   ```
+
+## 2. Minimal End-to-End Example
+
+```ts
+import {Plugin} from "siyuan";
+import {
+    defineFieldItem,
+    defineGroupItem,
+    registerWindowShowMessage,
+    SettingsPanel,
+    SingleFileConfigStore,
+    unregisterWindowShowMessage,
+    type PanelCategory,
+    type SettingsItemInput,
+} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const categories: PanelCategory[] = [
+    {id: "general", label: "General", icon: "iconSettings"},
+    {id: "appearance", label: "Appearance", icon: "iconTheme"},
+];
+
+const items: SettingsItemInput[] = [
+    // Grouped item: header row with inline switch + indented child rows (tree guide lines & collapse)
+    defineGroupItem({
+        id: "modal-blur",
+        category: "appearance",
+        title: "Modal Backdrop Blur",
+        description: "Add a Gaussian blur effect behind dialog backdrops",
+        settings: [
+            {kind: "switch", key: "enabled", title: "Enabled", default: false},
+            {kind: "number", key: "radius", title: "Blur Radius", default: 8, min: 0, max: 40, unit: "px"},
+        ],
+    }),
+    // Standalone top-level row: no parent header row or child indentation
+    defineFieldItem({
+        id: "api-endpoint",
+        category: "general",
+        field: {
+            kind: "text",
+            key: "url",
+            title: "Service Endpoint",
+            description: "Custom backend API URL",
+            placeholder: "https://example.com/api",
+            default: "",
+        },
+    }),
+];
+
+export default class MySiYuanPlugin extends Plugin {
+    private store!: SingleFileConfigStore;
+    private panel!: SettingsPanel;
+
+    async onload(): Promise<void> {
+        registerWindowShowMessage();
+        this.store = new SingleFileConfigStore(this, {storageName: "settings"});
+        await this.store.load(items);
+
+        this.panel = new SettingsPanel({
+            plugin: this,
+            store: this.store,
+            categories,
+            items,
+            onChange: (itemId, config) => {
+                // React immediately whenever a setting is persisted via the panel
+                this.applySetting(itemId, config);
+            },
+        });
+    }
+
+    openSetting(): void {
+        this.panel.open();
+    }
+
+    onunload(): void {
+        unregisterWindowShowMessage();
+        this.panel?.dispose();
+        this.store?.dispose();
+    }
+
+    private applySetting(_itemId: string, _config: Record<string, unknown>): void {
+        // Apply updated configuration to your plugin features
+    }
+}
+```
+
+## 3. Choosing a Storage Strategy
+
+The library ships with two built-in persistence engines and supports any custom adapter:
+
+### 3.1 Single-File Storage (`SingleFileConfigStore`)
+
+Stores all item configurations in a single JSON object `{ [itemId]: ItemConfig }` inside one file (default `data/storage/petal/<pluginName>/settings`). Recommended for most SiYuan plugins.
+
+```ts
+const store = new SingleFileConfigStore(plugin, {
+    storageName: "settings", // default "settings"
+    verifyWrite: true,       // default true: read back after write and rollback on mismatch
+});
+await store.load(items);
+```
+
+### 3.2 Per-Item Multi-File Storage (`MultiFileConfigStore`)
+
+Persists each item in its own file `${filePrefix}${itemId}` (default `feature-<id>`). Ideal for large plugins with many independent features or per-file sync needs:
+
+```ts
+const store = new MultiFileConfigStore(plugin, {
+    filePrefix: "feature-",
+    verifyWrite: true,
+    allItems: items, // Used by importMany to validate schemas for items not loaded on this platform
+});
+await store.load(items); // Prefetches concurrently (limit 4), then registers & normalizes in order
+```
+
+### 3.3 Custom Adapter (`SettingsStoreAdapter`)
+
+If your plugin already manages its own configuration store, encrypted storage, or in-memory state, implement the minimal adapter interface:
+
+```ts
+import type {SettingsStoreAdapter} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const customStore: SettingsStoreAdapter = {
+    get: (itemId) => myConfigMap.get(itemId) ?? {},
+    patch: async (itemId, patch) => {
+        await mySave(itemId, patch);
+    },
+    subscribe: (itemId, listener) => mySubscribe(itemId, listener),
+    readRaw: async (itemId) => myReadDiskRaw(itemId), // Optional: readonly preview of stored values for unavailable items
+    exportAll: async () => myExport(),                // Optional: powers ActionContext.exportConfigs
+    importMany: async (data) => myImport(data),       // Optional: powers ActionContext.importConfigs
+    clearAll: async () => myClearAll(),               // Optional: powers ActionContext.clearAllConfigs
+};
+```
+
+## 4. Item Models & All 7 Field Kinds
+
+### 4.1 Grouped Items vs. Standalone Top-Level Rows
+
+1. **Grouped Item (`defineGroupItem` / `kind: "group"`)**:
+   - `inlineControl: "auto"` (default): Automatically promotes a `switch` with `key === "enabled"` to the right side of the header row; if absent and `isEnabled` is provided, promotes the first `select` instead; all remaining fields render as collapsible indented child rows with tree guide lines.
+   - `inlineControl: "none"`: Renders all fields as child rows; the header row shows only title and description.
+   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch` or `select` field onto the header row.
+   - `category` accepts an array (e.g. `category: ["appearance", "editor"]`) to render the same item across multiple tabs while sharing state and duplicate-click guards.
+2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
+   - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
+
+### 4.2 Examples for All 7 Field Kinds
+
+```ts
+const allFields: SettingField[] = [
+    // 1. Switch
+    {kind: "switch", key: "enabled", title: "Enabled", description: "Master feature toggle", default: false},
+    // 2. Single-line text
+    {kind: "text", key: "prefix", title: "Prefix", placeholder: "e.g. demo-", default: ""},
+    // 3. Multi-line textarea (full-width block)
+    {kind: "textarea", key: "rules", title: "Rules", rows: 5, placeholder: "One rule per line", default: ""},
+    // 4. Number (with min/max/step and unit suffix)
+    {kind: "number", key: "timeout", title: "Timeout", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
+    // 5. Select (static options or dynamic optionsProvider)
+    {
+        kind: "select",
+        key: "notebook",
+        title: "Target Notebook",
+        default: "",
+        optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
+    },
+    // 6. Action button (outline default / block + primary or pink + icon + dynamic label)
+    {
+        kind: "button",
+        key: "export",
+        title: "Export Settings",
+        description: "Export all current settings as JSON",
+        label: (ctx) => ctx.i18n("Export"),
+        appearance: "outline",
+        onClick: async (ctx) => {
+            const data = await ctx.exportConfigs();
+            ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
+        },
+    },
+    // 7. Read-only note block (supports \n paragraphs, {var} placeholders, auto http(s) links, short labels, and paired actions)
+    {
+        kind: "note",
+        key: "about",
+        text: "Version: {version}\nRepository: {repo}",
+        values: {version: "1.0.0", repo: "https://github.com/wmy2981/demo"},
+        labels: {repo: "wmy2981/demo"},
+        actions: [
+            {
+                key: "star",
+                label: "Star on GitHub",
+                appearance: "block",
+                tone: "primary",
+                icon: "iconGithub",
+                onClick: () => openExternalLink("https://github.com/wmy2981/demo"),
+            },
+        ],
+    },
+];
+```
+
+### 4.3 Item Availability Constraints & Custom Reasons
+
+Any item can declare availability constraints. Unmet items are hidden by default; when `unavailable.show` is enabled, they appear grayed out at the bottom of the tab with every matching reason listed:
+
+```ts
+defineGroupItem({
+    id: "desktop-only-feature",
+    category: "general",
+    title: "Desktop-Only Feature",
+    enabled: true,                         // false -> "Disabled by developer"
+    frontends: ["electron-desktop"],       // desktop / electron-desktop / mobile / []
+    minAppVersion: "3.8.7-alpha.2",        // Minimum SiYuan version (inclusive)
+    maxAppVersion: "3.9.9",                // Maximum SiYuan version (inclusive)
+    unavailableReason: () => (!isSyncOn() ? "Enable SiYuan sync first" : null), // Custom hook
+    settings: [{kind: "switch", key: "enabled", title: "Enabled", default: false}],
+});
+```
+
+## 5. Full Developer Configuration & Live Hot-Update APIs
+
+### 5.1 Initialization Options (`SettingsPanelOptions`)
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `title` | `plugin.displayName \|\| plugin.name` | Dialog title (plain text or i18n key) |
+| `categories` | `[]` | Category tab list; omit or pass empty array for no-category single-page mode |
+| `hideSingleTab` | `false` | Hide tab navigation when only 1 non-empty category remains |
+| `layout` | `"tabs"` | Layout mode: `"tabs"` or `"flat"` |
+| `windowMode` | `"follow"` | Open mode: `"follow"` (follow SiYuan setting) / `"window"` / `"dialog"` |
+| `windowDialogTimeoutMs` / `windowDialogPollMs` | `30000` / `50` | Timeout and polling interval (ms) while waiting for a detached window dialog |
+| `desktopLayout` | `{ maxWidth: 900, minWidth: 280, narrowBreakpoint: 750, narrowGutter: 24, wideGutter: 48, viewportPollMs: 250 }` | Desktop dialog width sizing and viewport polling interval (`0` disables polling) |
+| `mobile.newTabBar` | `false` | Enable the new mobile tab bar (content-sized tabs, wider edge fade, quick-scroll arrows) |
+| `mobile.swipeToSwitch` | `true` | Enable horizontal swipe-to-switch panes when `mobile.newTabBar` is active |
+| `mobile.preventInputAutoFocus` | `true` | Suppress programmatic input focus during mobile open to avoid popping the soft keyboard |
+| `search` | `true` | `boolean` or `{ enabled, shortcuts: { find, slash, escape }, locales }` |
+| `collapse` | `{ mode: "expanded", animate: true, autoExpandOnEnable: true, persist: true, storageName: "collapse-state", verifyWrite: true }` | Collapse mode, animation, auto-expand on enable, and persistence config |
+| `unavailable` | `{ show: false, loadStoredConfig: true }` | Show unavailable items grayed out and lazily preview stored disk values |
+| `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | Persist and restore the last active category tab |
+| `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | Input debounce delay and readonly/publish mode protection |
+| `preheatLayer` | `true` | Preheat GPU layer before dialog entry to prevent mobile flicker |
+| `i18n` | Auto-matched from `window.siyuan.config.lang` | `{ locale, resolver, messages }` locale override, custom resolver, and partial message overrides |
+| `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, and extra custom CSS |
+| `debug` / `logger` / `onError` / `onChange` | — | Instance-scoped debug logging, custom logger, error callback, and persisted change hook |
+
+### 5.2 Live Runtime Hot-Update Methods
+
+All methods below take effect immediately while the panel is open (flushing pending debounced edits before any relayout):
+
+- `panel.setLayout("tabs" | "flat")`
+- `panel.setWindowMode("follow" | "window" | "dialog")` (takes effect on next open)
+- `panel.setSearchEnabled(boolean)`
+- `panel.setCollapseMode("disabled" | "expanded" | "collapsed")`
+- `panel.setMobileNewTabBar(boolean)`
+- `panel.setShowUnavailable(boolean)`
+- `panel.setAllCollapsed(collapsed, excludeIds?)`
+- `panel.setItems(items)` / `panel.setCategories(categories)`
+- `panel.updateConfig(partialConfig)` (batch hot-update)
+- `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
+
+## 6. Exposing Panel-Self Settings to End Users
+
+To expose any subset of panel-self controls (search, collapse, layout, window mode, mobile new tab bar, show unavailable settings) to end users, use the built-in preset factory:
+
+```ts
+import {createPanelSettingsItems} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const builtin = createPanelSettingsItems({
+    category: "plugin",
+    include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+    defaults: {
+        search: true,
+        collapse: "collapsed",
+        layout: "tabs",
+        windowMode: "follow",
+    },
+});
+
+const allItems = [...myItems, ...builtin.items];
+await store.load(allItems);
+
+const panel = new SettingsPanel({plugin: this, store, categories, items: allItems});
+const unbind = builtin.bind(panel, store); // Syncs initial values and hot-updates the panel on change
+```
+
+> All built-in preset copy is bundled in the 23 built-in locales with zero extra translation work; pass `i18n.messages` to override individual strings if needed.
+
+## 7. Internationalization & Cross-Language Search
+
+1. **Resolution priority**: `i18n.messages` overrides -> `i18n.resolver(key)` -> `plugin.i18n[key]` -> built-in 23-locale dictionary -> raw string fallback. Developers can freely mix plain text and i18n keys.
+2. **Cross-language search**: Pass static locale dictionaries (e.g., `en.json`, `zh-CN.json`) via `search.locales` so users can search English keywords while viewing the Chinese UI (and vice versa):
+   ```ts
+   import enLocale from "./i18n/en.json";
+   import zhCNLocale from "./i18n/zh-CN.json";
+
+   new SettingsPanel({
+       plugin: this,
+       store,
+       categories,
+       items,
+       search: {
+           enabled: true,
+           locales: [enLocale, zhCNLocale],
+       },
+   });
+   ```
+
+## 8. Auxiliary Utilities
+
+Beyond the panel itself, this package exports host helpers commonly used in action rows (for mobile bottom sheets and confirmations, use `openMobileSheetDialog` and `confirm` directly from `siyuan >= 1.3.1`):
+
+- `preheatDialogLayer(dialog, classPrefix?)`: Call synchronously right after creating a custom `Dialog` to prevent mobile layer-teardown flicker.
+- `openExternalLink(href, event?)`: Emits `open-link` across loaded plugins before opening an external URL.
+- `showMessageInDocument(doc, text, timeout?, type?)`: Displays a toast inside the specified document's window.
+
+## 9. Troubleshooting
+
+1. **Independent settings window opens unstyled or toasts appear in the main window**:
+   - Check that `style.injectCss` was not set to `false`.
+   - Ensure `plugin.json` declares `"settingsWindow": true` and `registerWindowShowMessage()` is called in `onload()`.
+2. **Two plugins using this package interfere with each other's styles**:
+   - Isolation is enabled automatically via `[data-psp-scope]` derived from `plugin.name`. If you create multiple differently styled `SettingsPanel` instances inside the same plugin, pass distinct `style.scopeId` values.
+3. **Editing a control immediately reports an error and reverts**:
+   - `verifyWrite: true` is enabled by default. A revert means `saveData` returned a non-zero code or the read-back value differed from what was written (e.g., readonly/publish workspace, permission error, or a custom adapter that did not persist).
+4. **Custom dialogs opened from action rows stay open after plugin reload**:
+   - Register a cleanup callback via `ctx.onUnload(() => dialog.destroy())` inside the button's `onClick(ctx)` so `panel.dispose()` cleans them up on `onunload()`.

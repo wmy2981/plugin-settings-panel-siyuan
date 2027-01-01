@@ -3,12 +3,6 @@
  */
 import {vi} from "vitest";
 
-export interface ConfirmCall {
-    title: string;
-    text: string;
-    accepted: boolean;
-}
-
 export interface MessageCall {
     text: string;
     timeout?: number;
@@ -27,10 +21,6 @@ export const browserUserAgent =
 export const mockState = {
     frontend: "desktop",
     userAgent: electronDesktopUserAgent,
-    confirmAnswer: true,
-    confirms: [] as ConfirmCall[],
-    confirmOptions: [] as Record<string, unknown>[],
-    sheetDialogs: [] as Record<string, unknown>[],
     messages: [] as MessageCall[],
     settings: [] as Setting[],
     settingTitles: [] as (string | undefined)[],
@@ -61,10 +51,6 @@ export const closeOpenSettings = (): void => {
 export const resetMockState = (): void => {
     mockState.frontend = "desktop";
     mockState.userAgent = electronDesktopUserAgent;
-    mockState.confirmAnswer = true;
-    mockState.confirms = [];
-    mockState.confirmOptions = [];
-    mockState.sheetDialogs = [];
     mockState.messages = [];
     mockState.settings = [];
     mockState.settingTitles = [];
@@ -195,42 +181,6 @@ export const showMessage = (text: string, timeout?: number, type?: string): void
         throw mockState.showMessageError;
     }
     mockState.messages.push({text, timeout, type});
-};
-
-interface ConfirmOptions {
-    title: string;
-    text: string;
-    confirm?: () => void;
-    cancel?: () => void;
-}
-
-export const confirm = (
-    title: string | ConfirmOptions,
-    text?: string,
-    yes?: () => void,
-    no?: () => void,
-    _isDelete?: boolean,
-): void => {
-    const options = typeof title === "object" && title !== null ?
-        title :
-        {title: String(title), text: text ?? "", confirm: yes, cancel: no};
-    const accepted = mockState.confirmAnswer;
-    mockState.confirms.push({title: options.title, text: options.text, accepted});
-    mockState.confirmOptions.push({...options});
-    if (accepted) {
-        options.confirm?.();
-        return;
-    }
-    options.cancel?.();
-};
-
-export const openMobileSheetDialog = (options: Record<string, unknown>, ctor: typeof Dialog = Dialog): Dialog => {
-    mockState.sheetDialogs.push(options);
-    const dialog = new ctor(options);
-    if (mockState.frontend === "mobile" || mockState.frontend === "browser-mobile") {
-        dialog.element.classList.add("mobile-bottom-sheet-dialog");
-    }
-    return dialog;
 };
 
 export const fetchSyncPost = (...args: unknown[]): Promise<unknown> => mockState.fetchSyncPost(...args);

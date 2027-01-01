@@ -1,0 +1,359 @@
+# 思源插件接入全流程指南
+
+简体中文 | [English](./integration-guide.md)
+
+本文面向使用 `@wmy2981/plugin-settings-panel-siyuan` 的思源笔记插件开发者，提供从安装配置到高级定制的完整接入手册。
+
+## 1. 安装与前置条件
+
+### 安装依赖
+
+```bash
+pnpm add @wmy2981/plugin-settings-panel-siyuan
+```
+
+- Peer 依赖：`siyuan >= 1.3.1`（在你的插件构建配置中，`siyuan` 必须保持为 external，由思源宿主运行时注入）。
+- Node / 构建工具：提供 ESM（`dist/index.js`）、CJS（`dist/index.cjs`）和 TypeScript 类型声明（`dist/index.d.ts`），可直接配合 Vite / esbuild / Rollup 打包进插件的 `index.js`。
+
+### 启用独立设置窗口支持（可选，推荐）
+
+如果你希望插件支持思源 3.8.7+ 的「在独立窗口中打开设置界面」：
+
+1. 在插件的 `plugin.json` 中声明：
+   ```json
+   {
+     "settingsWindow": true
+   }
+   ```
+2. 在插件入口的 `onload()` / `onunload()` 中调用跨窗口 toast 桥接：
+   ```ts
+   import {
+       registerWindowShowMessage,
+       unregisterWindowShowMessage,
+   } from "@wmy2981/plugin-settings-panel-siyuan";
+   ```
+
+## 2. 最小完整接入示例
+
+```ts
+import {Plugin} from "siyuan";
+import {
+    defineFieldItem,
+    defineGroupItem,
+    registerWindowShowMessage,
+    SettingsPanel,
+    SingleFileConfigStore,
+    unregisterWindowShowMessage,
+    type PanelCategory,
+    type SettingsItemInput,
+} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const categories: PanelCategory[] = [
+    {id: "general", label: "常规", icon: "iconSettings"},
+    {id: "appearance", label: "外观", icon: "iconTheme"},
+];
+
+const items: SettingsItemInput[] = [
+    // 分组型条目：主行内联开关 + 缩进子行（带树形引导线与折叠）
+    defineGroupItem({
+        id: "modal-blur",
+        category: "appearance",
+        title: "弹窗遮罩模糊",
+        description: "为弹窗背景添加高斯模糊效果",
+        settings: [
+            {kind: "switch", key: "enabled", title: "启用", default: false},
+            {kind: "number", key: "radius", title: "模糊半径", default: 8, min: 0, max: 40, unit: "px"},
+        ],
+    }),
+    // 独立顶层行：不包主行、无子行缩进，直接渲染单行控件
+    defineFieldItem({
+        id: "api-endpoint",
+        category: "general",
+        field: {
+            kind: "text",
+            key: "url",
+            title: "服务地址",
+            description: "自定义后端接口 URL",
+            placeholder: "https://example.com/api",
+            default: "",
+        },
+    }),
+];
+
+export default class MySiYuanPlugin extends Plugin {
+    private store!: SingleFileConfigStore;
+    private panel!: SettingsPanel;
+
+    async onload(): Promise<void> {
+        registerWindowShowMessage();
+        this.store = new SingleFileConfigStore(this, {storageName: "settings"});
+        await this.store.load(items);
+
+        this.panel = new SettingsPanel({
+            plugin: this,
+            store: this.store,
+            categories,
+            items,
+            onChange: (itemId, config) => {
+                // 任意配置通过面板落盘后即时响应
+                this.applySetting(itemId, config);
+            },
+        });
+    }
+
+    openSetting(): void {
+        this.panel.open();
+    }
+
+    onunload(): void {
+        unregisterWindowShowMessage();
+        this.panel?.dispose();
+        this.store?.dispose();
+    }
+
+    private applySetting(_itemId: string, _config: Record<string, unknown>): void {
+        // 按最新配置更新业务功能
+    }
+}
+```
+
+## 3. 选择存储策略
+
+本库内置两种持久化引擎，并允许传入完全自定义的适配器：
+
+### 3.1 单文件存储（`SingleFileConfigStore`）
+
+所有条目配置以 `{ [itemId]: ItemConfig }` 形式存在单个文件（默认 `data/storage/petal/<插件名>/settings`），适合绝大多数思源插件。
+
+```ts
+const store = new SingleFileConfigStore(plugin, {
+    storageName: "settings", // 默认 "settings"
+    verifyWrite: true,       // 默认 true：写盘后立即读回核对，不一致自动回滚内存态
+});
+await store.load(items);
+```
+
+### 3.2 按条目分文件存储（`MultiFileConfigStore`）
+
+每个条目独立落盘为 `${filePrefix}${itemId}`（默认 `feature-<id>`），适合功能众多、需独立重置或按文件同步的大型插件：
+
+```ts
+const store = new MultiFileConfigStore(plugin, {
+    filePrefix: "feature-",
+    verifyWrite: true,
+    allItems: items, // 供 importMany 校验未在当前端加载的条目 schema
+});
+await store.load(items); // 内部先并发预读（并发上限 4），再按顺序注册归一化
+```
+
+### 3.3 自定义适配器（`SettingsStoreAdapter`）
+
+若插件已有自己的配置管理、加密存储或内存态存储，只需实现最小接口即可无缝接入：
+
+```ts
+import type {SettingsStoreAdapter} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const customStore: SettingsStoreAdapter = {
+    get: (itemId) => myConfigMap.get(itemId) ?? {},
+    patch: async (itemId, patch) => {
+        await mySave(itemId, patch);
+    },
+    subscribe: (itemId, listener) => mySubscribe(itemId, listener),
+    readRaw: async (itemId) => myReadDiskRaw(itemId), // 可选：不可用条目只读回显磁盘旧值
+    exportAll: async () => myExport(),                // 可选：ActionContext.exportConfigs
+    importMany: async (data) => myImport(data),       // 可选：ActionContext.importConfigs
+    clearAll: async () => myClearAll(),               // 可选：ActionContext.clearAllConfigs
+};
+```
+
+## 4. 条目模型与 7 种控件写法
+
+### 4.1 分组型条目 vs 独立顶层行
+
+1. **分组型条目（`defineGroupItem` / `kind: "group"`）**：
+   - `inlineControl: "auto"`（默认）：自动把 `key === "enabled"` 的 `switch` 提到主行右侧；若无此开关且声明了 `isEnabled`，则将首个 `select` 提到主行右侧；其余字段自动作为带树形引导线的缩进子行并支持折叠。
+   - `inlineControl: "none"`：所有字段均作为子行渲染，主行仅显示标题与说明。
+   - `inlineControl: "<fieldKey>"`：指定某个 `switch` 或 `select` 字段提到主行右侧。
+   - `category` 支持传数组（如 `category: ["appearance", "editor"]`），同一条目会在多个页签同时渲染、共享一份配置与按钮防重锁。
+2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
+   - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
+
+### 4.2 7 种控件字段示例
+
+```ts
+const allFields: SettingField[] = [
+    // 1. 开关
+    {kind: "switch", key: "enabled", title: "启用", description: "功能总开关", default: false},
+    // 2. 单行文本
+    {kind: "text", key: "prefix", title: "前缀", placeholder: "例如：demo-", default: ""},
+    // 3. 多行文本（整行铺开）
+    {kind: "textarea", key: "rules", title: "规则列表", rows: 5, placeholder: "一行一条", default: ""},
+    // 4. 数字（支持 min/max/step 与单位）
+    {kind: "number", key: "timeout", title: "超时时间", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
+    // 5. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
+    {
+        kind: "select",
+        key: "notebook",
+        title: "目标笔记本",
+        default: "",
+        optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
+    },
+    // 6. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
+    {
+        kind: "button",
+        key: "export",
+        title: "导出配置",
+        description: "将当前全部设置导出为 JSON",
+        label: (ctx) => ctx.i18n("导出"),
+        appearance: "outline",
+        onClick: async (ctx) => {
+            const data = await ctx.exportConfigs();
+            ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
+        },
+    },
+    // 7. 只读说明块（支持 \n 分段、{变量} 替换、http(s) 自动链接、短写 labels 与配套 actions）
+    {
+        kind: "note",
+        key: "about",
+        text: "当前版本：{version}\n项目地址：{repo}",
+        values: {version: "1.0.0", repo: "https://github.com/wmy2981/demo"},
+        labels: {repo: "wmy2981/demo"},
+        actions: [
+            {
+                key: "star",
+                label: "GitHub 点星",
+                appearance: "block",
+                tone: "primary",
+                icon: "iconGithub",
+                onClick: () => openExternalLink("https://github.com/wmy2981/demo"),
+            },
+        ],
+    },
+];
+```
+
+### 4.3 条目可用性控制与自定义不可用原因
+
+任意条目都可声明以下约束，不满足时默认隐藏；当面板开启 `unavailable.show` 后灰显在页签底部并逐条列出所有命中原因：
+
+```ts
+defineGroupItem({
+    id: "desktop-only-feature",
+    category: "general",
+    title: "桌面端专属功能",
+    enabled: true,                         // 设为 false -> 「已被开发者禁用」
+    frontends: ["electron-desktop"],       // 适用端：desktop / electron-desktop / mobile / []
+    minAppVersion: "3.8.7-alpha.2",        // 最低思源版本（闭区间）
+    maxAppVersion: "3.9.9",                // 最高思源版本（闭区间）
+    unavailableReason: () => (!isSyncOn() ? "请先开启思源同步" : null), // 自定义原因钩子
+    settings: [{kind: "switch", key: "enabled", title: "启用", default: false}],
+});
+```
+
+## 5. 开发者侧全量配置项与热更新 API
+
+### 5.1 初始化配置总览（`SettingsPanelOptions`）
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `title` | `plugin.displayName \|\| plugin.name` | 弹窗标题（支持纯文本或 i18n key） |
+| `categories` | `[]` | 分类页签列表；省略或为空时自动进入无分类单页模式 |
+| `hideSingleTab` | `false` | 仅剩 1 个有内容的分类时是否隐藏页签导航 |
+| `layout` | `"tabs"` | 布局模式：`"tabs"`（多页签）或 `"flat"`（扁平化） |
+| `windowMode` | `"follow"` | 打开方式：`"follow"`（跟随思源设置）/ `"window"` / `"dialog"` |
+| `windowDialogTimeoutMs` / `windowDialogPollMs` | `30000` / `50` | 独立窗口模式下等待宿主建出对话框的超时与轮询间隔（ms） |
+| `desktopLayout` | `{ maxWidth: 900, minWidth: 280, narrowBreakpoint: 750, narrowGutter: 24, wideGutter: 48, viewportPollMs: 250 }` | 桌面端弹窗宽度策略与视口轮询间隔（设为 `0` 关闭轮询） |
+| `mobile.newTabBar` | `false` | 是否启用新版移动端页签栏（自适应宽度、更强渐隐、左右箭头） |
+| `mobile.swipeToSwitch` | `true` | 开启新版移动端页签时是否启用内容区左右滑动切页 |
+| `mobile.preventInputAutoFocus` | `true` | 移动端打开面板时是否拦截自动聚焦输入框，防止顶起软键盘 |
+| `search` | `true` | `boolean` 或 `{ enabled, shortcuts: { find, slash, escape }, locales }` |
+| `collapse` | `{ mode: "expanded", animate: true, autoExpandOnEnable: true, persist: true, storageName: "collapse-state", verifyWrite: true }` | 设置项折叠模式、过渡动画、开启自动展开与持久化配置 |
+| `unavailable` | `{ show: false, loadStoredConfig: true }` | 不可用条目灰显及是否按需只读回显磁盘旧配置 |
+| `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | 是否记住上次关闭时的页签 |
+| `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | 输入防抖时长与只读/发布模式保护 |
+| `preheatLayer` | `true` | 弹窗入场前预热 GPU 图层，避免移动端拆层闪烁 |
+| `i18n` | 自动匹配 `window.siyuan.config.lang` | `{ locale, resolver, messages }` 语种覆盖、自定义解析器与局部文案覆写 |
+| `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式与追加自定义 CSS |
+| `debug` / `logger` / `onError` / `onChange` | — | 实例级调试日志、自定义日志器、错误回调与落盘变更回调 |
+
+### 5.2 运行时热更新方法
+
+面板打开期间调用以下方法均会立即生效（涉及重排前会自动冲刷未落盘的防抖输入）：
+
+- `panel.setLayout("tabs" | "flat")`
+- `panel.setWindowMode("follow" | "window" | "dialog")`（下次打开生效）
+- `panel.setSearchEnabled(boolean)`
+- `panel.setCollapseMode("disabled" | "expanded" | "collapsed")`
+- `panel.setMobileNewTabBar(boolean)`
+- `panel.setShowUnavailable(boolean)`
+- `panel.setAllCollapsed(collapsed, excludeIds?)`
+- `panel.setItems(items)` / `panel.setCategories(categories)`
+- `panel.updateConfig(partialConfig)`（批量热更新）
+- `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
+
+## 6. 按需暴露面板自身设置给终端用户
+
+如果希望把「设置面板搜索 / 设置项折叠 / 面板布局 / 打开方式 / 移动端新版页签交互 / 显示不可用设置」中的任意几项暴露到你的插件设置页里，直接使用内置预设工厂：
+
+```ts
+import {createPanelSettingsItems} from "@wmy2981/plugin-settings-panel-siyuan";
+
+const builtin = createPanelSettingsItems({
+    category: "plugin",
+    include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable"],
+    defaults: {
+        search: true,
+        collapse: "collapsed",
+        layout: "tabs",
+        windowMode: "follow",
+    },
+});
+
+const allItems = [...myItems, ...builtin.items];
+await store.load(allItems);
+
+const panel = new SettingsPanel({plugin: this, store, categories, items: allItems});
+const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修改，自动热更新面板
+```
+
+> 所有内置预设项的文案均已包含在随包的 23 种语言词典中，无需手动翻译；如需调整个别词条，传入 `i18n.messages` 局部覆写即可。
+
+## 7. 国际化与跨语言搜索
+
+1. **文案解析顺序**：`i18n.messages` 局部覆写 → `i18n.resolver(key)` → `plugin.i18n[key]` → 内置 23 语种词典 → 原字符串。因此开发者既可以直接写中文/英文纯文本，也可以写 i18n key。
+2. **跨语言联合搜索**：如果插件带有多份静态语言包（如 `en.json`、`zh-CN.json`），将其传入 `search.locales` 后，用户在中文界面输入英文关键词（或反之）同样可以命中：
+   ```ts
+   import enLocale from "./i18n/en.json";
+   import zhCNLocale from "./i18n/zh-CN.json";
+
+   new SettingsPanel({
+       plugin: this,
+       store,
+       categories,
+       items,
+       search: {
+           enabled: true,
+           locales: [enLocale, zhCNLocale],
+       },
+   });
+   ```
+
+## 8. 配套工具函数
+
+除面板本身外，本包还直接导出了动作行弹窗常用的宿主适配工具（移动端底部抽屉与确认框请直接使用 `siyuan >= 1.3.1` 原生导出的 `openMobileSheetDialog` 与 `confirm`）：
+
+- `preheatDialogLayer(dialog, classPrefix?)`：在自建弹窗返回后同步调用，消除移动端入场拆层闪烁。
+- `openExternalLink(href, event?)`：按思源事件顺序先 `emit("open-link")` 再打开外链。
+- `showMessageInDocument(doc, text, timeout?, type?)`：向指定文档窗口弹出 toast。
+
+## 9. 常见问题排查
+
+1. **独立设置窗口打开后界面无样式或 toast 出现在主窗口**：
+   - 检查是否误将 `style.injectCss` 设为了 `false`。
+   - 检查 `plugin.json` 是否声明了 `"settingsWindow": true`，并在 `onload()` 中调用了 `registerWindowShowMessage()`。
+2. **两个使用了本依赖的插件在同一个思源实例中互相影响样式**：
+   - 默认已按 `plugin.name` 自动做 `[data-psp-scope]` 隔离；若在同一插件内创建了多个不同样式的 `SettingsPanel` 实例，请为它们分别传入不同的 `style.scopeId`。
+3. **点击设置项修改后立刻报错并自动回弹**：
+   - 默认开启了 `verifyWrite: true`（写后读回校验），回弹说明 `saveData` 返回非 0 错误码，或读回数据与写入值不一致（例如工作空间处于只读、权限异常或自定义适配器未真正落盘）。
+4. **插件热重载后旧动作弹窗未关闭**：
+   - 在动作行 `onClick(ctx)` 中打开自定义弹窗时，通过 `ctx.onUnload(() => dialog.destroy())` 注册清理回调，插件 `onunload()` 调用 `panel.dispose()` 时会自动回收。
