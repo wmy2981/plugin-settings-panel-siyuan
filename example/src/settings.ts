@@ -456,6 +456,20 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
+        // 4c. 独立顶层行：日历/时间选择器（优先调用思源 openDatePicker API，旧版自动降级）
+        defineFieldItem({
+            id: "reminder-date",
+            category: "general",
+            field: {
+                kind: "date",
+                key: "date",
+                title: "reminderDateTitle",
+                description: "reminderDateDesc",
+                default: "",
+                mode: "date",
+            },
+        }),
+
         // 5. 可用性约束示例：仅 Electron 桌面端 + 最低思源版本
         defineGroupItem({
             id: "desktop-integration",

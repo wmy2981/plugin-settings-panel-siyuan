@@ -504,6 +504,67 @@ export const wheelRowHtml = (
 </div>`;
 };
 
+export interface DateControlOptions {
+    mode: "date" | "datetime-local" | "time";
+    displayText: string;
+    placeholder: string;
+    clearLabel: string;
+    required?: boolean;
+    disabled?: boolean;
+}
+
+export const dateControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    value: string,
+    options: DateControlOptions,
+): string => {
+    const escapedKey = escapeHtml(key);
+    const escapedLabel = escapeHtml(label);
+    const isEmpty = value === "";
+    const text = isEmpty ? options.placeholder : options.displayText;
+    const icon = options.mode === "time" ? "iconClock" : "iconCalendar";
+    const clearBtn = options.required ?
+        "" :
+        `<button class="${c.dateClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-date-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel)
+        }" title="${escapeHtml(options.clearLabel)}"${options.disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`;
+    return `<div class="${c.date} fn__flex-center fn__size200" data-psp-date-wrap="${escapedKey}" data-psp-date-mode="${
+        escapeHtml(options.mode)
+    }" data-psp-date-value="${escapeHtml(value)}"${options.disabled ? ' aria-disabled="true"' : ""}>
+    <button class="b3-text-field ${c.dateTrigger}" type="button" data-psp-date-trigger="${escapedKey}" aria-label="${escapedLabel}"${
+        options.disabled ? " disabled" : ""
+    }>
+        <svg class="${c.dateIcon}" aria-hidden="true"><use xlink:href="#${icon}"></use></svg>
+        <span class="${c.dateValue}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-date-text="${escapedKey}">${
+        escapeHtml(text)
+    }</span>
+    </button>
+    ${clearBtn}
+</div>`;
+};
+
+export const dateRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string,
+    options: DateControlOptions & {
+        description?: string;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string =>
+    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.dateRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapeHtml(key)}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <span class="fn__space"></span>
+    ${dateControlHtml(c, key, title, value, options)}
+</div>`;
+
 export const selectRowHtml = (
     c: PanelClasses,
     key: string,

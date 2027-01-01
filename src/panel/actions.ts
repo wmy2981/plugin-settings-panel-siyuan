@@ -8,6 +8,7 @@ import type {
 import {PendingClickGuard} from "../core/click";
 import type {ErrorReporter} from "../core/error";
 import {openExternalLink} from "../core/link";
+import {openDatePickerBridge} from "../core/pickers";
 import type {
     ConfirmDialogOptions,
     DialogOptions,
@@ -19,6 +20,7 @@ import type {
     NormalizedSettingsItem,
     PanelActionContext,
     PanelLogger,
+    SettingField,
     SettingsStoreAdapter,
 } from "../types";
 import type {PanelClasses} from "./classes";
@@ -64,6 +66,7 @@ export class PanelActions {
     private sliderBlurView?: Window;
     private cleanupStepperHold?: () => void;
     private suppressStepperClickBtn?: HTMLButtonElement;
+    private readonly activePickers = new Set<{destroy(): void;}>();
 
     constructor(
         private readonly host: PanelActionsHost,
@@ -78,6 +81,9 @@ export class PanelActions {
     dispose(): void {
         this.clearSliderPointer();
         this.clearStepperHold();
+        const pickers = [...this.activePickers];
+        this.activePickers.clear();
+        pickers.forEach((picker) => this.host.reporter.guardSilent("panel.picker.destroy", () => picker.destroy()));
         const listeners = [...this.unloadListeners];
         this.unloadListeners.clear();
         listeners.forEach((listener) => this.host.reporter.guardSilent("panel.unload", listener));
@@ -494,6 +500,25 @@ export class PanelActions {
                 }
                 return;
             }
+            const dateTrigger = target?.closest?.("[data-psp-date-trigger]") as HTMLButtonElement | null | undefined;
+            if (dateTrigger && scope.contains(dateTrigger)) {
+                const wrap = dateTrigger.closest<HTMLElement>("[data-psp-date-wrap]");
+                const encoded = dateTrigger.dataset.pspDateTrigger;
+                if (wrap && encoded && !dateTrigger.disabled && wrap.getAttribute("aria-disabled") !== "true") {
+                    this.openDateFieldPicker(wrap, dateTrigger, encoded);
+                }
+                return;
+            }
+            const dateClear = target?.closest?.("[data-psp-date-clear]") as HTMLButtonElement | null | undefined;
+            if (dateClear && scope.contains(dateClear)) {
+                const wrap = dateClear.closest<HTMLElement>("[data-psp-date-wrap]");
+                const encoded = dateClear.dataset.pspDateClear;
+                if (wrap && encoded && !dateClear.disabled && wrap.getAttribute("aria-disabled") !== "true") {
+                    this.edits.syncDateDisplay(wrap, encoded, "");
+                    this.edits.commitControl(encoded, "");
+                }
+                return;
+            }
             const stepBtn = target?.closest?.("[data-psp-stepper-step]") as HTMLButtonElement | null | undefined;
             if (stepBtn && scope.contains(stepBtn)) {
                 if (this.suppressStepperClickBtn === stepBtn) {
@@ -532,7 +557,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -592,6 +617,59 @@ export class PanelActions {
         itemId: string,
     ): string {
         return typeof label === "function" ? label(this.actionContext(itemId)) : this.host.t(label);
+    }
+
+    private findField<K extends SettingField["kind"]>(
+        itemId: string,
+        key: string,
+        kind: K,
+    ): Extract<SettingField, {kind: K;}> | undefined {
+        const item = this.host.findItem ?
+            this.host.findItem(itemId) :
+            this.host.items.find((entry) => entry.id === itemId);
+        return item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: K;}> => entry.kind === kind && entry.key === key,
+        );
+    }
+
+    private openDateFieldPicker(wrap: HTMLElement, trigger: HTMLButtonElement, encoded: string): void {
+        const [itemId, key] = parseBindKey(encoded);
+        const field = this.findField(itemId, key, "date");
+        if (!field) {
+            return;
+        }
+        const current = String(this.host.store.get(itemId)[key] ?? wrap.dataset.pspDateValue ?? field.default ?? "");
+        const handle = openDatePickerBridge({
+            type: field.mode ?? "date",
+            value: current,
+            min: field.min,
+            max: field.max,
+            step: field.step,
+            required: field.required,
+            title: field.pickerTitle ? this.host.t(field.pickerTitle) : undefined,
+            locale: field.locale,
+            ownerPlugin: this.host.plugin,
+            ownerElement: trigger,
+            labels: {
+                title: this.host.t(field.title),
+                clear: this.host.t("panel.date.clear"),
+                cancel: this.host.t("panel.common.cancel"),
+                confirm: this.host.t("panel.common.confirm"),
+            },
+        });
+        this.activePickers.add(handle);
+        void handle.result
+            .then((outcome) => {
+                this.activePickers.delete(handle);
+                if (outcome.type === "confirm" && wrap.isConnected) {
+                    this.edits.syncDateDisplay(wrap, encoded, outcome.value);
+                    this.edits.commitControl(encoded, outcome.value);
+                }
+            })
+            .catch((error) => {
+                this.activePickers.delete(handle);
+                this.host.reporter.report(`date.${itemId}.${key}`, error, true, this.host.root?.ownerDocument);
+            });
     }
 
     private actionOf(

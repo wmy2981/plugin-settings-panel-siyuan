@@ -26,6 +26,12 @@ export const mockState = {
     mobileSheetCalls: [] as unknown[],
     inputDialogCalls: [] as unknown[],
     confirmCalls: [] as unknown[],
+    datePickerCalls: [] as Record<string, unknown>[],
+    datePickerHandler: null as ((options: Record<string, unknown>) => {
+        result: Promise<unknown>;
+        destroy(): void;
+    }) | null,
+    disableNativeDatePicker: false,
     settings: [] as Setting[],
     settingTitles: [] as (string | undefined)[],
     settingOpenError: null as Error | null,
@@ -60,6 +66,9 @@ export const resetMockState = (): void => {
     mockState.mobileSheetCalls = [];
     mockState.inputDialogCalls = [];
     mockState.confirmCalls = [];
+    mockState.datePickerCalls = [];
+    mockState.datePickerHandler = null;
+    mockState.disableNativeDatePicker = false;
     mockState.settings = [];
     mockState.settingTitles = [];
     mockState.settingOpenError = null;
@@ -148,6 +157,20 @@ export const openMobileSheetDialog = (options: {content?: string;} = {}): Dialog
 export const openInputDialog = (options: Record<string, unknown>): Dialog => {
     mockState.inputDialogCalls.push(options);
     return new Dialog({content: `<input data-dialog-input value="${String(options.value ?? "")}">`});
+};
+
+export const openDatePicker = (options: Record<string, unknown>): {result: Promise<unknown>; destroy(): void;} => {
+    if (mockState.disableNativeDatePicker) {
+        throw new Error("openDatePicker unavailable in mock legacy host");
+    }
+    mockState.datePickerCalls.push(options);
+    if (mockState.datePickerHandler) {
+        return mockState.datePickerHandler(options);
+    }
+    return {
+        result: Promise.resolve({type: "cancel", reason: "cancel"}),
+        destroy: () => undefined,
+    };
 };
 
 export const confirm = (

@@ -226,6 +226,8 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.chip},
     ${R} .${c.chipCheck},
     ${R} .${c.wheelOption},
+    ${R} .${c.dateTrigger},
+    ${R} .${c.dateClear},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -1400,6 +1402,89 @@ ${R} .${c.wheelLabel} {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+${R} .${c.date} {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+${R} .${c.dateTrigger} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding-inline-end: 26px;
+    text-align: start;
+    cursor: pointer;
+    font: inherit;
+    transition: box-shadow .15s ease, background-color .15s ease;
+}
+${R} .${c.dateTrigger}:disabled {
+    cursor: default;
+}
+${R} .${c.dateTrigger}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -1px;
+}
+${R} .${c.dateIcon} {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    fill: currentColor;
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.dateValue} {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+${R} .${c.datePlaceholder} {
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.dateClear} {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+@media (hover: hover) {
+    ${R} .${c.dateClear}:hover:not(:disabled) {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.dateClear}:disabled {
+    cursor: default;
+    opacity: .5;
+}
+${R} .${c.dateClear} svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+}
+${R}.${c.mobile} .${c.dateTrigger} {
+    min-height: 36px;
 }
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;

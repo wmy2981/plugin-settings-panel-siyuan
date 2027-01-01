@@ -448,4 +448,32 @@ describe("CollapseStateStore", () => {
         expect(normalizeConfig(settings, {interval: "invalid"}, (w) => warnings.push(w))).toEqual({interval: "15m"});
         expect(warnings.length).toBe(1);
     });
+
+    it("normalizes date/time/datetime-local fields and rejects invalid civil dates", () => {
+        const settings: SettingField[] = [
+            {kind: "date", key: "day", title: "Day", default: "2026-01-01", mode: "date"},
+            {kind: "date", key: "at", title: "At", default: "", mode: "datetime-local"},
+            {kind: "date", key: "clock", title: "Clock", default: "09:00", mode: "time", required: true},
+        ];
+        const warnings: string[] = [];
+        expect(normalizeConfig(settings, {
+            day: "2026-02-28",
+            at: "2026-02-28 14:30",
+            clock: "18:45",
+        }, (w) => warnings.push(w))).toEqual({
+            day: "2026-02-28",
+            at: "2026-02-28T14:30",
+            clock: "18:45",
+        });
+        expect(normalizeConfig(settings, {
+            day: "2026-02-30",
+            at: "bad",
+            clock: "",
+        }, (w) => warnings.push(w))).toEqual({
+            day: "2026-01-01",
+            at: "",
+            clock: "09:00",
+        });
+        expect(warnings.length).toBe(3);
+    });
 });

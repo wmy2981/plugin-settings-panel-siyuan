@@ -1822,4 +1822,105 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("renders date picker control, calls native SiYuan openDatePicker API, falls back gracefully on legacy host, and supports clear/rollback", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "schedule-demo",
+                category: "appearance",
+                title: "定时计划",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: true},
+                    {
+                        kind: "date",
+                        key: "startDate",
+                        title: "开始日期",
+                        default: "2026-05-01",
+                        mode: "date",
+                        min: "2026-01-01",
+                        max: "2026-12-31",
+                    },
+                    {
+                        kind: "date",
+                        key: "reminderTime",
+                        title: "提醒时间",
+                        default: "09:30",
+                        mode: "time",
+                        required: true,
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const wrap = panel.root!.querySelector<HTMLElement>('[data-psp-date-wrap="schedule-demo::startDate"]')!;
+        const trigger = wrap.querySelector<HTMLButtonElement>("[data-psp-date-trigger]")!;
+        const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-date-clear]")!;
+        const textEl = wrap.querySelector<HTMLElement>("[data-psp-date-text]")!;
+        expect(textEl.textContent).toBe("2026-05-01");
+        expect(clearBtn.classList.contains("fn__none")).toBe(false);
+
+        // 1. 优先调用思源官方 openDatePicker 插件 API
+        mockState.datePickerHandler = () => ({
+            result: Promise.resolve({type: "confirm", value: "2026-06-15", changed: true}),
+            destroy: () => undefined,
+        });
+        trigger.click();
+        await flushMicrotasks();
+        expect(mockState.datePickerCalls.length).toBe(1);
+        expect(mockState.datePickerCalls[0]).toMatchObject({
+            type: "date",
+            value: "2026-05-01",
+            min: "2026-01-01",
+            max: "2026-12-31",
+            ownerPlugin: plugin,
+            ownerElement: trigger,
+        });
+        expect(store.get("schedule-demo").startDate).toBe("2026-06-15");
+        expect(textEl.textContent).toBe("2026-06-15");
+
+        // 2. 点击清空按钮立即清空并隐藏清空按钮；required 字段不渲染清空按钮
+        clearBtn.click();
+        await flushMicrotasks();
+        expect(store.get("schedule-demo").startDate).toBe("");
+        expect(clearBtn.classList.contains("fn__none")).toBe(true);
+        const timeWrap = panel.root!.querySelector<HTMLElement>('[data-psp-date-wrap="schedule-demo::reminderTime"]')!;
+        expect(timeWrap.querySelector("[data-psp-date-clear]")).toBeNull();
+
+        // 3. 旧版思源无 openDatePicker 时自动降级到原生对话框内 <input>
+        mockState.disableNativeDatePicker = true;
+        trigger.click();
+        await flushMicrotasks();
+        const fallbackInput = document.querySelector<HTMLInputElement>("[data-psp-date-fallback]")!;
+        const fallbackConfirm = document.querySelector<HTMLButtonElement>("[data-psp-date-fb-confirm]")!;
+        expect(fallbackInput).not.toBeNull();
+        expect(fallbackInput.type).toBe("date");
+        fallbackInput.value = "2026-07-20";
+        fallbackConfirm.click();
+        await flushMicrotasks();
+        expect(store.get("schedule-demo").startDate).toBe("2026-07-20");
+        expect(textEl.textContent).toBe("2026-07-20");
+
+        // 4. 写盘失败自动回滚展示值
+        mockState.disableNativeDatePicker = false;
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("io err"));
+        clearBtn.click();
+        await flushMicrotasks();
+        expect(store.get("schedule-demo").startDate).toBe("2026-07-20");
+        expect(textEl.textContent).toBe("2026-07-20");
+        patchSpy.mockRestore();
+
+        panel.dispose();
+    });
 });

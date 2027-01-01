@@ -65,6 +65,8 @@
   "cadence15m": "Every 15 min",
   "cadence30m": "Every 30 min",
   "cadence60m": "Every hour",
+  "reminderDateTitle": "Target Date",
+  "reminderDateDesc": "Calendar date picker (`kind: \"date\"`) calling native SiYuan `openDatePicker` API with automatic fallback on older versions.",
   "desktopOnlyTitle": "Electron Desktop Feature",
   "desktopOnlyDesc": "Available only on Electron desktop (SiYuan >= 3.9.1); grayed out elsewhere when unavailable items are shown.",
   "desktopOnlyEnabledTitle": "Enable desktop integration",

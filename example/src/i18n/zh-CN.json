@@ -65,6 +65,8 @@
   "cadence15m": "每 15 分钟",
   "cadence30m": "每 30 分钟",
   "cadence60m": "每小时",
+  "reminderDateTitle": "目标日期",
+  "reminderDateDesc": "日历选择控件（`kind: \"date\"`），优先调用思源原生 `openDatePicker` 插件 API，旧版思源自动降级。",
   "desktopOnlyTitle": "Electron 桌面端功能",
   "desktopOnlyDesc": "仅在 Electron 桌面端（思源 >= 3.9.1）可用；开启“显示不可用设置”时在其它端灰显。",
   "desktopOnlyEnabledTitle": "启用桌面端集成",

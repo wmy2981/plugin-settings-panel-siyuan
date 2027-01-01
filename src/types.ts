@@ -24,6 +24,9 @@ export type SettingsWindowMode = "follow" | "window" | "dialog";
 /** 设置项折叠模式：禁用、新条目默认展开或新条目默认折叠。 */
 export type CollapseMode = "disabled" | "expanded" | "collapsed";
 
+/** 日历/时间选择控件模式（与思源 `openDatePicker` API 对齐）。 */
+export type DatePickerMode = "date" | "datetime-local" | "time";
+
 /** 单个条目的配置键值对象。 */
 export type ItemConfig = Record<string, unknown>;
 
@@ -156,6 +159,13 @@ export interface PanelClasses {
     readonly wheelOption: string;
     readonly wheelOptionActive: string;
     readonly wheelLabel: string;
+    readonly dateRow: string;
+    readonly date: string;
+    readonly dateTrigger: string;
+    readonly dateIcon: string;
+    readonly dateValue: string;
+    readonly datePlaceholder: string;
+    readonly dateClear: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -295,7 +305,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 13 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel` 与自绘控件 `custom`）。 */
+/** 面板支持的 14 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel`、日历选择 `date` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -447,6 +457,33 @@ export type SettingField =
          * - `"block"`：标题与说明下方整行铺开。
          */
         layout?: "row" | "block";
+        className?: string;
+    }
+    | {
+        kind: "date";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认值（公历 `YYYY-MM-DD`、`YYYY-MM-DDTHH:mm`、`HH:mm` 或空串 `""`）。 */
+        default: string;
+        /** 选择模式：`"date"`（默认）、`"datetime-local"` 或 `"time"`。 */
+        mode?: DatePickerMode;
+        /** 最小值（与 `mode` 对应的格式）。 */
+        min?: string;
+        /** 最大值（与 `mode` 对应的格式）。 */
+        max?: string;
+        /** 步长（透传给思源 `openDatePicker`，`date` 单位为天，其余为秒，或 `"any"`）。 */
+        step?: string;
+        /** 是否必选（为 `true` 时不可清空为空值，默认 `false`）。 */
+        required?: boolean;
+        /** 弹窗标题（纯文本或 i18n key；省略时复用字段标题，或按思源锚定样式打开）。 */
+        pickerTitle?: string;
+        /** 可选 BCP 47 语言标签（透传给思源 `openDatePicker`）。 */
+        locale?: string;
+        /** 未选择时的占位提示文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 自定义展示格式化函数（仅影响按钮上的可读文本，不改变存储值）。 */
+        formatValue?: (value: string) => string;
         className?: string;
     }
     | {

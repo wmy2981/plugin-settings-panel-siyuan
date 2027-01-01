@@ -41,6 +41,7 @@ export interface PanelEditsHost {
     syncWheelValue?(container: HTMLElement, value: string, animate: boolean): void;
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
+    formatDateValue?(itemId: string, key: string, value: string): string;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
@@ -58,6 +59,7 @@ interface ItemControlGroup {
     steppers: ControlBinding<HTMLElement>[];
     chips: ControlBinding<HTMLElement>[];
     wheels: ControlBinding<HTMLElement>[];
+    dates: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -260,6 +262,25 @@ export class PanelEdits {
         return true;
     }
 
+    syncDateDisplay(wrap: HTMLElement, encodedKey: string, value: string): void {
+        const c = this.host.classes;
+        const [itemId, key] = parseBindKey(encodedKey);
+        const text = this.host.formatDateValue?.(itemId, key, value) ?? value;
+        const isEmpty = value === "";
+        wrap.dataset.pspDateValue = value;
+        const textEl = wrap.querySelector<HTMLElement>("[data-psp-date-text]");
+        if (textEl) {
+            if (textEl.textContent !== text) {
+                textEl.textContent = text;
+            }
+            textEl.classList.toggle(c.datePlaceholder, isEmpty);
+        }
+        const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-date-clear]");
+        if (clearBtn) {
+            clearBtn.classList.toggle("fn__none", isEmpty);
+        }
+    }
+
     syncChipsDisplay(container: HTMLElement, selected: readonly string[]): void {
         const c = this.host.classes;
         const set = new Set(selected);
@@ -457,7 +478,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], dates: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -530,6 +551,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).wheels.push({element: wheel, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-date-wrap]").forEach((wrap) => {
+            const encoded = wrap.dataset.pspDateWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).dates.push({element: wrap, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -611,6 +642,11 @@ export class PanelEdits {
             for (const {element, encoded, key} of group.wheels) {
                 if (!this.dirtyControls.has(encoded)) {
                     this.host.syncWheelValue?.(element, String(config[key] ?? ""), true);
+                }
+            }
+            for (const {element, encoded, key} of group.dates) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.syncDateDisplay(element, encoded, String(config[key] ?? ""));
                 }
             }
             for (const {element, encoded, key} of group.inputs) {

@@ -143,6 +143,7 @@ export {
     type CollapseMode,
     type CustomFieldHandle,
     type CustomFieldRenderContext,
+    type DatePickerMode,
     type ItemConfig,
     type MultiFileStoreOptions,
     type NormalizedSettingsItem,

@@ -223,6 +223,63 @@ export const normalizeChipsValue = (
     return result;
 };
 
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_ONLY_PATTERN = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/;
+const DATETIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/;
+
+const isValidCalendarDate = (year: number, month: number, day: number): boolean => {
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+        return false;
+    }
+    const probe = new Date(Date.UTC(year, month - 1, day));
+    return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
+};
+
+const isValidClockTime = (hour: number, minute: number, second?: number): boolean =>
+    hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 &&
+    (second === undefined || (second >= 0 && second <= 59));
+
+/** 校验并规范化公历日期/时间字符串（非法时返回 `undefined`）。 */
+export const normalizeDateValue = (
+    raw: unknown,
+    mode: "date" | "datetime-local" | "time" = "date",
+): string | undefined => {
+    if (typeof raw !== "string") {
+        return undefined;
+    }
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+        return "";
+    }
+    if (mode === "date") {
+        const match = DATE_ONLY_PATTERN.exec(trimmed);
+        if (!match) {
+            return undefined;
+        }
+        return isValidCalendarDate(Number(match[1]), Number(match[2]), Number(match[3])) ? trimmed : undefined;
+    }
+    if (mode === "time") {
+        const match = TIME_ONLY_PATTERN.exec(trimmed);
+        if (!match) {
+            return undefined;
+        }
+        const sec = match[3] !== undefined ? Number(match[3]) : undefined;
+        return isValidClockTime(Number(match[1]), Number(match[2]), sec) ? trimmed : undefined;
+    }
+    const match = DATETIME_PATTERN.exec(trimmed);
+    if (!match) {
+        return undefined;
+    }
+    const sec = match[6] !== undefined ? Number(match[6]) : undefined;
+    if (
+        !isValidCalendarDate(Number(match[1]), Number(match[2]), Number(match[3])) ||
+        !isValidClockTime(Number(match[4]), Number(match[5]), sec)
+    ) {
+        return undefined;
+    }
+    return trimmed.replace(" ", "T");
+};
+
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
     settings: readonly SettingField[],
@@ -337,6 +394,18 @@ export const normalizeConfig = (
                     result[field.key] = normalizeChipsValue(field.default, field);
                 }
                 break;
+            case "date": {
+                const mode = field.mode ?? "date";
+                const normalized = normalizeDateValue(value, mode);
+                const fallback = normalizeDateValue(field.default, mode) ?? "";
+                if (normalized !== undefined && (!field.required || normalized !== "" || fallback === "")) {
+                    result[field.key] = normalized;
+                } else {
+                    warn?.(`"${field.key}" should be valid ${mode} string, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = fallback;
+                }
+                break;
+            }
             default:
                 break;
         }

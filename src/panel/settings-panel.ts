@@ -519,6 +519,15 @@ export class SettingsPanel {
         return field ? this.renderer.formatStepperValue(field, value) : String(value);
     }
 
+    formatDateValue(itemId: string, key: string, value: string): string {
+        const item = this.itemsById.get(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "date";}> =>
+                entry.kind === "date" && entry.key === key,
+        );
+        return field ? this.renderer.formatDateValue(field, value) : value;
+    }
+
     actionContext(itemId: string): PanelActionContext {
         return this.actions.actionContext(itemId);
     }

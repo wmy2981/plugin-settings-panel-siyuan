@@ -9,6 +9,7 @@ import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
     normalizeChipsValue,
+    normalizeDateValue,
     normalizeSliderValue,
     normalizeStepperValue,
     resolveSliderBounds,
@@ -34,6 +35,7 @@ import {
     categoryEmptyHtml,
     chipsRowHtml,
     customRowHtml,
+    dateRowHtml,
     escapeHtml,
     markLastChildRow,
     noteBodyHtml,
@@ -636,6 +638,39 @@ export class PanelRender {
         return unit ? `${value}${unit}` : String(value);
     }
 
+    datePlaceholderOf(field: Extract<SettingField, {kind: "date";}>): string {
+        if (field.placeholder) {
+            return this.host.t(field.placeholder);
+        }
+        const mode = field.mode ?? "date";
+        if (mode === "time") {
+            return this.host.t("panel.date.placeholderTime");
+        }
+        if (mode === "datetime-local") {
+            return this.host.t("panel.date.placeholderDateTime");
+        }
+        return this.host.t("panel.date.placeholder");
+    }
+
+    formatDateValue(field: Extract<SettingField, {kind: "date";}>, value: string): string {
+        if (!value) {
+            return this.datePlaceholderOf(field);
+        }
+        if (field.formatValue) {
+            try {
+                return String(field.formatValue(value));
+            } catch (error) {
+                this.host.reporter.report(
+                    `date.${field.key}.formatValue`,
+                    error,
+                    false,
+                    this.host.root?.ownerDocument,
+                );
+            }
+        }
+        return field.mode === "datetime-local" ? value.replace("T", " ") : value;
+    }
+
     private fieldHtml(
         item: NormalizedSettingsItem,
         field: SettingField,
@@ -727,6 +762,30 @@ export class PanelRender {
                         richText,
                     },
                 );
+            case "date": {
+                const mode = field.mode ?? "date";
+                const value = normalizeDateValue(config[field.key], mode) ??
+                    normalizeDateValue(field.default, mode) ??
+                    "";
+                return dateRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    value,
+                    {
+                        mode,
+                        displayText: this.formatDateValue(field, value),
+                        placeholder: this.datePlaceholderOf(field),
+                        clearLabel: this.host.t("panel.date.clear"),
+                        required: field.required,
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
             case "note": {
                 const noteFormat = field.format ?? (richText ? "rich" : "plain");
                 return noteRowHtml(
