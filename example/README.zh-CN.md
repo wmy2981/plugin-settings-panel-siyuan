@@ -7,8 +7,8 @@
 ## 示例覆盖内容
 
 - **工作区本地包联调**：通过 `workspace:*` 链接根目录构建产物，并在构建 `index.js`（CommonJS）时将其打包、保持 `siyuan` 为 external。
-- **全部 9 种字段与两种条目模型**：
-  - 分组条目（`defineGroupItem`）：包含默认内联主开关（`inlineControl: "auto"`）、主行下拉框（`inlineControl: "mode"` + `isEnabled`）、主行内联分段滑块（`inlineControl: "density"` + `kind: "segmented", layout: "row"`）、子行通栏分段滑块（`kind: "segmented", layout: "block"`）以及纯动作行分组（`inlineControl: "none"`）。
+- **全部 10 种字段与两种条目模型**：
+  - 分组条目（`defineGroupItem`）：包含默认内联主开关（`inlineControl: "auto"`）、主行下拉框（`inlineControl: "mode"` + `isEnabled`）、主行内联分段滑块（`inlineControl: "density"` + `kind: "segmented", layout: "row"`）、原生数值滑块（`kind: "slider"`，复用思源 `.b3-slider` 与 `.b3-tooltips`）、子行通栏分段滑块（`kind: "segmented", layout: "block"`）以及纯动作行分组（`inlineControl: "none"`）。
   - 自绘控件（`kind: "custom"`）：同时演示行内右侧色板与原生取色器（`layout: "row"`，含 `normalize`、`searchText`、`update` 与 `destroy` 生命周期）以及整行实时角标预览卡片（`layout: "block"`）。
   - 独立顶层行（`defineFieldItem`）：包含动态下拉选项（`optionsProvider` + `panel.refresh()` 实时刷新）、插件侧自管详细日志开关（`PanelLogger`）以及带占位符、短链接与外链按钮（`openExternalLink`）的 `note` 说明块。
 - **深度样式定制与生命周期钩子**：

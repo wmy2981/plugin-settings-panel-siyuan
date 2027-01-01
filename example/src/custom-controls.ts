@@ -157,6 +157,7 @@ export function renderLiveBadgePreview(
             cfg.label.trim() :
             ctx.actionContext.i18n("pluginTitle");
         const opacity = Math.min(100, Math.max(20, typeof cfg.opacity === "number" ? cfg.opacity : 90));
+        const fontSize = Math.min(20, Math.max(10, typeof cfg.fontSize === "number" ? cfg.fontSize : 12));
         const accent = normalizeAccentColor(cfg.accentColor);
         const positionKey = cfg.position === "top-left" ?
             "badgePositionTopLeft" :
@@ -165,9 +166,10 @@ export function renderLiveBadgePreview(
                 (cfg.position === "bottom-left" ? "badgePositionBottomLeft" : "badgePositionBottomRight"));
         const statusText = ctx.actionContext.i18n(enabled ? "previewStatusOn" : "previewStatusOff");
 
-        meta.textContent = `${statusText} · ${ctx.actionContext.i18n(positionKey)} · ${opacity}%`;
+        meta.textContent = `${statusText} · ${ctx.actionContext.i18n(positionKey)} · ${opacity}% · ${fontSize}px`;
         badgeText.textContent = label;
         badge.style.opacity = String(opacity / 100);
+        badge.style.fontSize = `${fontSize}px`;
         if (accent) {
             dot.style.backgroundColor = accent;
             badge.style.borderColor = accent;

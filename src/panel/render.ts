@@ -6,7 +6,11 @@ import {resolveInlineField} from "../core/collapse-store";
 import type {ErrorReporter} from "../core/error";
 import {isMobileFrontend} from "../core/frontend";
 import {isReadonlyHost} from "../core/storage-io";
-import {defaultConfig} from "../core/store";
+import {
+    defaultConfig,
+    normalizeSliderValue,
+    resolveSliderBounds,
+} from "../core/store";
 import type {
     CustomFieldHandle,
     CustomFieldRenderContext,
@@ -37,6 +41,8 @@ import {
     segmentedRowHtml,
     selectControlHtml,
     selectRowHtml,
+    sliderControlHtml,
+    sliderRowHtml,
     subtitleRowHtml,
     switchControlHtml,
     switchRowHtml,
@@ -445,6 +451,27 @@ export class PanelRender {
                     disabled,
                 ),
             } :
+            inlineField?.kind === "slider" ?
+            (() => {
+                const bounds = resolveSliderBounds(inlineField);
+                const raw = Number(config[inlineField.key] ?? inlineField.default);
+                const value = Number.isFinite(raw) ? normalizeSliderValue(raw, inlineField) : inlineField.default;
+                return {
+                    key: bindKey(item.id, inlineField.key),
+                    html: sliderControlHtml(
+                        c,
+                        bindKey(item.id, inlineField.key),
+                        this.host.t(inlineField.title),
+                        value,
+                        {
+                            ...bounds,
+                            valueText: this.formatSliderValue(inlineField, value),
+                            disabled,
+                            showValue: inlineField.showValue,
+                        },
+                    ),
+                };
+            })() :
             undefined;
 
         const childRows: string[] = [];
@@ -522,6 +549,23 @@ export class PanelRender {
             icon: option.icon,
             iconSvg: option.iconSvg,
         }));
+    }
+
+    formatSliderValue(field: Extract<SettingField, {kind: "slider";}>, value: number): string {
+        if (field.formatValue) {
+            try {
+                return String(field.formatValue(value));
+            } catch (error) {
+                this.host.reporter.report(
+                    `slider.${field.key}.formatValue`,
+                    error,
+                    false,
+                    this.host.root?.ownerDocument,
+                );
+            }
+        }
+        const unit = field.unit ? this.host.t(field.unit) : "";
+        return unit ? `${value}${unit}` : String(value);
     }
 
     private fieldHtml(
@@ -628,6 +672,26 @@ export class PanelRender {
                         className: field.className,
                     },
                 );
+            case "slider": {
+                const bounds = resolveSliderBounds(field);
+                const raw = Number(config[field.key] ?? field.default);
+                const value = Number.isFinite(raw) ? normalizeSliderValue(raw, field) : field.default;
+                return sliderRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    value,
+                    {
+                        ...bounds,
+                        valueText: this.formatSliderValue(field, value),
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        showValue: field.showValue,
+                        isChild,
+                        className: field.className,
+                    },
+                );
+            }
             case "text":
                 return textRowHtml(
                     c,

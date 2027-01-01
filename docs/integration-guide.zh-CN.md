@@ -167,19 +167,19 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 9 种控件写法
+## 4. 条目模型与 10 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
 1. **分组型条目（`defineGroupItem` / `kind: "group"`）**：
    - `inlineControl: "auto"`（默认）：自动把 `key === "enabled"` 的 `switch` 提到主行右侧；若无此开关且声明了 `isEnabled`，则将首个 `select` 或行内 `segmented`（`layout: "row"`）提到主行右侧；其余字段自动作为带树形引导线的缩进子行并支持折叠。
    - `inlineControl: "none"`：所有字段均作为子行渲染，主行仅显示标题与说明。
-   - `inlineControl: "<fieldKey>"`：指定某个 `switch`、`select` 或 `segmented` 字段提到主行右侧。
+   - `inlineControl: "<fieldKey>"`：指定某个 `switch`、`select`、`segmented` 或 `slider` 字段提到主行右侧。
    - `category` 支持传数组（如 `category: ["appearance", "editor"]`），同一条目会在多个页签同时渲染、共享一份配置与按钮防重锁。
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 9 种控件字段示例
+### 4.2 10 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -191,7 +191,19 @@ const allFields: SettingField[] = [
     {kind: "textarea", key: "rules", title: "规则列表", rows: 5, placeholder: "一行一条", default: ""},
     // 4. 数字（支持 min/max/step 与单位）
     {kind: "number", key: "timeout", title: "超时时间", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
+    // 5. 数值滑块（复用思源原生 .b3-slider 与 .b3-tooltips；支持 unit、formatValue 与 showValue）
+    {
+        kind: "slider",
+        key: "opacity",
+        title: "不透明度",
+        description: "使用思源原生滑块调整透明度",
+        default: 90,
+        min: 20,
+        max: 100,
+        step: 5,
+        unit: "%",
+    },
+    // 6. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
     {
         kind: "select",
         key: "notebook",
@@ -199,7 +211,7 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 6. 分段滑块（复刻思源集市/代码片段页签栏风格，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
+    // 7. 分段滑块（复刻思源集市/代码片段页签栏风格，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
     {
         kind: "segmented",
         key: "snippetType",
@@ -211,7 +223,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 7. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
+    // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",
@@ -224,7 +236,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 8. 只读说明块（支持 \n 分段、{变量} 替换、http(s) 自动链接、短写 labels 与配套 actions）
+    // 9. 只读说明块（支持 \n 分段、{变量} 替换、http(s) 自动链接、短写 labels 与配套 actions）
     {
         kind: "note",
         key: "about",
@@ -242,7 +254,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 9. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    // 10. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
     {
         kind: "custom",
         key: "accentColor",

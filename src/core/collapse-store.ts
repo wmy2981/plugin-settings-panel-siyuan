@@ -51,7 +51,7 @@ export const parseCollapseStates = (raw: unknown, logger?: PanelLogger): Collaps
 /** 解析分组型条目中应当提至主行的内联控件字段（若有）。 */
 export const resolveInlineField = (
     item: NormalizedSettingsItem,
-): Extract<SettingField, {kind: "switch" | "select" | "segmented";}> | undefined => {
+): Extract<SettingField, {kind: "switch" | "select" | "segmented" | "slider";}> | undefined => {
     if (item.kind !== "group") {
         return undefined;
     }
@@ -61,8 +61,9 @@ export const resolveInlineField = (
     }
     if (policy !== "auto") {
         return item.settings.find(
-            (field): field is Extract<SettingField, {kind: "switch" | "select" | "segmented";}> =>
-                (field.kind === "switch" || field.kind === "select" || field.kind === "segmented") &&
+            (field): field is Extract<SettingField, {kind: "switch" | "select" | "segmented" | "slider";}> =>
+                (field.kind === "switch" || field.kind === "select" || field.kind === "segmented" ||
+                    field.kind === "slider") &&
                 field.key === policy,
         );
     }

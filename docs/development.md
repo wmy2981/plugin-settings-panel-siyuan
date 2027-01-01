@@ -80,7 +80,7 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # Settings panel UI orchestrator & interactive submodules
 │       ├── classes.ts            # Parameterized class-name factory & scope attribute constants
 │       ├── css.ts                # Plugin-scoped CSS generator & ownerDocument injection
-│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 9 field kinds)
+│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 10 field kinds)
 │       ├── rows.ts               # Row markers, cached grouping, last-row & └ tree guide updates
 │       ├── layout.ts             # Desktop width sizing/viewport polling, detached window & mobile layouts
 │       ├── edits.ts              # Save-on-edit, debounced batching, in-flight input protection & rollback
@@ -169,7 +169,7 @@ Every change should verify all affected areas:
 
 1. **Pure logic**: SemVer comparison, frontend detection, deterministic multi-reason availability ordering, search matching, and safe highlight segmentation.
 2. **Storage reliability**: Single-file and multi-file I/O, readback mismatch rollback, serialized/exclusive locking, and atomic snapshot rollback on failed imports.
-3. **Panel interactions**: All 9 field kinds rendering & committing, standalone top-level rows vs. grouped rows, debouncing & flush-on-close, and readonly guard + notice.
+3. **Panel interactions**: All 10 field kinds rendering & committing, standalone top-level rows vs. grouped rows, debouncing & flush-on-close, and readonly guard + notice.
 4. **Configurability & hot-updates**: Layout switching, search toggle & shortcuts, collapse modes & batch collapse, unavailable item display & lazy raw-disk reads, and tab persistence.
 5. **Boundaries & isolation**: Electron detached settings window async polling, `ownerDocument` CSS/toast routing, and multi-plugin CSS scope isolation in the same document.
 

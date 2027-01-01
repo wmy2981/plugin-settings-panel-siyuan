@@ -167,19 +167,19 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 9 Field Kinds
+## 4. Item Models & All 10 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
 1. **Grouped Item (`defineGroupItem` / `kind: "group"`)**:
    - `inlineControl: "auto"` (default): Automatically promotes a `switch` with `key === "enabled"` to the right side of the header row; if absent and `isEnabled` is provided, promotes the first `select` or inline `segmented` (`layout: "row"`) instead; all remaining fields render as collapsible indented child rows with tree guide lines.
    - `inlineControl: "none"`: Renders all fields as child rows; the header row shows only title and description.
-   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch`, `select`, or `segmented` field onto the header row.
+   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch`, `select`, `segmented`, or `slider` field onto the header row.
    - `category` accepts an array (e.g. `category: ["appearance", "editor"]`) to render the same item across multiple tabs while sharing state and duplicate-click guards.
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 9 Field Kinds
+### 4.2 Examples for All 10 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -191,7 +191,19 @@ const allFields: SettingField[] = [
     {kind: "textarea", key: "rules", title: "Rules", rows: 5, placeholder: "One rule per line", default: ""},
     // 4. Number (with min/max/step and unit suffix)
     {kind: "number", key: "timeout", title: "Timeout", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. Select (static options or dynamic optionsProvider)
+    // 5. Numeric slider (reuses SiYuan native .b3-slider + .b3-tooltips; optional unit, formatValue, and showValue)
+    {
+        kind: "slider",
+        key: "opacity",
+        title: "Opacity",
+        description: "Adjust transparency with native SiYuan range slider",
+        default: 90,
+        min: 20,
+        max: 100,
+        step: 5,
+        unit: "%",
+    },
+    // 6. Select (static options or dynamic optionsProvider)
     {
         kind: "select",
         key: "notebook",
@@ -199,7 +211,7 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 6. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, layout: "block" default or "row", optional icons)
+    // 7. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, layout: "block" default or "row", optional icons)
     {
         kind: "segmented",
         key: "snippetType",
@@ -211,7 +223,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 7. Action button (outline default / block + primary or pink + icon + dynamic label)
+    // 8. Action button (outline default / block + primary or pink + icon + dynamic label)
     {
         kind: "button",
         key: "export",
@@ -224,7 +236,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 8. Read-only note block (supports \n paragraphs, {var} placeholders, auto http(s) links, short labels, and paired actions)
+    // 9. Read-only note block (supports \n paragraphs, {var} placeholders, auto http(s) links, short labels, and paired actions)
     {
         kind: "note",
         key: "about",
@@ -242,7 +254,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 9. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    // 10. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
     {
         kind: "custom",
         key: "accentColor",

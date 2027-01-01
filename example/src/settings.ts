@@ -201,9 +201,13 @@ function openSummarySheet(ctx: PanelActionContext): void {
     }
 
     const accent = normalizeAccentColor(badge.accentColor) || ctx.i18n("badgeAccentThemeShort");
+    const opacity = typeof badge.opacity === "number" ? badge.opacity : 90;
+    const fontSize = typeof badge.fontSize === "number" ? badge.fontSize : 12;
     const rows: [string, string][] = [
         [ctx.i18n("badgeTitle"), ctx.i18n(badge.enabled ? "previewStatusOn" : "previewStatusOff")],
         [ctx.i18n("badgeLabelTitle"), String(badge.label ?? "")],
+        [ctx.i18n("badgeOpacityTitle"), `${opacity}%`],
+        [ctx.i18n("badgeFontSizeTitle"), `${fontSize}px`],
         [ctx.i18n("badgeAccentTitle"), accent],
         [ctx.i18n("rulesModeTitle"), String(rules.mode ?? "off")],
         [ctx.i18n("preferredScopeTitle"), String(scope.scope ?? "workspace")],
@@ -251,7 +255,7 @@ export interface ExampleSettingsBundle {
     builtin: BuiltinPanelItemsBundle;
 }
 
-/** 构建示例插件的全部设置项（覆盖全部 9 种字段、分段滑块、自绘控件、样式变量定制、可用性约束与面板内置开关）。 */
+/** 构建示例插件的全部设置项（覆盖全部 10 种字段、数值滑块、分段滑块、自绘控件、样式变量定制、可用性约束与面板内置开关）。 */
 export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSettingsBundle {
     const builtin = createPanelSettingsItems({
         category: "panel",
@@ -276,7 +280,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
     });
 
     const items: SettingsItemInput[] = [
-        // 1. 分组条目（默认 inlineControl: "auto"，含 text / number / segmented(block) / 自绘 custom 色板控件）
+        // 1. 分组条目（默认 inlineControl: "auto"，含 text / slider / number / segmented(block) / 自绘 custom 色板控件）
         defineGroupItem({
             id: "quick-badge",
             category: "general",
@@ -294,7 +298,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     default: "Settings Panel Example",
                 },
                 {
-                    kind: "number",
+                    kind: "slider",
                     key: "opacity",
                     title: "badgeOpacityTitle",
                     description: "badgeOpacityDesc",
@@ -303,6 +307,17 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     max: 100,
                     step: 5,
                     unit: "%",
+                },
+                {
+                    kind: "number",
+                    key: "fontSize",
+                    title: "badgeFontSizeTitle",
+                    description: "badgeFontSizeDesc",
+                    default: 12,
+                    min: 10,
+                    max: 20,
+                    step: 1,
+                    unit: "px",
                 },
                 {
                     kind: "segmented",

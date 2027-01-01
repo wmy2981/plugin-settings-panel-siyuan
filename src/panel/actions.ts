@@ -58,6 +58,9 @@ export interface PanelActionsHost {
 export class PanelActions {
     private readonly unloadListeners = new Set<() => void>();
     private readonly clickGuard: PendingClickGuard;
+    private cleanupSliderPointer?: () => void;
+    private sliderBlurTimer?: number;
+    private sliderBlurView?: Window;
 
     constructor(
         private readonly host: PanelActionsHost,
@@ -69,15 +72,78 @@ export class PanelActions {
     }
 
     dispose(): void {
+        this.clearSliderPointer();
         const listeners = [...this.unloadListeners];
         this.unloadListeners.clear();
         listeners.forEach((listener) => this.host.reporter.guardSilent("panel.unload", listener));
     }
 
+    private clearSliderPointer(): void {
+        this.cleanupSliderPointer?.();
+        this.cleanupSliderPointer = undefined;
+        if (this.sliderBlurTimer !== undefined) {
+            this.sliderBlurView?.clearTimeout(this.sliderBlurTimer);
+            this.sliderBlurTimer = undefined;
+            this.sliderBlurView = undefined;
+        }
+    }
+
+    private armSliderPointerBlur(slider: HTMLInputElement): void {
+        this.clearSliderPointer();
+        const doc = slider.ownerDocument;
+        const blurIfFocused = (): void => {
+            if (doc.activeElement === slider) {
+                slider.blur();
+            }
+        };
+        const finish = (): void => {
+            this.cleanupSliderPointer?.();
+            this.cleanupSliderPointer = undefined;
+            queueMicrotask(blurIfFocused);
+            const view = doc.defaultView;
+            if (view && typeof view.setTimeout === "function") {
+                this.sliderBlurView = view;
+                this.sliderBlurTimer = view.setTimeout(() => {
+                    this.sliderBlurTimer = undefined;
+                    this.sliderBlurView = undefined;
+                    blurIfFocused();
+                }, 0);
+            }
+        };
+        const onKeyDown = (): void => {
+            this.clearSliderPointer();
+        };
+        doc.addEventListener("pointerup", finish, true);
+        doc.addEventListener("pointercancel", finish, true);
+        doc.addEventListener("mouseup", finish, true);
+        doc.addEventListener("keydown", onKeyDown, true);
+        this.cleanupSliderPointer = () => {
+            doc.removeEventListener("pointerup", finish, true);
+            doc.removeEventListener("pointercancel", finish, true);
+            doc.removeEventListener("mouseup", finish, true);
+            doc.removeEventListener("keydown", onKeyDown, true);
+        };
+    }
+
     bindControls(scope: HTMLElement): void {
         const c = this.host.classes;
+        const onSliderPointerDown = (event: Event): void => {
+            const target = event.target as Element | null;
+            const slider = target?.closest?.("[data-psp-slider]") as HTMLInputElement | null | undefined;
+            if (slider && scope.contains(slider) && !slider.disabled) {
+                this.armSliderPointerBlur(slider);
+            }
+        };
+        scope.addEventListener("pointerdown", onSliderPointerDown);
+        scope.addEventListener("mousedown", onSliderPointerDown);
         scope.addEventListener("input", (event) => {
             const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
+            const sliderKey = input?.dataset.pspSlider;
+            if (input && sliderKey) {
+                this.edits.syncSliderDisplay(input as HTMLInputElement, sliderKey, input.value);
+                this.edits.typeInput(sliderKey, input.value);
+                return;
+            }
             const encoded = input?.dataset.pspNumber ?? input?.dataset.pspText ?? input?.dataset.pspTextarea;
             if (input && encoded) {
                 this.edits.typeInput(encoded, input.value);
@@ -96,6 +162,12 @@ export class PanelActions {
             const selectKey = control.dataset.pspSelect;
             if (selectKey) {
                 this.edits.commitControl(selectKey, control.value);
+                return;
+            }
+            const sliderKey = control.dataset.pspSlider;
+            if (sliderKey) {
+                this.edits.syncSliderDisplay(control as HTMLInputElement, sliderKey, control.value);
+                this.edits.commitInput(sliderKey, control.value);
                 return;
             }
             const inputKey = control.dataset.pspNumber ?? control.dataset.pspText ?? control.dataset.pspTextarea;
@@ -220,7 +292,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {

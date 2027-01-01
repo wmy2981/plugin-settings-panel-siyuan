@@ -26,6 +26,8 @@ const sampleItems: SettingsItemInput[] = [
         settings: [
             {kind: "switch", key: "enabled", title: "Enable", default: false},
             {kind: "number", key: "radius", title: "Radius", default: 8, min: 0, max: 30},
+            {kind: "slider", key: "opacity", title: "Opacity", default: 90, min: 20, max: 100, step: 5},
+            {kind: "slider", key: "scale", title: "Scale", default: 1, min: 0.1, max: 2, step: 0.1},
             {
                 kind: "select",
                 key: "mode",
@@ -69,6 +71,8 @@ describe("config normalization helpers", () => {
             {
                 enabled: "yes",
                 radius: 99,
+                opacity: 87,
+                scale: 0.30000000000000004,
                 mode: "unknown",
                 preset: "invalid",
                 selector: 123,
@@ -81,6 +85,8 @@ describe("config normalization helpers", () => {
         expect(result).toEqual({
             enabled: false,
             radius: 30,
+            opacity: 85,
+            scale: 0.3,
             mode: "soft",
             preset: "css",
             selector: "",
@@ -90,11 +96,50 @@ describe("config normalization helpers", () => {
         expect(defaultConfig(settings)).toEqual({
             enabled: false,
             radius: 8,
+            opacity: 90,
+            scale: 1,
             mode: "soft",
             preset: "css",
             selector: "",
             notes: "",
         });
+    });
+
+    it("clamps, snaps, and validates slider fields with default and custom bounds", () => {
+        const warnings: string[] = [];
+        const normalized = normalizeConfig(
+            [
+                {kind: "slider", key: "plain", title: "Plain", default: 50},
+                {kind: "slider", key: "stepped", title: "Stepped", default: 0, min: 0, max: 10, step: 3},
+                {kind: "slider", key: "invalid", title: "Invalid", default: 40, min: 10, max: 90, step: 10},
+            ],
+            {plain: -15, stepped: 10, invalid: "bad"},
+            (msg) => warnings.push(msg),
+        );
+        expect(normalized).toEqual({plain: 0, stepped: 9, invalid: 40});
+        expect(warnings).toHaveLength(1);
+    });
+
+    it("resolves inlineControl for slider fields only when explicitly specified", () => {
+        const autoSlider = normalizeItem({
+            id: "slider-auto",
+            title: "Auto Slider",
+            isEnabled: (cfg) => Number(cfg.level) > 0,
+            settings: [
+                {kind: "slider", key: "level", title: "Level", default: 0, min: 0, max: 100, step: 10},
+            ],
+        });
+        expect(resolveInlineField(autoSlider)).toBeUndefined();
+
+        const explicitSlider = normalizeItem({
+            id: "slider-explicit",
+            title: "Explicit Slider",
+            inlineControl: "level",
+            settings: [
+                {kind: "slider", key: "level", title: "Level", default: 50, min: 0, max: 100, step: 10},
+            ],
+        });
+        expect(resolveInlineField(explicitSlider)?.key).toBe("level");
     });
 
     it("resolves inlineControl for segmented fields (explicit key or auto row layout)", () => {
@@ -171,6 +216,8 @@ describe("SingleFileConfigStore", () => {
         expect(store.get("blur")).toEqual({
             enabled: true,
             radius: 12,
+            opacity: 90,
+            scale: 1,
             mode: "soft",
             preset: "css",
             selector: "",

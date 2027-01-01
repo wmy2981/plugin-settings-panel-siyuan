@@ -28,6 +28,7 @@ export interface PanelEditsHost {
     setItemCollapse(itemId: string, collapsed: boolean): void;
     notifyChange(itemId: string, config: ItemConfig): void;
     syncSegmentedValue?(container: HTMLElement, value: string, animate: boolean): void;
+    formatSliderValue?(itemId: string, key: string, value: number): string;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
@@ -41,6 +42,7 @@ interface ItemControlGroup {
     switches: ControlBinding<HTMLInputElement>[];
     selects: ControlBinding<HTMLSelectElement>[];
     segmenteds: ControlBinding<HTMLElement>[];
+    sliders: ControlBinding<HTMLInputElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -92,22 +94,48 @@ export class PanelEdits {
             this.host.items.find((entry) => entry.id === itemId);
     }
 
+    private maybeAutoExpand(itemId: string, key: string, value: unknown): void {
+        const item = this.lookupItem(itemId);
+        if (item && this.host.autoExpandOnEnable && this.host.isCollapseEnabled()) {
+            const prevConfig = this.host.store.get(itemId);
+            const wasEnabled = item.isEnabled ? item.isEnabled(prevConfig) : prevConfig.enabled === true;
+            const nextConfig = {...prevConfig, [key]: value};
+            const willBeEnabled = item.isEnabled ? item.isEnabled(nextConfig) : nextConfig.enabled === true;
+            if (!wasEnabled && willBeEnabled && this.host.isItemCollapsedInDom(itemId)) {
+                this.host.setItemCollapse(itemId, false);
+            }
+        }
+    }
+
     commitControl(encodedKey: string, value: unknown): void {
         const target = this.targetOf(encodedKey);
         if (!target) {
             return;
         }
-        const item = this.lookupItem(target.itemId);
-        if (item && this.host.autoExpandOnEnable && this.host.isCollapseEnabled()) {
-            const prevConfig = this.host.store.get(target.itemId);
-            const wasEnabled = item.isEnabled ? item.isEnabled(prevConfig) : prevConfig.enabled === true;
-            const nextConfig = {...prevConfig, [target.key]: value};
-            const willBeEnabled = item.isEnabled ? item.isEnabled(nextConfig) : nextConfig.enabled === true;
-            if (!wasEnabled && willBeEnabled && this.host.isItemCollapsedInDom(target.itemId)) {
-                this.host.setItemCollapse(target.itemId, false);
-            }
-        }
+        this.maybeAutoExpand(target.itemId, target.key, value);
         void this.commit(target.itemId, {[target.key]: value});
+    }
+
+    syncSliderDisplay(input: HTMLInputElement, encodedKey: string, raw: string | number): void {
+        const value = typeof raw === "number" ? raw : Number(raw);
+        if (!Number.isFinite(value)) {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        if (!key) {
+            return;
+        }
+        const label = this.host.formatSliderValue?.(itemId, key, value) ?? String(value);
+        input.setAttribute("aria-valuetext", label);
+        const tooltip = input.closest<HTMLElement>(".b3-tooltips");
+        if (tooltip && tooltip.getAttribute("aria-label") !== label) {
+            tooltip.setAttribute("aria-label", label);
+        }
+        const wrap = input.closest<HTMLElement>("[data-psp-slider-wrap]");
+        const output = wrap?.querySelector<HTMLElement>("[data-psp-slider-value]");
+        if (output && output.textContent !== label) {
+            output.textContent = label;
+        }
     }
 
     typeInput(encodedKey: string, raw: string): void {
@@ -133,10 +161,14 @@ export class PanelEdits {
         if (!target) {
             return;
         }
-        void this.commit(target.itemId, {[target.key]: target.numeric ? Number(raw) : raw});
+        const nextValue = target.numeric ? Number(raw) : raw;
+        if (target.slider && typeof nextValue === "number" && Number.isFinite(nextValue)) {
+            this.maybeAutoExpand(target.itemId, target.key, nextValue);
+        }
+        void this.commit(target.itemId, {[target.key]: nextValue});
     }
 
-    private targetOf(encodedKey: string): {itemId: string; key: string; numeric: boolean;} | undefined {
+    private targetOf(encodedKey: string): {itemId: string; key: string; numeric: boolean; slider: boolean;} | undefined {
         const [itemId, key] = parseBindKey(encodedKey);
         const item = this.lookupItem(itemId);
         if (!item) {
@@ -144,7 +176,8 @@ export class PanelEdits {
             return undefined;
         }
         const field = item.settings.find((entry) => entry.key === key);
-        return {itemId, key, numeric: field?.kind === "number"};
+        const slider = field?.kind === "slider";
+        return {itemId, key, numeric: field?.kind === "number" || slider, slider};
     }
 
     private commit(itemId: string, patch: ItemConfig): Promise<void> {
@@ -252,7 +285,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -285,6 +318,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).segmenteds.push({element: segmented, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLInputElement>("[data-psp-slider]").forEach((slider) => {
+            const encoded = slider.dataset.pspSlider;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).sliders.push({element: slider, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -330,6 +373,19 @@ export class PanelEdits {
             for (const {element, encoded, key} of group.segmenteds) {
                 if (!this.dirtyControls.has(encoded)) {
                     this.host.syncSegmentedValue?.(element, String(config[key] ?? ""), true);
+                }
+            }
+            for (const {element, encoded, key} of group.sliders) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const rawValue = config[key];
+                    const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
+                    const next = Number.isFinite(num) ? String(num) : "";
+                    if (element.value !== next) {
+                        element.value = next;
+                    }
+                    if (Number.isFinite(num)) {
+                        this.syncSliderDisplay(element, encoded, num);
+                    }
                 }
             }
             for (const {element, encoded, key} of group.inputs) {

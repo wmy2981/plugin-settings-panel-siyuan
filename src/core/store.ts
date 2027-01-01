@@ -64,6 +64,45 @@ const clampNumber = (value: number, field: Extract<SettingField, {kind: "number"
     return next;
 };
 
+const decimalPlaces = (value: number): number => {
+    const text = String(value).toLowerCase();
+    if (text.includes("e-")) {
+        const [base, exp] = text.split("e-");
+        const baseDecimals = base.includes(".") ? base.split(".")[1].length : 0;
+        return baseDecimals + Number(exp);
+    }
+    return text.includes(".") ? text.split(".")[1].length : 0;
+};
+
+/** 解析滑块字段的有效范围与步长（与 HTML `<input type="range">` 默认一致：`0`..`100`，步长 `1`）。 */
+export const resolveSliderBounds = (
+    field: Pick<Extract<SettingField, {kind: "slider";}>, "min" | "max" | "step">,
+): {min: number; max: number; step: number;} => {
+    const min = typeof field.min === "number" && Number.isFinite(field.min) ? field.min : 0;
+    const rawMax = typeof field.max === "number" && Number.isFinite(field.max) ? field.max : 100;
+    const max = rawMax < min ? min : rawMax;
+    const step = typeof field.step === "number" && Number.isFinite(field.step) && field.step > 0 ? field.step : 1;
+    return {min, max, step};
+};
+
+/** 将滑块数值钳制到 `[min, max]` 并按 `step` 对齐，消除浮点误差。 */
+export const normalizeSliderValue = (
+    value: number,
+    field: Pick<Extract<SettingField, {kind: "slider";}>, "min" | "max" | "step">,
+): number => {
+    const {min, max, step} = resolveSliderBounds(field);
+    const clamped = Math.min(max, Math.max(min, value));
+    const steps = Math.round((clamped - min) / step);
+    let snapped = min + steps * step;
+    if (snapped > max + step * 1e-9) {
+        snapped = min + Math.floor((max - min) / step + 1e-9) * step;
+    }
+    snapped = Math.min(max, Math.max(min, snapped));
+    const decimals = Math.min(10, Math.max(decimalPlaces(min), decimalPlaces(step)));
+    const rounded = Number(snapped.toFixed(decimals));
+    return rounded === 0 ? 0 : rounded;
+};
+
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
     settings: readonly SettingField[],
@@ -132,6 +171,14 @@ export const normalizeConfig = (
             case "number":
                 if (typeof value === "number" && Number.isFinite(value)) {
                     result[field.key] = clampNumber(value, field);
+                } else {
+                    warn?.(`"${field.key}" should be number, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = field.default;
+                }
+                break;
+            case "slider":
+                if (typeof value === "number" && Number.isFinite(value)) {
+                    result[field.key] = normalizeSliderValue(value, field);
                 } else {
                     warn?.(`"${field.key}" should be number, got ${JSON.stringify(value)}, falling back to default`);
                     result[field.key] = field.default;

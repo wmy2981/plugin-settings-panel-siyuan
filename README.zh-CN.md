@@ -7,7 +7,7 @@
 ## 核心特性
 
 - **思源原生 UI 体系**：基于思源原生 `Setting` 对话框、`--b3-*` 主题变量与原生控件类构建，自动适配桌面端弹窗、移动端底部抽屉（`AdaptiveDialog`）以及 Electron 独立设置窗口（`openInWindow`）。
-- **灵活数据模型与 9 种控件**：同时支持**分组型条目**（主行标题 + 可选内联 `switch`/`select`/`segmented` + 缩进子行、树形引导线与折叠）与**独立顶层行**（直出单行控件），完整支持 `switch`、`text`、`textarea`、`number`（带单位）、`select`（静态与动态 `optionsProvider`）、`segmented`（复刻思源集市/代码片段页签栏风格的分段滑块，支持 `block`/`row` 布局、可选图标、平滑滑块过渡动画与键盘导航）、`button`（`outline`/`block`、`primary`/`pink`、`icon`/`iconSvg`、动态文案、多分类防重点击）、`note`（占位符、自动链接与短写、配套动作按钮）与 `custom`（自绘控件与整行自定义区域，内置 `render`/`update`/`destroy` 生命周期）。
+- **灵活数据模型与 10 种控件**：同时支持**分组型条目**（主行标题 + 可选内联 `switch`/`select`/`segmented`/`slider` + 缩进子行、树形引导线与折叠）与**独立顶层行**（直出单行控件），完整支持 `switch`、`text`、`textarea`、`number`（带单位）、`slider`（复用思源设置原生 `.b3-slider` 与 `.b3-tooltips` 的数值滑块，支持 `min`/`max`/`step`、`unit`、`formatValue` 与 `showValue`）、`select`（静态与动态 `optionsProvider`）、`segmented`（复刻思源集市/代码片段页签栏风格的分段滑块，支持 `block`/`row` 布局、可选图标、平滑滑块过渡动画与键盘导航）、`button`（`outline`/`block`、`primary`/`pink`、`icon`/`iconSvg`、动态文案、多分类防重点击）、`note`（占位符、自动链接与短写、配套动作按钮）与 `custom`（自绘控件与整行自定义区域，内置 `render`/`update`/`destroy` 生命周期）。
 - **双内置存储 + 自定义适配**：内置 `SingleFileConfigStore`（单文件存储）与 `MultiFileConfigStore`（按条目分文件存储），均默认开启写后读回校验（可关闭）、失败自动回滚、导入/导出/清空，并开放 `SettingsStoreAdapter` 供任意自定义持久化接入。
 - **开发者侧全量可配置与热更新**：无全局单例，全部面板自身功能均支持初始化配置与运行时热更新（`setLayout`、`setWindowMode`、`setSearchEnabled`、`setCollapseMode`、`setMobileNewTabBar`、`setShowUnavailable`、`updateConfig` 等）：
   - 多页签 / 扁平化 / 无分类单页布局（含 `hideSingleTab`）

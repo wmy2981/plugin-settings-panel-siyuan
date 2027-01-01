@@ -339,6 +339,58 @@ export const selectRowHtml = (
     ${selectControlHtml(key, options, current, disabled)}
 </div>`;
 
+export interface SliderControlOptions {
+    min: number;
+    max: number;
+    step: number;
+    valueText: string;
+    disabled?: boolean;
+    showValue?: boolean;
+}
+
+export const sliderControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    value: number,
+    options: SliderControlOptions,
+): string => {
+    const valueMod = options.showValue === true ?
+        ` ${c.sliderShowValue}` :
+        (options.showValue === false ? ` ${c.sliderHideValue}` : "");
+    const escapedKey = escapeHtml(key);
+    const escapedValueText = escapeHtml(options.valueText);
+    return `<div class="${c.slider}${valueMod} fn__size200 fn__flex-center" data-psp-slider-wrap="${escapedKey}"${
+        options.disabled ? ' aria-disabled="true"' : ""
+    }>
+    <div class="${c.sliderControl} b3-tooltips b3-tooltips__n" aria-label="${escapedValueText}">
+        <input class="b3-slider" type="range" data-psp-slider="${escapedKey}" value="${value}" min="${options.min}" max="${options.max}" step="${options.step}" aria-label="${
+        escapeHtml(label)
+    }" aria-valuetext="${escapedValueText}"${options.disabled ? " disabled" : ""}/>
+    </div>
+    <output class="${c.sliderValue} ft__on-surface" data-psp-slider-value="${escapedKey}">${escapedValueText}</output>
+</div>`;
+};
+
+export const sliderRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: number,
+    options: SliderControlOptions & {
+        description?: string;
+        isChild?: boolean;
+        className?: string;
+    },
+): string =>
+    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.sliderRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapeHtml(key)}">
+    ${mainHtml(title, options.description)}
+    <span class="fn__space"></span>
+    ${sliderControlHtml(c, key, title, value, options)}
+</div>`;
+
 export const numberRowHtml = (
     c: PanelClasses,
     key: string,

@@ -1254,4 +1254,201 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(store.get("snippet-bar").lang).toBe("css");
         readonlyPanel.dispose();
     });
+
+    it("renders native SiYuan slider control (child, inline header, top-level), syncs tooltip/output, handles debounce/rollback/search/readonly", async () => {
+        const {plugin, files} = createMemoryPlugin();
+        files.set("settings", {
+            "unavailable-slider": {strength: 75},
+        });
+        const onChange = vi.fn();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "font-scale",
+                category: "appearance",
+                title: "字体与缩放",
+                inlineControl: "scale",
+                isEnabled: (cfg) => Number(cfg.scale) > 0,
+                settings: [
+                    {
+                        kind: "slider",
+                        key: "scale",
+                        title: "缩放比例",
+                        default: 0,
+                        min: 0,
+                        max: 200,
+                        step: 10,
+                        formatValue: (v) => (v === 0 ? "默认" : `${v}%`),
+                    },
+                    {
+                        kind: "slider",
+                        key: "opacity",
+                        title: "不透明度",
+                        description: "使用思源原生滑块调整透明度",
+                        default: 90,
+                        min: 20,
+                        max: 100,
+                        step: 5,
+                        unit: "%",
+                    },
+                ],
+            }),
+            defineFieldItem({
+                id: "zoom-level",
+                category: "editor",
+                field: {
+                    kind: "slider",
+                    key: "zoom",
+                    title: "编辑器缩放",
+                    default: 1,
+                    min: 0.5,
+                    max: 2,
+                    step: 0.1,
+                    unit: "x",
+                    showValue: true,
+                },
+            }),
+            defineFieldItem({
+                id: "unavailable-slider",
+                category: "editor",
+                enabled: false,
+                field: {
+                    kind: "slider",
+                    key: "strength",
+                    title: "不可用强度",
+                    default: 50,
+                    min: 0,
+                    max: 100,
+                    step: 5,
+                    unit: "%",
+                },
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            collapse: {mode: "collapsed", animate: false, persist: false},
+            unavailable: {show: true, loadStoredConfig: true},
+            editing: {debounceMs: 200},
+            onChange,
+        });
+        panel.open();
+        await flushMicrotasks();
+
+        // 验证样式包含原生 b3-slider 布局、移动端触控高度与窄屏同行显示数值（不带 fn__flex 避免被宿主响应规则折行）
+        const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`);
+        expect(styleEl?.textContent).toContain(".siyuan-settings-panel__slider-control > .b3-slider");
+        expect(styleEl?.textContent).toContain(".siyuan-settings-panel__slider--show-value");
+        expect(styleEl?.textContent).toContain(".siyuan-settings-panel__slider--hide-value");
+        expect(styleEl?.textContent).toContain("height: 24px;");
+        expect(styleEl?.textContent).toContain("flex-wrap: nowrap;");
+
+        // 1. 主行内联 slider 复用 b3-slider 与 b3-tooltips，且自定义 formatValue 生效
+        const scaleWrap = panel.root!.querySelector<HTMLElement>('[data-psp-slider-wrap="font-scale::scale"]')!;
+        const scaleTooltip = scaleWrap.querySelector<HTMLElement>(".b3-tooltips.b3-tooltips__n")!;
+        const scaleInput = scaleWrap.querySelector<HTMLInputElement>('input.b3-slider[type="range"]')!;
+        const scaleOutput = scaleWrap.querySelector<HTMLElement>("[data-psp-slider-value]")!;
+        expect(scaleWrap.classList.contains("fn__flex")).toBe(false);
+        expect(scaleWrap.closest(".siyuan-settings-panel__sub")).not.toBeNull();
+        expect(scaleInput.value).toBe("0");
+        expect(scaleTooltip.getAttribute("aria-label")).toBe("默认");
+        expect(scaleInput.getAttribute("aria-valuetext")).toBe("默认");
+        expect(scaleOutput.textContent).toBe("默认");
+
+        const opacityRow = panel.root!.querySelector<HTMLElement>('[data-psp-row="font-scale::opacity"]')!;
+        expect(opacityRow.classList.contains("siyuan-settings-panel__child--collapsed")).toBe(true);
+
+        // 点击滑块外包容器不应误触发分组折叠展开
+        scaleWrap.click();
+        expect(opacityRow.classList.contains("siyuan-settings-panel__child--collapsed")).toBe(true);
+
+        // 2. 拖动 input 立即刷新提示气泡与 output；change 立即提交并因 isEnabled(0->120) 自动展开子行；指针释放后自动失焦避免气泡常驻
+        scaleInput.focus();
+        expect(document.activeElement).toBe(scaleInput);
+        scaleInput.dispatchEvent(new MouseEvent("mousedown", {bubbles: true}));
+        scaleInput.value = "120";
+        scaleInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(scaleTooltip.getAttribute("aria-label")).toBe("120%");
+        expect(scaleInput.getAttribute("aria-valuetext")).toBe("120%");
+        expect(scaleOutput.textContent).toBe("120%");
+        expect(store.get("font-scale").scale).toBe(0);
+
+        scaleInput.dispatchEvent(new Event("change", {bubbles: true}));
+        document.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
+        await flushMicrotasks();
+        expect(document.activeElement).not.toBe(scaleInput);
+        expect(store.get("font-scale").scale).toBe(120);
+        expect(onChange).toHaveBeenCalledWith("font-scale", expect.objectContaining({scale: 120}));
+        expect(opacityRow.classList.contains("siyuan-settings-panel__child--collapsed")).toBe(false);
+
+        // 3. 子行 slider（带 unit）防抖提交与写盘失败自动回滚（含 tooltip 与 output）
+        const opacityInput = panel.root!.querySelector<HTMLInputElement>('[data-psp-slider="font-scale::opacity"]')!;
+        const opacityTooltip = opacityInput.closest<HTMLElement>(".b3-tooltips")!;
+        const opacityOutput = opacityRow.querySelector<HTMLElement>("[data-psp-slider-value]")!;
+        expect(opacityTooltip.getAttribute("aria-label")).toBe("90%");
+        expect(opacityOutput.textContent).toBe("90%");
+
+        vi.useFakeTimers();
+        opacityInput.value = "65";
+        opacityInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(opacityTooltip.getAttribute("aria-label")).toBe("65%");
+        expect(opacityOutput.textContent).toBe("65%");
+        expect(store.get("font-scale").opacity).toBe(90);
+        await vi.advanceTimersByTimeAsync(220);
+        expect(store.get("font-scale").opacity).toBe(65);
+        vi.useRealTimers();
+
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("disk full"));
+        opacityInput.value = "40";
+        opacityInput.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("font-scale").opacity).toBe(65);
+        expect(opacityInput.value).toBe("65");
+        expect(opacityTooltip.getAttribute("aria-label")).toBe("65%");
+        expect(opacityInput.getAttribute("aria-valuetext")).toBe("65%");
+        expect(opacityOutput.textContent).toBe("65%");
+        patchSpy.mockRestore();
+
+        // 4. 独立顶层 slider（showValue: true）与不可用项懒读磁盘旧值回显
+        const zoomWrap = panel.root!.querySelector<HTMLElement>('[data-psp-slider-wrap="zoom-level::zoom"]')!;
+        expect(zoomWrap.classList.contains("siyuan-settings-panel__slider--show-value")).toBe(true);
+        expect(zoomWrap.querySelector("[data-psp-slider-value]")?.textContent).toBe("1x");
+
+        const unavailableInput = panel.root!.querySelector<HTMLInputElement>(
+            '[data-psp-slider="unavailable-slider::strength"]',
+        )!;
+        expect(unavailableInput.disabled).toBe(true);
+        expect(unavailableInput.value).toBe("75");
+        expect(unavailableInput.closest(".b3-tooltips")?.getAttribute("aria-label")).toBe("75%");
+
+        // 5. 全局搜索命中滑块标题并高亮
+        const searchInput = panel.root!.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "编辑器缩放";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        const zoomRow = panel.root!.querySelector<HTMLElement>('[data-psp-row="zoom-level::zoom"]')!;
+        expect(zoomRow.classList.contains("fn__none")).toBe(false);
+        expect(zoomRow.querySelector("mark.siyuan-settings-panel__hit")?.textContent).toBe("编辑器缩放");
+
+        panel.dispose();
+
+        // 6. 只读模式下禁用滑块并标记 aria-disabled
+        window.siyuan.config!.readonly = true;
+        const readonlyPanel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        readonlyPanel.open();
+        const roWrap = readonlyPanel.root!.querySelector<HTMLElement>('[data-psp-slider-wrap="font-scale::opacity"]')!;
+        const roInput = roWrap.querySelector<HTMLInputElement>("[data-psp-slider]")!;
+        expect(roWrap.getAttribute("aria-disabled")).toBe("true");
+        expect(roInput.disabled).toBe(true);
+        readonlyPanel.dispose();
+    });
 });

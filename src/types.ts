@@ -117,6 +117,12 @@ export interface PanelClasses {
     readonly segmentedItemActive: string;
     readonly segmentedIcon: string;
     readonly segmentedLabel: string;
+    readonly sliderRow: string;
+    readonly slider: string;
+    readonly sliderControl: string;
+    readonly sliderValue: string;
+    readonly sliderShowValue: string;
+    readonly sliderHideValue: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -256,7 +262,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 9 种设置字段类型（含分段滑块 `segmented` 与自绘控件 `custom`）。 */
+/** 面板支持的 10 种设置字段类型（含数值滑块 `slider`、分段滑块 `segmented` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -295,6 +301,31 @@ export type SettingField =
         max?: number;
         step?: number;
         unit?: string;
+        className?: string;
+    }
+    | {
+        kind: "slider";
+        key: string;
+        title: string;
+        description?: string;
+        default: number;
+        /** 滑块最小值（默认 `0`）。 */
+        min?: number;
+        /** 滑块最大值（默认 `100`）。 */
+        max?: number;
+        /** 滑块步长（默认 `1`）。 */
+        step?: number;
+        /** 数值单位后缀（支持纯文本或 i18n key，显示在原生提示气泡与数值文案后，如 `"%"`、`"px"`）。 */
+        unit?: string;
+        /** 自定义提示气泡与数值展示格式化函数（优先级高于 `unit`）。 */
+        formatValue?: (value: number) => string;
+        /**
+         * 是否在滑块旁常驻显示当前数值：
+         * - 省略（默认）：桌面宽屏复用思源原生设置样式（悬停/聚焦显示 `b3-tooltips` 气泡），窄屏与移动端自动在右侧显示数值；
+         * - `true`：桌面端与移动端均在滑块右侧显示当前数值；
+         * - `false`：始终仅通过提示气泡显示数值。
+         */
+        showValue?: boolean;
         className?: string;
     }
     | {
@@ -409,7 +440,7 @@ export interface SettingsGroupItem extends SettingsItemBase {
      * 主行内联控件策略：
      * - `"auto"`（默认）：若存在 `key === "enabled"` 的 `switch` 则提至主行；否则若声明了 `isEnabled` 且存在 `select` 或行内 `segmented`（`layout: "row"`），将首个匹配字段提至主行；
      * - `"none"`：不提任何控件到主行，所有字段均渲染为缩进子行；
-     * - 指定字段 `key`：将该 `switch`、`select` 或 `segmented` 字段提至主行。
+     * - 指定字段 `key`：将该 `switch`、`select`、`segmented` 或 `slider` 字段提至主行。
      */
     inlineControl?: "auto" | "none" | string;
     /** 该条目下的所有设置字段。 */

@@ -800,6 +800,49 @@ ${R} .${c.segmentedLabel} {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+${R} .${c.slider} {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+${R} .${c.sliderControl} {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+}
+${R} .${c.sliderControl} > .b3-slider {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+}
+${R} .${c.slider}[aria-disabled="true"] .${c.sliderControl} {
+    cursor: default;
+}
+${R} .${c.sliderValue} {
+    display: none;
+    flex: 0 0 auto;
+    min-width: 3ch;
+    text-align: end;
+    line-height: 1.4;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+${R} .${c.slider}.${c.sliderShowValue} > .${c.sliderValue} {
+    display: inline-block;
+}
+${R}.${c.mobile} .${c.slider}:not(.${c.sliderHideValue}) > .${c.sliderValue} {
+    display: inline-block;
+}
+${R}.${c.mobile} .${c.sliderControl} > .b3-slider {
+    height: 24px;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -903,6 +946,27 @@ ${R} .config-items > .${c.customBlock}::after {
         flex: 0 1 auto;
         max-width: 60%;
         margin-top: 0;
+    }
+    .b3-dialog__body ${R} .config-item.${c.sub} > .${c.slider} {
+        flex: 0 1 auto;
+        width: auto;
+        min-width: 7rem;
+        max-width: 55%;
+        margin-top: 0;
+    }
+    .b3-dialog__body ${R} .${c.slider} {
+        flex-wrap: nowrap;
+        gap: 10px;
+    }
+    .b3-dialog__body ${R} .${c.slider} > .${c.sliderControl} {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        margin-top: 0;
+    }
+    .b3-dialog__body ${R} .${c.slider}:not(.${c.sliderHideValue}) > .${c.sliderValue} {
+        display: inline-block;
+        font-size: 13px;
     }
     .b3-dialog__body ${R} .config-item > .fn__space {
         display: none;
