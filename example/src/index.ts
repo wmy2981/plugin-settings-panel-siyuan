@@ -616,8 +616,8 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         title: "btnResetTitle",
                         description: "btnResetDesc",
                         label: "btnResetLabel",
-                        appearance: "block",
-                        tone: "pink",
+                        appearance: "outline",
+                        tone: "danger",
                         icon: "iconTrashcan",
                         onClick: (ctx) => {
                             const dialog = ctx.confirm({
