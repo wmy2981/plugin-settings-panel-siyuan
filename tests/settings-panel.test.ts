@@ -2324,12 +2324,12 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(store.get("mobile-carousel").preset).toBe("two");
         expect(slideChanges).toEqual([{value: "two", index: 1}]);
 
-        // 检查注入样式：滚筒选中项无 font-weight 加粗，移动端滚筒占满 100%，芯片无额外边框
+        // 检查注入样式：滚筒选中项无 font-weight 加粗，移动端滚筒占满 100%，芯片与其它控件底色一致且无大阴影
         const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
         expect(styleEl.textContent).not.toMatch(/wheel-option--active\s*\{[^}]*font-weight/);
         expect(styleEl.textContent).toContain("flex: 1 1 100%");
-        expect(styleEl.textContent).toContain("background-color: var(--b3-list-hover)");
-        expect(styleEl.textContent).toContain("background-color: var(--b3-list-icon-hover)");
+        expect(styleEl.textContent).toMatch(/chip\s*\{[^}]*background-color:\s*var\(--b3-theme-background\)/);
+        expect(styleEl.textContent).toMatch(/chip\s*\{[^}]*border:\s*1px solid var\(--b3-border-color\)/);
         expect(styleEl.textContent).not.toMatch(/chip:hover:not\(:disabled\)\s*\{[^}]*button-shadow/);
 
         panel.dispose();

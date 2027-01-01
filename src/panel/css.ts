@@ -1244,11 +1244,12 @@ ${R} .${c.chip} {
     box-sizing: border-box;
     margin: 0;
     padding: 0 10px;
-    border: 0;
+    border: 1px solid var(--b3-border-color);
     border-radius: var(--b3-border-radius, 6px);
-    background-color: var(--b3-list-hover);
+    background-color: var(--b3-theme-background);
     color: var(--b3-theme-on-background);
     box-shadow: none;
+    opacity: 1;
     font-family: inherit;
     font-size: .8125rem;
     font-weight: 400;
@@ -1256,16 +1257,18 @@ ${R} .${c.chip} {
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: var(--b3-color-transition), var(--b3-background-transition), opacity .15s ease;
+    transition: border-color .15s ease, var(--b3-color-transition), var(--b3-background-transition), opacity .15s ease;
 }
 @media (hover: hover) {
     ${R} .${c.chip}:hover:not(:disabled) {
-        background-color: var(--b3-list-icon-hover);
-        opacity: .99;
+        background-color: var(--b3-list-hover);
+        border-color: var(--b3-field-hover-border-color, var(--b3-border-color));
+        opacity: 1;
         box-shadow: none;
     }
     ${R} .${c.chip}.${c.chipActive}:hover:not(:disabled) {
         background-color: var(--b3-theme-primary);
+        border-color: var(--b3-theme-primary);
         opacity: .9;
         box-shadow: none;
     }
@@ -1276,6 +1279,7 @@ ${R} .${c.chip}:focus-visible {
 }
 ${R} .${c.chip}.${c.chipActive} {
     background-color: var(--b3-theme-primary);
+    border-color: var(--b3-theme-primary);
     color: var(--b3-theme-on-primary);
     opacity: 1;
 }
