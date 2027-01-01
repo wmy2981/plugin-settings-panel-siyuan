@@ -8,6 +8,7 @@ import {isMobileFrontend} from "../core/frontend";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
+    isCarouselSelectable,
     isColorClearable,
     normalizeChipsValue,
     normalizeColorValue,
@@ -34,6 +35,7 @@ import type {PanelCollapse} from "./collapse-dom";
 import {
     actionButtonHtml,
     buttonRowHtml,
+    carouselRowHtml,
     categoryEmptyHtml,
     chipsRowHtml,
     colorRowHtml,
@@ -66,6 +68,7 @@ import {
     textRowHtml,
     unavailableReasonRowHtml,
     wheelRowHtml,
+    type RenderedCarouselSlide,
     type RenderedChipOption,
     type RenderedSegmentedOption,
     type RenderedTab,
@@ -607,6 +610,37 @@ export class PanelRender {
         return raw.map((option) => ({value: option.value, label: this.host.t(option.label)}));
     }
 
+    carouselSlidesOf(
+        item: NormalizedSettingsItem,
+        field: Extract<SettingField, {kind: "carousel";}>,
+        disabled = false,
+    ): RenderedCarouselSlide[] {
+        const raw = field.slidesProvider ? field.slidesProvider() : (field.slides ?? []);
+        return raw.map((slide) => ({
+            value: slide.value,
+            title: slide.title ? this.host.t(slide.title) : undefined,
+            description: slide.description ? this.host.t(slide.description) : undefined,
+            badge: slide.badge ? this.host.t(slide.badge) : undefined,
+            icon: slide.icon,
+            iconSvg: slide.iconSvg,
+            image: slide.image,
+            imageAlt: slide.imageAlt ? this.host.t(slide.imageAlt) : undefined,
+            actionHtml: slide.action ?
+                actionButtonHtml(
+                    bindKey(item.id, `${field.key}::${slide.value}`),
+                    this.host.actionLabel(slide.action.label, item.id),
+                    {
+                        disabled,
+                        appearance: slide.action.appearance,
+                        tone: slide.action.tone,
+                        icon: slide.action.icon,
+                        iconSvg: slide.action.iconSvg,
+                    },
+                ) :
+                undefined,
+        }));
+    }
+
     formatSliderValue(field: Extract<SettingField, {kind: "slider";}>, value: number): string {
         if (field.formatValue) {
             try {
@@ -818,6 +852,29 @@ export class PanelRender {
                         richText,
                     },
                 );
+            }
+            case "carousel": {
+                const selectable = isCarouselSelectable(field);
+                const slides = this.carouselSlidesOf(item, field, disabled);
+                const activeValue = selectable ?
+                    String(config[field.key] ?? field.default ?? slides[0]?.value ?? "") :
+                    (slides[0]?.value ?? "");
+                return carouselRowHtml(c, bindKey(item.id, field.key), slides, {
+                    title: field.title ? this.host.t(field.title) : "",
+                    description: field.description ? this.host.t(field.description) : "",
+                    selectable,
+                    activeValue,
+                    loop: field.loop !== false,
+                    showArrows: field.showArrows !== false,
+                    showIndicators: field.showIndicators !== false,
+                    autoplayMs: field.autoplayMs,
+                    prevLabel: this.host.t("panel.carousel.prev"),
+                    nextLabel: this.host.t("panel.carousel.next"),
+                    disabled,
+                    isChild,
+                    className: field.className,
+                    richText,
+                });
             }
             case "note": {
                 const noteFormat = field.format ?? (richText ? "rich" : "plain");

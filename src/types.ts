@@ -52,6 +52,35 @@ export interface ChipOption extends SettingOption {
     iconSvg?: string;
 }
 
+/** 轮播卡片项声明。标题、徽标与正文支持纯文本或 i18n key，正文支持展示型富文本。 */
+export interface CarouselSlide {
+    /** 卡片唯一标识（选择模式下同时作为持久化存储值）。 */
+    value: string;
+    /** 卡片标题（可选）。 */
+    title?: string;
+    /** 卡片正文说明（支持展示型富文本）。 */
+    description?: string;
+    /** 可选徽标文案（渲染为思源 `.b3-chip`）。 */
+    badge?: string;
+    /** 思源内置 SVG symbol 名（如 `iconSparkles`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+    /** 可选配图地址（经安全协议白名单校验）。 */
+    image?: string;
+    /** 配图替代文本。 */
+    imageAlt?: string;
+    /** 可选卡片配套动作按钮。 */
+    action?: {
+        label: string | ((context: PanelActionContext) => string);
+        appearance?: "outline" | "block";
+        tone?: "primary" | "pink";
+        icon?: string;
+        iconSvg?: string;
+        onClick: (context: PanelActionContext) => void | Promise<void>;
+    };
+}
+
 /** 分级日志器接口。 */
 export interface PanelLogger {
     info(message: string, detail?: unknown): void;
@@ -176,6 +205,26 @@ export interface PanelClasses {
     readonly colorPresets: string;
     readonly colorPreset: string;
     readonly colorPresetActive: string;
+    readonly carouselRow: string;
+    readonly carousel: string;
+    readonly carouselSelectable: string;
+    readonly carouselViewport: string;
+    readonly carouselTrack: string;
+    readonly carouselSlide: string;
+    readonly carouselSlideActive: string;
+    readonly carouselMedia: string;
+    readonly carouselContent: string;
+    readonly carouselHeader: string;
+    readonly carouselIcon: string;
+    readonly carouselTitle: string;
+    readonly carouselBadge: string;
+    readonly carouselBody: string;
+    readonly carouselAction: string;
+    readonly carouselControls: string;
+    readonly carouselNav: string;
+    readonly carouselDots: string;
+    readonly carouselDot: string;
+    readonly carouselDotActive: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -315,7 +364,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 15 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel`、日历选择 `date`、颜色选择 `color` 与自绘控件 `custom`）。 */
+/** 面板支持的 16 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel`、日历选择 `date`、颜色选择 `color`、轮播 `carousel` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -517,6 +566,34 @@ export type SettingField =
         onPreview?: (hex: string) => void;
         /** 预览结束清理回调（确认、取消或销毁时触发一次）。 */
         onPreviewEnd?: () => void;
+        className?: string;
+    }
+    | {
+        kind: "carousel";
+        key: string;
+        /** 标题（可选，仍参与全局搜索索引）。 */
+        title?: string;
+        description?: string;
+        /**
+         * 选择模式默认值：
+         * - 省略且未设置 `selectable: true` 时为纯展示型轮播（不持久化存储键）；
+         * - 提供字符串默认值或 `selectable: true` 时为选择型轮播，切换卡片即持久化 `slide.value`。
+         */
+        default?: string;
+        /** 是否启用选择模式并持久化当前卡片 `value`（提供 `default` 时默认 `true`，否则 `false`）。 */
+        selectable?: boolean;
+        /** 静态轮播卡片列表。 */
+        slides?: readonly CarouselSlide[];
+        /** 运行时动态卡片提供函数（优先级高于 `slides`）。 */
+        slidesProvider?: () => readonly CarouselSlide[];
+        /** 是否首尾循环切换（默认 `true`）。 */
+        loop?: boolean;
+        /** 是否显示左右切换按钮（默认 `true`）。 */
+        showArrows?: boolean;
+        /** 是否显示底部圆点指示器（默认 `true`）。 */
+        showIndicators?: boolean;
+        /** 自动轮播间隔毫秒数（`>= 1000` 生效，仅展示模式启用，自动遵守减少动态效果设置并在悬停/聚焦时暂停）。 */
+        autoplayMs?: number;
         className?: string;
     }
     | {

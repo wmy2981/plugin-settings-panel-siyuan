@@ -2027,4 +2027,118 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("renders carousel control in both display and selectable modes, supports nav/dots/keyboard/action/rollback/search", async () => {
+        const {plugin} = createMemoryPlugin();
+        const slideActionSpy = vi.fn();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "carousel-demo",
+                category: "appearance",
+                title: "轮播演示",
+                settings: [
+                    {kind: "switch", key: "enabled", title: "启用", default: true},
+                    {
+                        kind: "carousel",
+                        key: "preset",
+                        title: "样式卡片选择",
+                        default: "classic",
+                        loop: true,
+                        slides: [
+                            {value: "classic", title: "经典卡片", badge: "推荐", description: "使用 **思源默认** 视觉层级。"},
+                            {value: "compact", title: "紧凑卡片", description: "适合高密度信息展示。"},
+                            {value: "vivid", title: "醒目卡片", description: "强化主题强调色边框。"},
+                        ],
+                    },
+                    {
+                        kind: "carousel",
+                        key: "tips",
+                        title: "引导展示",
+                        loop: false,
+                        slides: [
+                            {
+                                value: "tip-1",
+                                title: "第一条提示",
+                                description: "支持 `富文本` 与动作按钮。",
+                                action: {
+                                    label: "执行动作",
+                                    onClick: () => {
+                                        slideActionSpy();
+                                    },
+                                },
+                            },
+                            {value: "tip-2", title: "第二条提示", description: "最后一页自动禁用下一页按钮。"},
+                        ],
+                    },
+                ],
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        // 1. 选择型轮播：箭头、指示点、键盘与循环切换均会持久化当前卡片值
+        const selectable = panel.root!.querySelector<HTMLElement>('[data-psp-carousel="carousel-demo::preset"]')!;
+        const nextBtn = selectable.querySelector<HTMLButtonElement>('[data-psp-carousel-nav="1"]')!;
+        const dot2 = selectable.querySelector<HTMLButtonElement>('[data-psp-carousel-dot="2"]')!;
+        expect(selectable.dataset.pspCarouselIndex).toBe("0");
+        expect(selectable.querySelector(".siyuan-settings-panel__carousel-body strong")?.textContent).toBe("思源默认");
+
+        nextBtn.click();
+        await flushMicrotasks();
+        expect(store.get("carousel-demo").preset).toBe("compact");
+        expect(selectable.dataset.pspCarouselIndex).toBe("1");
+
+        dot2.click();
+        await flushMicrotasks();
+        expect(store.get("carousel-demo").preset).toBe("vivid");
+        expect(selectable.dataset.pspCarouselIndex).toBe("2");
+
+        // 循环切换回到第一页
+        selectable.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("carousel-demo").preset).toBe("classic");
+        expect(selectable.dataset.pspCarouselIndex).toBe("0");
+
+        // 2. 写盘失败自动回滚轮播位置
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("save failed"));
+        nextBtn.click();
+        await flushMicrotasks();
+        expect(store.get("carousel-demo").preset).toBe("classic");
+        expect(selectable.dataset.pspCarouselIndex).toBe("0");
+        patchSpy.mockRestore();
+
+        // 3. 展示型轮播：非循环边界禁用按钮、触发卡片动作按钮且不写入 store
+        const display = panel.root!.querySelector<HTMLElement>('[data-psp-carousel="carousel-demo::tips"]')!;
+        const tipPrev = display.querySelector<HTMLButtonElement>('[data-psp-carousel-nav="-1"]')!;
+        const tipNext = display.querySelector<HTMLButtonElement>('[data-psp-carousel-nav="1"]')!;
+        expect(tipPrev.disabled).toBe(true);
+        expect(tipNext.disabled).toBe(false);
+
+        display.querySelector<HTMLButtonElement>("[data-psp-button]")!.click();
+        await flushMicrotasks();
+        expect(slideActionSpy).toHaveBeenCalledTimes(1);
+
+        tipNext.click();
+        await flushMicrotasks();
+        expect(display.dataset.pspCarouselIndex).toBe("1");
+        expect(tipNext.disabled).toBe(true);
+        expect("tips" in store.get("carousel-demo")).toBe(false);
+
+        // 4. 全局搜索命中卡片正文并高亮
+        const searchInput = panel.root!.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "高密度";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(selectable.querySelector("mark.siyuan-settings-panel__hit")?.textContent).toBe("高密度");
+
+        panel.dispose();
+    });
 });

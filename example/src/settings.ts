@@ -486,6 +486,42 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
+        // 4e. 独立顶层行：选择型卡片轮播（kind: "carousel"，切换即持久化预设风格）
+        defineFieldItem({
+            id: "badge-style-preset",
+            category: "general",
+            field: {
+                kind: "carousel",
+                key: "preset",
+                title: "carouselPresetTitle",
+                description: "carouselPresetDesc",
+                default: "native",
+                slides: [
+                    {
+                        value: "native",
+                        title: "carouselPresetNativeTitle",
+                        badge: "carouselPresetNativeBadge",
+                        icon: "iconTheme",
+                        description: "carouselPresetNativeDesc",
+                    },
+                    {
+                        value: "minimal",
+                        title: "carouselPresetMinimalTitle",
+                        badge: "carouselPresetMinimalBadge",
+                        icon: "iconSparkles",
+                        description: "carouselPresetMinimalDesc",
+                    },
+                    {
+                        value: "vivid",
+                        title: "carouselPresetVividTitle",
+                        badge: "carouselPresetVividBadge",
+                        icon: "iconHeart",
+                        description: "carouselPresetVividDesc",
+                    },
+                ],
+            },
+        }),
+
         // 5. 可用性约束示例：仅 Electron 桌面端 + 最低思源版本
         defineGroupItem({
             id: "desktop-integration",
@@ -704,6 +740,48 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                         icon: "iconGithub",
                         onClick: () => {
                             openExternalLink(REPO_URL);
+                        },
+                    },
+                ],
+            },
+        }),
+
+        // 13. 独立顶层行：展示型轮播（无 default/selectable，纯展示功能卡片并带富文本与动作按钮）
+        defineFieldItem({
+            id: "about-highlights",
+            category: "about",
+            field: {
+                kind: "carousel",
+                key: "highlights",
+                title: "aboutCarouselTitle",
+                slides: [
+                    {
+                        value: "native-ui",
+                        title: "aboutSlideNativeTitle",
+                        badge: "UI",
+                        icon: "iconSettings",
+                        description: "aboutSlideNativeDesc",
+                    },
+                    {
+                        value: "apis",
+                        title: "aboutSlideApiTitle",
+                        badge: "API",
+                        icon: "iconCalendar",
+                        description: "aboutSlideApiDesc",
+                    },
+                    {
+                        value: "rich-text",
+                        title: "aboutSlideRichTitle",
+                        badge: "Markdown",
+                        icon: "iconEdit",
+                        description: "aboutSlideRichDesc",
+                        action: {
+                            label: "aboutOpenRepo",
+                            appearance: "outline",
+                            icon: "iconGithub",
+                            onClick: () => {
+                                openExternalLink(REPO_URL);
+                            },
                         },
                     },
                 ],

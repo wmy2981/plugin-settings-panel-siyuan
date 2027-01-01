@@ -64,6 +64,7 @@ import {
     type SettingsWindowMode,
 } from "../types";
 import {PanelActions} from "./actions";
+import {PanelCarousel} from "./carousel";
 import {
     createPanelClasses,
     DIALOG_SCOPE_ATTR,
@@ -258,6 +259,7 @@ export class SettingsPanel {
     private readonly collapse: PanelCollapse;
     private readonly segmented: PanelSegmented;
     private readonly wheel: PanelWheel;
+    private readonly carousel: PanelCarousel;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -298,8 +300,9 @@ export class SettingsPanel {
         this.collapse = new PanelCollapse(this, this.collapseStore);
         this.segmented = new PanelSegmented(this);
         this.wheel = new PanelWheel(this);
+        this.carousel = new PanelCarousel(this);
         this.renderer = new PanelRender(this, this.collapse);
-        this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented, this.wheel);
+        this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented, this.wheel, this.carousel);
     }
 
     // ------------------------------------------------------------ 公开状态与宿主能力
@@ -484,6 +487,13 @@ export class SettingsPanel {
         return this.renderer.wheelOptionsOf(field);
     }
 
+    carouselSlidesOf(
+        item: NormalizedSettingsItem,
+        field: Extract<SettingField, {kind: "carousel";}>,
+    ): {value: string; title?: string; description?: string; badge?: string;}[] {
+        return this.renderer.carouselSlidesOf(item, field);
+    }
+
     syncSegmentedValue(container: HTMLElement, value: string, animate: boolean): void {
         this.segmented.selectValue(container, value, animate);
     }
@@ -492,7 +502,15 @@ export class SettingsPanel {
         this.wheel.selectValue(container, value, animate);
     }
 
+    syncCarouselValue(container: HTMLElement, value: string): void {
+        this.carousel.selectValue(container, value, false);
+    }
+
     commitWheelValue(encodedKey: string, value: string): void {
+        this.edits.commitControl(encodedKey, value);
+    }
+
+    commitCarouselValue(encodedKey: string, value: string): void {
         this.edits.commitControl(encodedKey, value);
     }
 
@@ -998,6 +1016,7 @@ export class SettingsPanel {
         this.search.dispose();
         this.segmented.dispose();
         this.wheel.dispose();
+        this.carousel.dispose();
         this.pendingMessages = [];
 
         const setting = new Setting({
@@ -1020,6 +1039,7 @@ export class SettingsPanel {
                 this.search.dispose();
                 this.segmented.dispose();
         this.wheel.dispose();
+        this.carousel.dispose();
                 this.collapseUnsubscribe?.();
                 this.collapseUnsubscribe = undefined;
                 this.collapseModeUnsubscribe?.();
@@ -1197,6 +1217,7 @@ export class SettingsPanel {
         this.swipe.dispose();
         this.segmented.dispose();
         this.wheel.dispose();
+        this.carousel.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1293,6 +1314,7 @@ export class SettingsPanel {
         this.search.bind(panel);
         this.segmented.bind(panel);
         this.wheel.bind(panel);
+        this.carousel.bind(panel);
         this.applySearchAvailability();
         this.collapse.syncCollapseActionButtons();
         if (isMobileFrontend()) {
@@ -1347,6 +1369,7 @@ export class SettingsPanel {
             this.search.dispose();
             this.segmented.dispose();
         this.wheel.dispose();
+        this.carousel.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();

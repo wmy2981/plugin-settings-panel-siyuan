@@ -3,6 +3,7 @@
  */
 import {
     escapeHtml,
+    isSafeImageSrc,
     renderRichBlock,
     renderRichInline,
 } from "../core/rich-text";
@@ -638,6 +639,145 @@ export const colorRowHtml = (
     <span class="fn__space"></span>
     ${colorControlHtml(c, key, title, value, options)}
 </div>`;
+
+export interface RenderedCarouselSlide {
+    value: string;
+    title?: string;
+    description?: string;
+    badge?: string;
+    icon?: string;
+    iconSvg?: string;
+    image?: string;
+    imageAlt?: string;
+    actionHtml?: string;
+}
+
+export interface CarouselControlOptions {
+    selectable: boolean;
+    activeValue: string;
+    loop: boolean;
+    showArrows: boolean;
+    showIndicators: boolean;
+    autoplayMs?: number;
+    prevLabel: string;
+    nextLabel: string;
+    disabled?: boolean;
+    richText?: boolean;
+}
+
+export const carouselControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    slides: readonly RenderedCarouselSlide[],
+    options: CarouselControlOptions,
+): string => {
+    const escapedKey = escapeHtml(key);
+    const escapedLabel = escapeHtml(label);
+    const disabled = options.disabled === true;
+    const richText = options.richText !== false;
+    const matchedIndex = slides.findIndex((slide) => slide.value === options.activeValue);
+    const activeIndex = matchedIndex >= 0 ? matchedIndex : 0;
+    const slidesHtml = slides.map((slide, index) => {
+        const active = index === activeIndex;
+        const mediaHtml = slide.image && isSafeImageSrc(slide.image) ?
+            `<div class="${c.carouselMedia}"><img src="${escapeHtml(slide.image.trim())}" alt="${
+                escapeHtml(slide.imageAlt ?? slide.title ?? "")
+            }" loading="lazy"/></div>` :
+            "";
+        const iconHtml = slide.iconSvg ??
+            (slide.icon ?
+                `<svg class="${c.carouselIcon}" aria-hidden="true"><use xlink:href="#${
+                    escapeHtml(slide.icon)
+                }"></use></svg>` :
+                "");
+        const titleHtml = slide.title ? `<span class="${c.carouselTitle}">${escapeHtml(slide.title)}</span>` : "";
+        const badgeHtml = slide.badge ?
+            `<span class="b3-chip b3-chip--small ${active && options.selectable ? "b3-chip--primary " : ""}${c.carouselBadge}">${
+                escapeHtml(slide.badge)
+            }</span>` :
+            "";
+        const headerHtml = iconHtml || titleHtml || badgeHtml ?
+            `<div class="${c.carouselHeader}">${iconHtml}${titleHtml}${badgeHtml}</div>` :
+            "";
+        const bodyHtml = slide.description ?
+            `<div class="${c.carouselBody}${richText ? ` ${c.richText}` : ""}">${
+                renderRichBlock(slide.description, {
+                    format: richText ? "rich" : "plain",
+                    tableWrapperClass: c.richTable,
+                })
+            }</div>` :
+            "";
+        const actionHtml = slide.actionHtml ? `<div class="${c.carouselAction}">${slide.actionHtml}</div>` : "";
+        return `<div class="${c.carouselSlide}${active ? ` ${c.carouselSlideActive}` : ""}" data-psp-carousel-slide="${
+            escapeHtml(slide.value)
+        }" role="group" aria-roledescription="slide" aria-hidden="${active ? "false" : "true"}">${mediaHtml}<div class="${c.carouselContent}">${headerHtml}${bodyHtml}${actionHtml}</div></div>`;
+    }).join("");
+
+    const prevDisabled = disabled || slides.length <= 1 || (!options.loop && activeIndex <= 0);
+    const nextDisabled = disabled || slides.length <= 1 || (!options.loop && activeIndex >= slides.length - 1);
+    const arrowsHtml = options.showArrows && slides.length > 1 ?
+        `<button class="${c.carouselNav}" type="button" data-psp-carousel-nav="-1" aria-label="${
+            escapeHtml(options.prevLabel)
+        }" title="${escapeHtml(options.prevLabel)}"${prevDisabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconLeft"></use></svg></button><button class="${c.carouselNav}" type="button" data-psp-carousel-nav="1" aria-label="${
+            escapeHtml(options.nextLabel)
+        }" title="${escapeHtml(options.nextLabel)}"${nextDisabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconRight"></use></svg></button>` :
+        "";
+    const dotsHtml = options.showIndicators && slides.length > 1 ?
+        `<div class="${c.carouselDots}" role="tablist" aria-label="${escapedLabel}">${
+            slides.map((slide, index) => {
+                const active = index === activeIndex;
+                const dotLabel = slide.title || `${index + 1}`;
+                return `<button class="${c.carouselDot}${active ? ` ${c.carouselDotActive}` : ""}" type="button" role="tab" data-psp-carousel-dot="${index}" aria-selected="${
+                    active ? "true" : "false"
+                }" aria-label="${escapeHtml(dotLabel)}" title="${escapeHtml(dotLabel)}"${
+                    disabled ? " disabled" : ""
+                }></button>`;
+            }).join("")
+        }</div>` :
+        "";
+    const controlsHtml = arrowsHtml || dotsHtml ?
+        `<div class="${c.carouselControls}">${dotsHtml}<div style="display:inline-flex;align-items:center;gap:6px;">${arrowsHtml}</div></div>` :
+        "";
+    const autoplayAttr = !options.selectable && options.autoplayMs && options.autoplayMs >= 1000 ?
+        ` data-psp-carousel-autoplay="${Math.round(options.autoplayMs)}"` :
+        "";
+
+    return `<div class="${c.carousel}${options.selectable ? ` ${c.carouselSelectable}` : ""}" data-psp-carousel="${escapedKey}" data-psp-carousel-index="${activeIndex}" data-psp-carousel-loop="${
+        options.loop ? "1" : "0"
+    }" data-psp-carousel-selectable="${options.selectable ? "1" : "0"}"${autoplayAttr} role="region" aria-roledescription="carousel" aria-label="${escapedLabel}" tabindex="${
+        disabled ? "-1" : "0"
+    }"${disabled ? ' aria-disabled="true"' : ""}>
+    <div class="${c.carouselViewport}" data-psp-carousel-viewport="1">
+        <div class="${c.carouselTrack}" data-psp-carousel-track="1" style="transform:translateX(-${
+        activeIndex * 100
+    }%);">${slidesHtml}</div>
+    </div>
+    ${controlsHtml}
+</div>`;
+};
+
+export const carouselRowHtml = (
+    c: PanelClasses,
+    key: string,
+    slides: readonly RenderedCarouselSlide[],
+    options: CarouselControlOptions & {
+        title?: string;
+        description?: string;
+        isChild?: boolean;
+        className?: string;
+    },
+): string => {
+    const header = options.title || options.description ?
+        mainHtml(c, options.title ?? "", options.description, options.richText !== false) :
+        "";
+    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.carouselRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapeHtml(key)}">
+    ${header}
+    ${carouselControlHtml(c, key, options.title || key, slides, options)}
+</div>`;
+};
 
 export const selectRowHtml = (
     c: PanelClasses,

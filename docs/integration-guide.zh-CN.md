@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 15 种控件写法
+## 4. 条目模型与 16 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 15 种控件字段示例
+### 4.2 16 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -278,6 +278,17 @@ const allFields: SettingField[] = [
         default: "",
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
+    },
+    // 12. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型）
+    {
+        kind: "carousel",
+        key: "preset",
+        title: "风格预设",
+        default: "native",
+        slides: [
+            {value: "native", title: "思源原生", badge: "默认", description: "遵循 `--b3-*` 主题令牌。"},
+            {value: "minimal", title: "极简轻量", description: "适合**专注写作**场景。"},
+        ],
     },
     // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
     {

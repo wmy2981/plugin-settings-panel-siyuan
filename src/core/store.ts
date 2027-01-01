@@ -309,6 +309,11 @@ export const isColorClearable = (
     field: Pick<Extract<SettingField, {kind: "color";}>, "default" | "allowClear">,
 ): boolean => field.allowClear === true || (field.allowClear !== false && field.default.trim() === "");
 
+/** 判定轮播字段是否处于选择持久化模式。 */
+export const isCarouselSelectable = (
+    field: Pick<Extract<SettingField, {kind: "carousel";}>, "default" | "selectable">,
+): boolean => field.selectable === true || (field.selectable !== false && typeof field.default === "string");
+
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
     settings: readonly SettingField[],
@@ -320,6 +325,31 @@ export const normalizeConfig = (
 
     for (const field of settings) {
         if (field.kind === "button" || field.kind === "note") {
+            continue;
+        }
+        if (field.kind === "carousel") {
+            if (!isCarouselSelectable(field)) {
+                continue;
+            }
+            const fallback = field.default ?? field.slides?.[0]?.value ?? "";
+            const value = source[field.key];
+            if (typeof value === "undefined") {
+                result[field.key] = fallback;
+                continue;
+            }
+            if (
+                typeof value === "string" &&
+                (!field.slides || field.slidesProvider || field.slides.some((slide) => slide.value === value))
+            ) {
+                result[field.key] = value;
+            } else {
+                warn?.(
+                    `"${field.key}" should be one of ${(field.slides ?? []).map((s) => s.value).join("/")}, got ${
+                        JSON.stringify(value)
+                    }, falling back to default`,
+                );
+                result[field.key] = fallback;
+            }
             continue;
         }
         if (field.kind === "custom") {

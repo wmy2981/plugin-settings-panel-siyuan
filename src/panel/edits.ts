@@ -39,6 +39,7 @@ export interface PanelEditsHost {
     notifyChange(itemId: string, config: ItemConfig): void;
     syncSegmentedValue?(container: HTMLElement, value: string, animate: boolean): void;
     syncWheelValue?(container: HTMLElement, value: string, animate: boolean): void;
+    syncCarouselValue?(container: HTMLElement, value: string): void;
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
     formatDateValue?(itemId: string, key: string, value: string): string;
@@ -62,6 +63,7 @@ interface ItemControlGroup {
     wheels: ControlBinding<HTMLElement>[];
     dates: ControlBinding<HTMLElement>[];
     colors: ControlBinding<HTMLElement>[];
+    carousels: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -513,7 +515,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], dates: [], colors: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], dates: [], colors: [], carousels: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -608,6 +610,16 @@ export class PanelEdits {
                 groupOf(id).colors.push({element: wrap, encoded, key});
             }
         });
+        root.querySelectorAll<HTMLElement>('[data-psp-carousel][data-psp-carousel-selectable="1"]').forEach((carousel) => {
+            const encoded = carousel.dataset.pspCarousel;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).carousels.push({element: carousel, encoded, key});
+            }
+        });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
             "[data-psp-number], [data-psp-text], [data-psp-textarea]",
         ).forEach((input) => {
@@ -697,6 +709,11 @@ export class PanelEdits {
             for (const {element, encoded, key} of group.colors) {
                 if (!this.dirtyControls.has(encoded)) {
                     this.syncColorDisplay(element, encoded, String(config[key] ?? ""));
+                }
+            }
+            for (const {element, encoded, key} of group.carousels) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.host.syncCarouselValue?.(element, String(config[key] ?? ""));
                 }
             }
             for (const {element, encoded, key} of group.inputs) {

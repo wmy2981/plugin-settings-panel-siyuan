@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 15 Field Kinds
+## 4. Item Models & All 16 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 15 Field Kinds
+### 4.2 Examples for All 16 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -278,6 +278,17 @@ const allFields: SettingField[] = [
         default: "",
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
+    },
+    // 12. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set)
+    {
+        kind: "carousel",
+        key: "preset",
+        title: "Style Preset",
+        default: "native",
+        slides: [
+            {value: "native", title: "Native", badge: "Default", description: "Matches SiYuan `--b3-*` tokens."},
+            {value: "minimal", title: "Minimal", description: "Low-chrome **focused** layout."},
+        ],
     },
     // 8. Action button (outline default / block + primary or pink + icon + dynamic label)
     {

@@ -493,4 +493,33 @@ describe("CollapseStateStore", () => {
         });
         expect(warnings.length).toBe(2);
     });
+
+    it("normalizes selectable carousel fields and skips display-only carousel fields", () => {
+        const settings: SettingField[] = [
+            {
+                kind: "carousel",
+                key: "showcase",
+                title: "Showcase",
+                slides: [{value: "s1", title: "Slide 1"}, {value: "s2", title: "Slide 2"}],
+            },
+            {
+                kind: "carousel",
+                key: "preset",
+                title: "Preset",
+                default: "minimal",
+                slides: [
+                    {value: "minimal", title: "Minimal"},
+                    {value: "glass", title: "Glass"},
+                ],
+            },
+        ];
+        const warnings: string[] = [];
+        expect(normalizeConfig(settings, {showcase: "s2", preset: "glass"}, (w) => warnings.push(w))).toEqual({
+            preset: "glass",
+        });
+        expect(normalizeConfig(settings, {preset: "unknown"}, (w) => warnings.push(w))).toEqual({
+            preset: "minimal",
+        });
+        expect(warnings.length).toBe(1);
+    });
 });

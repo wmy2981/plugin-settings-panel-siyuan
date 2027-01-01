@@ -231,6 +231,9 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.colorTrigger},
     ${R} .${c.colorClear},
     ${R} .${c.colorPreset},
+    ${R} .${c.carouselTrack},
+    ${R} .${c.carouselNav},
+    ${R} .${c.carouselDot},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -1604,6 +1607,186 @@ ${R} .${c.colorClear} svg {
 ${R}.${c.mobile} .${c.colorTrigger} {
     min-height: 36px;
 }
+${R} .${c.carouselRow} {
+    display: block;
+}
+${R} .config-items > .${c.carouselRow}::after {
+    top: 26px;
+}
+${R} .${c.carousel} {
+    width: 100%;
+    margin-top: 8px;
+    box-sizing: border-box;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    box-shadow: inset 0 0 0 1px var(--b3-border-color);
+    overflow: hidden;
+    outline: none;
+}
+${R} .${c.carouselRow} > .${c.carousel}:first-child {
+    margin-top: 0;
+}
+${R} .${c.carousel}:focus-visible:not([aria-disabled="true"]) {
+    box-shadow: inset 0 0 0 1px var(--b3-theme-primary), 0 0 0 1px var(--b3-theme-primary);
+}
+${R} .${c.carouselSelectable} {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b3-theme-primary) 45%, var(--b3-border-color));
+}
+${R} .config-item:not(.${c.unavailable}) .${c.carousel}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.carouselViewport} {
+    width: 100%;
+    overflow: hidden;
+    touch-action: pan-y;
+}
+${R} .${c.carouselTrack} {
+    display: flex;
+    width: 100%;
+    transition: transform .26s cubic-bezier(.22, 1, .36, 1);
+    will-change: transform;
+}
+${R} .${c.carouselSlide} {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+${R} .${c.carouselMedia} {
+    width: 100%;
+    max-height: 200px;
+    overflow: hidden;
+    background-color: var(--b3-theme-background);
+    border-bottom: 1px solid var(--b3-border-color);
+}
+${R} .${c.carouselMedia} > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 200px;
+    object-fit: cover;
+}
+${R} .${c.carouselContent} {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+${R} .${c.carouselHeader} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+${R} .${c.carouselIcon} {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    fill: currentColor;
+    color: var(--b3-theme-primary);
+}
+${R} .${c.carouselTitle} {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--b3-theme-on-background);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.carouselBadge} {
+    flex: 0 0 auto;
+    margin: 0;
+}
+${R} .${c.carouselBody} {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--b3-theme-on-surface);
+}
+${R} .${c.carouselAction} {
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+${R} .${c.carouselControls} {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--b3-border-color);
+    background-color: var(--b3-theme-background);
+}
+${R} .${c.carouselDots} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+${R} .${c.carouselDot} {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--b3-theme-surface-lighter);
+    cursor: pointer;
+    transition: width .2s ease, background-color .2s ease;
+}
+${R} .${c.carouselDotActive} {
+    width: 18px;
+    background-color: var(--b3-theme-primary);
+}
+${R} .${c.carouselDot}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 2px;
+}
+${R} .${c.carouselDot}:disabled {
+    cursor: default;
+}
+${R} .${c.carouselNav} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--b3-border-color);
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface);
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, opacity .15s ease;
+}
+@media (hover: hover) {
+    ${R} .${c.carouselNav}:hover:not(:disabled) {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.carouselNav}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -1px;
+}
+${R} .${c.carouselNav}:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+}
+${R} .${c.carouselNav} svg {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+}
+${R}.${c.mobile} .${c.carouselNav} {
+    width: 32px;
+    height: 32px;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -1680,7 +1863,8 @@ ${R} .config-items > .${c.customBlock}::after {
     .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after,
     .b3-dialog__body ${R} .config-items > .${c.segmentedBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.chipsBlock}::after,
-    .b3-dialog__body ${R} .config-items > .${c.wheelBlock}::after {
+    .b3-dialog__body ${R} .config-items > .${c.wheelBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.carouselRow}::after {
         top: 22px;
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},

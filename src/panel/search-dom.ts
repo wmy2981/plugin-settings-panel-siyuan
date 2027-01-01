@@ -75,6 +75,10 @@ export interface PanelSearchHost {
     segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): {value: string; label: string;}[];
     chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>): {value: string; label: string;}[];
     wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>): {value: string; label: string;}[];
+    carouselSlidesOf(
+        item: NormalizedSettingsItem,
+        field: Extract<SettingField, {kind: "carousel";}>,
+    ): {value: string; title?: string; description?: string; badge?: string;}[];
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string;
     setItemDomCollapsed(
         pane: HTMLElement,
@@ -358,7 +362,7 @@ export class PanelSearch {
                 return;
             }
             row.querySelectorAll<HTMLElement>(
-                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}, .${c.chipLabel}, .${c.wheelLabel}`,
+                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}, .${c.chipLabel}, .${c.wheelLabel}, .${c.carouselTitle}, .${c.carouselBody}`,
             ).forEach((target) => this.highlightText(target, keywords));
         });
         const group = pane.querySelector<HTMLElement>("[data-psp-search-group]");
@@ -487,6 +491,47 @@ export class PanelSearch {
                             fieldOf(this.host.actionLabel(field.searchText, item.id)) :
                             this.staticField(field.searchText),
                     );
+                }
+                return;
+            }
+            if (field.kind === "carousel") {
+                if (field.title) {
+                    fields.push(this.staticField(field.title));
+                }
+                if (field.description) {
+                    fields.push(this.richField(field.description));
+                }
+                if (field.slidesProvider) {
+                    for (const slide of this.host.carouselSlidesOf(item, field)) {
+                        if (slide.title) {
+                            fields.push(fieldOf(slide.title));
+                        }
+                        if (slide.badge) {
+                            fields.push(fieldOf(slide.badge));
+                        }
+                        if (slide.description) {
+                            fields.push(fieldOf(stripRichText(slide.description)));
+                        }
+                    }
+                } else {
+                    for (const slide of field.slides ?? []) {
+                        if (slide.title) {
+                            fields.push(this.staticField(slide.title));
+                        }
+                        if (slide.badge) {
+                            fields.push(this.staticField(slide.badge));
+                        }
+                        if (slide.description) {
+                            fields.push(this.richField(slide.description));
+                        }
+                        if (slide.action) {
+                            fields.push(
+                                typeof slide.action.label === "function" ?
+                                    fieldOf(this.host.actionLabel(slide.action.label, item.id)) :
+                                    this.staticField(slide.action.label),
+                            );
+                        }
+                    }
                 }
                 return;
             }

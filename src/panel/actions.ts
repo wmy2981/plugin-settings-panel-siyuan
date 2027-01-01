@@ -27,6 +27,7 @@ import type {
     SettingField,
     SettingsStoreAdapter,
 } from "../types";
+import type {PanelCarousel} from "./carousel";
 import type {PanelClasses} from "./classes";
 import type {PanelCollapse} from "./collapse-dom";
 import type {PanelEdits} from "./edits";
@@ -78,6 +79,7 @@ export class PanelActions {
         private readonly collapse: PanelCollapse,
         private readonly segmented: PanelSegmented,
         private readonly wheel: PanelWheel,
+        private readonly carousel: PanelCarousel,
     ) {
         this.clickGuard = new PendingClickGuard(host.reporter);
     }
@@ -319,6 +321,42 @@ export class PanelActions {
                 }
                 return;
             }
+            const carouselEl = target?.closest?.("[data-psp-carousel]") as HTMLElement | null | undefined;
+            if (carouselEl && scope.contains(carouselEl) && !target?.closest?.("input, textarea, select")) {
+                if (carouselEl.getAttribute("aria-disabled") === "true") {
+                    return;
+                }
+                const rtl = this.collapse.isRtlDirection(carouselEl);
+                const prevKey = rtl ? "ArrowRight" : "ArrowLeft";
+                const nextKey = rtl ? "ArrowLeft" : "ArrowRight";
+                if (event.key === nextKey) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.carousel.step(carouselEl, 1, true);
+                    return;
+                }
+                if (event.key === prevKey) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.carousel.step(carouselEl, -1, true);
+                    return;
+                }
+                if (event.key === "Home") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.carousel.goToIndex(carouselEl, 0, true);
+                    return;
+                }
+                if (event.key === "End") {
+                    const count = carouselEl.querySelectorAll("[data-psp-carousel-slide]").length;
+                    if (count > 0) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        this.carousel.goToIndex(carouselEl, count - 1, true);
+                    }
+                    return;
+                }
+            }
             const wheelContainer = target?.closest?.("[data-psp-wheel]") as HTMLElement | null | undefined;
             if (wheelContainer && scope.contains(wheelContainer)) {
                 if (wheelContainer.getAttribute("aria-disabled") === "true") {
@@ -542,6 +580,24 @@ export class PanelActions {
                 }
                 return;
             }
+            const carouselNav = target?.closest?.("[data-psp-carousel-nav]") as HTMLButtonElement | null | undefined;
+            if (carouselNav && scope.contains(carouselNav)) {
+                const container = carouselNav.closest<HTMLElement>("[data-psp-carousel]");
+                const delta = Number(carouselNav.dataset.pspCarouselNav);
+                if (container && !carouselNav.disabled && container.getAttribute("aria-disabled") !== "true" && Number.isFinite(delta)) {
+                    this.carousel.step(container, delta, true);
+                }
+                return;
+            }
+            const carouselDot = target?.closest?.("[data-psp-carousel-dot]") as HTMLButtonElement | null | undefined;
+            if (carouselDot && scope.contains(carouselDot)) {
+                const container = carouselDot.closest<HTMLElement>("[data-psp-carousel]");
+                const index = Number(carouselDot.dataset.pspCarouselDot);
+                if (container && !carouselDot.disabled && container.getAttribute("aria-disabled") !== "true" && Number.isFinite(index)) {
+                    this.carousel.goToIndex(container, index, true);
+                }
+                return;
+            }
             const colorPreset = target?.closest?.("[data-psp-color-preset]") as HTMLButtonElement | null | undefined;
             if (colorPreset && scope.contains(colorPreset)) {
                 const wrap = colorPreset.closest<HTMLElement>("[data-psp-color-wrap]");
@@ -591,7 +647,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-carousel]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -770,6 +826,17 @@ export class PanelActions {
                 const action = field.actions?.find((entry) => entry.key === key);
                 if (action) {
                     return action;
+                }
+            }
+            if (field.kind === "carousel") {
+                const prefix = `${field.key}::`;
+                if (key.startsWith(prefix)) {
+                    const slideVal = key.slice(prefix.length);
+                    const slides = field.slidesProvider ? field.slidesProvider() : (field.slides ?? []);
+                    const slide = slides.find((entry) => entry.value === slideVal);
+                    if (slide?.action) {
+                        return slide.action;
+                    }
                 }
             }
         }
