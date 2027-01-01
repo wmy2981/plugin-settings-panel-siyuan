@@ -287,9 +287,10 @@ export class PanelActions {
                 try {
                     await host.store.clearAll();
                     await this.collapse.store.clearAll();
-                } catch (error) {
+                    host.items.forEach((item) => this.edits.syncControls(item.id));
+                    this.collapse.syncAllCollapseStates();
+                } finally {
                     this.edits.unfreeze();
-                    throw error;
                 }
             },
             exportConfigs: async () => {
@@ -306,10 +307,11 @@ export class PanelActions {
                 this.edits.freeze();
                 try {
                     await this.edits.flushPending();
-                    return await host.store.importMany(config);
-                } catch (error) {
+                    const result = await host.store.importMany(config);
+                    result.applied.forEach((id) => this.edits.syncControls(id));
+                    return result;
+                } finally {
                     this.edits.unfreeze();
-                    throw error;
                 }
             },
             setAllCollapsed: (collapsed: boolean, excludeIds?: readonly string[]) =>

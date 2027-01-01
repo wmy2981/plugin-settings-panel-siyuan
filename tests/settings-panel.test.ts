@@ -1010,4 +1010,73 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("unfreezes and resyncs open panel controls after importConfigs and clearAllConfigs", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items: SettingsItemInput[] = [
+            ...createBaseItems(),
+            defineFieldItem({
+                id: "bulk-tools",
+                category: "appearance",
+                field: {
+                    kind: "button",
+                    key: "do-import",
+                    title: "导入",
+                    label: "导入",
+                    onClick: async (ctx) => {
+                        await ctx.importConfigs({"modal-blur": {enabled: true, radius: 14}});
+                    },
+                },
+            }),
+            defineFieldItem({
+                id: "bulk-clear",
+                category: "appearance",
+                field: {
+                    kind: "button",
+                    key: "do-clear",
+                    title: "清空",
+                    label: "清空",
+                    onClick: async (ctx) => {
+                        await ctx.clearAllConfigs();
+                    },
+                },
+            }),
+        ];
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        const blurSwitch = panel.root!.querySelector<HTMLInputElement>('[data-psp-switch="modal-blur::enabled"]')!;
+        const blurNum = panel.root!.querySelector<HTMLInputElement>('[data-psp-number="modal-blur::radius"]')!;
+        expect(blurSwitch.checked).toBe(false);
+
+        // 点击导入后，打开中的面板控件应立即同步且继续可编辑
+        panel.root!.querySelector<HTMLButtonElement>('[data-psp-button="bulk-tools::do-import"]')!.click();
+        await flushMicrotasks();
+        expect(blurSwitch.checked).toBe(true);
+        expect(blurNum.value).toBe("14");
+        expect(panel.isFrozen()).toBe(false);
+
+        // 点击清空后，打开中的面板控件应立即恢复默认值且继续可编辑
+        panel.root!.querySelector<HTMLButtonElement>('[data-psp-button="bulk-clear::do-clear"]')!.click();
+        await flushMicrotasks();
+        expect(blurSwitch.checked).toBe(false);
+        expect(blurNum.value).toBe("8");
+        expect(panel.isFrozen()).toBe(false);
+
+        // 清空后仍可正常通过面板修改配置
+        blurSwitch.checked = true;
+        blurSwitch.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("modal-blur").enabled).toBe(true);
+
+        panel.dispose();
+    });
 });
