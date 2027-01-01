@@ -5,6 +5,8 @@ import {
     vi,
 } from "vitest";
 import {
+    buildPanelCss,
+    createPanelClasses,
     createPanelSettingsItems,
     defineFieldItem,
     defineGroupItem,
@@ -675,5 +677,12 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(inputs.length).toBeGreaterThan(0);
         expect(inputs.every((el) => el.disabled)).toBe(true);
         expect(mockState.messages.some((m) => m.text.includes("只读"))).toBe(true);
+    });
+
+    it("reserves stable scrollbar gutter on desktop scrollable views to prevent collapse/expand shift", () => {
+        const classes = createPanelClasses();
+        const css = buildPanelCss(classes, "gutter-test");
+        expect(css).toContain("scrollbar-gutter: stable;");
+        expect(css).toContain("scrollbar-gutter: auto;");
     });
 });

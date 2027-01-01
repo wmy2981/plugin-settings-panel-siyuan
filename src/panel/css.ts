@@ -209,6 +209,7 @@ ${R} .${c.tabs} {
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-gutter: stable;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -295,7 +296,9 @@ ${R} > .${c.views} > .${c.panes} {
 ${R} > .${c.views} > .${c.panes} > .${c.view} {
     position: absolute;
     inset: 0;
-    overflow: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
     box-sizing: border-box;
     padding: 4px 24px 24px;
 }
@@ -312,6 +315,7 @@ ${R}.${c.mobile} > .${c.views} > .${c.panes} {
 ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
     position: static;
     overflow: visible;
+    scrollbar-gutter: auto;
     padding: 8px;
 }
 ${R}.${c.mobile}.${c.mobileNewTabBar}.${c.tabsLayout}:not(.${c.searchActive}) {
@@ -377,21 +381,25 @@ ${R}.${c.searchActive} > .${c.views} > .${c.panes},
 ${R}.${c.flatLayout} > .${c.views} > .${c.panes} {
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-gutter: stable;
 }
 ${R}.${c.searchActive} > .${c.views} > .${c.panes} > .${c.view},
 ${R}.${c.flatLayout} > .${c.views} > .${c.panes} > .${c.view} {
     position: static;
     overflow: visible;
+    scrollbar-gutter: auto;
     padding: 0 24px;
 }
 ${R}.${c.searchActive}.${c.mobile} > .${c.views} > .${c.panes},
 ${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} {
     overflow: visible;
+    scrollbar-gutter: auto;
 }
 ${R}.${c.searchActive}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view},
 ${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
     position: static;
     overflow: visible;
+    scrollbar-gutter: auto;
     padding: 0 8px;
 }
 ${R} .${c.group} {
