@@ -223,7 +223,7 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 8. 分段滑块（复刻思源集市/代码片段页签栏风格，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
+    // 8. 分段滑块（复刻思源集市/代码片段页签栏风格，整体高度 28px 对齐 .b3-select，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
     {
         kind: "segmented",
         key: "snippetType",
@@ -235,21 +235,21 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 9. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，支持 min/max 与图标）
+    // 9. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，高度 28px 对齐 .b3-select；min 默认 0 允许全取消，max 省略/undefined/Infinity 表示不限）
     {
         kind: "chips",
         key: "visibleOn",
         title: "生效场景",
-        description: "选择一个或多个生效场景",
+        description: "选择任意数量的生效场景",
         default: ["desktop"],
-        min: 1,
+        min: 0,
         options: [
             {value: "desktop", label: "桌面端", icon: "iconLayout"},
             {value: "mobile", label: "移动端", icon: "iconPhone"},
             {value: "dock", label: "停靠栏", icon: "iconDock"},
         ],
     },
-    // 10. 滚筒选择器（纵向滚动吸附滚轮，支持 visibleItems、itemHeight、鼠标滚轮与键盘方向键）
+    // 10. 滚筒选择器（纵向滚动吸附滚轮，默认单项高度 itemHeight: 28 对齐 .b3-select，支持 visibleItems、鼠标滚轮与键盘方向键）
     {
         kind: "wheel",
         key: "cadence",

@@ -223,7 +223,7 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 8. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, layout: "block" default or "row", optional icons)
+    // 8. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, 28px outer height matching .b3-select, layout: "block" default or "row", optional icons)
     {
         kind: "segmented",
         key: "snippetType",
@@ -235,21 +235,21 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 9. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, with min/max & icons)
+    // 9. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, 28px height matching .b3-select; min defaults to 0, omit max / pass undefined or Infinity for unlimited)
     {
         kind: "chips",
         key: "visibleOn",
         title: "Display Contexts",
-        description: "Select one or more active contexts",
+        description: "Select any number of active contexts",
         default: ["desktop"],
-        min: 1,
+        min: 0,
         options: [
             {value: "desktop", label: "Desktop", icon: "iconLayout"},
             {value: "mobile", label: "Mobile", icon: "iconPhone"},
             {value: "dock", label: "Side Dock", icon: "iconDock"},
         ],
     },
-    // 10. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight, mouse wheel & keyboard support)
+    // 10. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight defaulting to 28px matching .b3-select, mouse wheel & keyboard support)
     {
         kind: "wheel",
         key: "cadence",
