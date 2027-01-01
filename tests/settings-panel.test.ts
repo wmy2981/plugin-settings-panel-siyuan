@@ -2141,4 +2141,87 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("prevents carousel horizontal swipe from triggering mobile tab swipe, fires onSlideChange, and enforces native chip & mobile wheel CSS", async () => {
+        mockState.frontend = "mobile";
+        const {plugin} = createMemoryPlugin();
+        const slideChanges: {value: string; index: number;}[] = [];
+        const items: SettingsItemInput[] = [
+            defineFieldItem({
+                id: "mobile-carousel",
+                category: "appearance",
+                field: {
+                    kind: "carousel",
+                    key: "preset",
+                    title: "预设轮播",
+                    default: "one",
+                    slides: [
+                        {value: "one", title: "第一项"},
+                        {value: "two", title: "第二项"},
+                    ],
+                    onSlideChange: (value, index) => {
+                        slideChanges.push({value, index});
+                    },
+                },
+            }),
+            defineFieldItem({
+                id: "mobile-wheel",
+                category: "appearance",
+                field: {
+                    kind: "wheel",
+                    key: "pick",
+                    title: "滚筒",
+                    default: "a",
+                    options: [{value: "a", label: "A"}, {value: "b", label: "B"}],
+                },
+            }),
+            defineFieldItem({
+                id: "second-tab-item",
+                category: "editor",
+                field: {kind: "switch", key: "enabled", title: "开关", default: false},
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+
+        expect(panel.currentTab).toBe("appearance");
+        const carousel = panel.root!.querySelector<HTMLElement>('[data-psp-carousel="mobile-carousel::preset"]')!;
+        const viewport = carousel.querySelector<HTMLElement>("[data-psp-carousel-viewport]")!;
+
+        const makeTouch = (clientX: number, clientY: number) => ({clientX, clientY}) as Touch;
+        const startEv = new Event("touchstart", {bubbles: true, cancelable: true}) as unknown as TouchEvent;
+        Object.defineProperty(startEv, "touches", {value: [makeTouch(220, 100)]});
+        const moveEv = new Event("touchmove", {bubbles: true, cancelable: true}) as unknown as TouchEvent;
+        Object.defineProperty(moveEv, "touches", {value: [makeTouch(120, 102)]});
+        const endEv = new Event("touchend", {bubbles: true, cancelable: true}) as unknown as TouchEvent;
+        Object.defineProperty(endEv, "changedTouches", {value: [makeTouch(120, 102)]});
+
+        viewport.dispatchEvent(startEv);
+        viewport.dispatchEvent(moveEv);
+        viewport.dispatchEvent(endEv);
+        await flushMicrotasks();
+
+        // 轮播成功切到第二项并触发 onSlideChange，且父级页签未发生误切换
+        expect(panel.currentTab).toBe("appearance");
+        expect(carousel.dataset.pspCarouselIndex).toBe("1");
+        expect(store.get("mobile-carousel").preset).toBe("two");
+        expect(slideChanges).toEqual([{value: "two", index: 1}]);
+
+        // 检查注入样式：滚筒选中项无 font-weight 加粗，移动端滚筒占满 100%，芯片无额外边框
+        const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
+        expect(styleEl.textContent).not.toMatch(/wheel-option--active\s*\{[^}]*font-weight/);
+        expect(styleEl.textContent).toContain("flex: 1 1 100%");
+        expect(styleEl.textContent).toContain("background-color: var(--b3-list-hover)");
+
+        panel.dispose();
+    });
 });

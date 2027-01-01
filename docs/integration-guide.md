@@ -279,7 +279,7 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 12. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set)
+    // 12. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
@@ -289,6 +289,7 @@ const allFields: SettingField[] = [
             {value: "native", title: "Native", badge: "Default", description: "Matches SiYuan `--b3-*` tokens."},
             {value: "minimal", title: "Minimal", description: "Low-chrome **focused** layout."},
         ],
+        onSlideChange: (value, _index, ctx) => ctx.showMessage(`Selected: ${value}`),
     },
     // 8. Action button (outline default / block + primary or pink + icon + dynamic label)
     {

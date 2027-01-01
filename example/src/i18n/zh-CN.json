@@ -155,5 +155,6 @@
   "msgBadgeRenamed": "角标文本已更新。",
   "msgScopeAdded": "已新增动态作用域「{name}」并刷新面板。",
   "msgResetDone": "全部设置已重置为默认值。",
+  "msgCarouselSelected": "当前选中：{label}",
   "msgSaveError": "保存设置失败：{detail}"
 }

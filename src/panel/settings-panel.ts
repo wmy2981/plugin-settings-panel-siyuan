@@ -78,6 +78,7 @@ import {PanelEdits} from "./edits";
 import {PanelLayout} from "./layout";
 import {PanelRender} from "./render";
 import {
+    parseBindKey,
     refreshChildMarks,
     refreshLastRow,
     rowsByItem,
@@ -512,6 +513,22 @@ export class SettingsPanel {
 
     commitCarouselValue(encodedKey: string, value: string): void {
         this.edits.commitControl(encodedKey, value);
+    }
+
+    notifyCarouselSlideChange(encodedKey: string, value: string, index: number): void {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.itemsById.get(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "carousel";}> =>
+                entry.kind === "carousel" && entry.key === key,
+        );
+        const handler = field?.onSlideChange;
+        if (!handler) {
+            return;
+        }
+        this.reporter.guardSilent(`carousel.${itemId}.${key}.onSlideChange`, () =>
+            handler(value, index, this.actions.actionContext(itemId))
+        );
     }
 
     syncSegmentedLayout(): void {

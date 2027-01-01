@@ -155,5 +155,6 @@
   "msgBadgeRenamed": "Badge text updated.",
   "msgScopeAdded": "Added dynamic scope \"{name}\" and refreshed panel.",
   "msgResetDone": "All settings have been reset to defaults.",
+  "msgCarouselSelected": "Selected: {label}",
   "msgSaveError": "Failed to save setting: {detail}"
 }

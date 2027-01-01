@@ -102,7 +102,11 @@ const shouldIgnoreTouchTarget = (target: EventTarget | null, boundary: HTMLEleme
     if (!(target instanceof Element)) {
         return false;
     }
-    if (target.closest(`.${c.search}`) || target.closest(".layout-tab-bar")) {
+    if (
+        target.closest(`.${c.search}`) ||
+        target.closest(".layout-tab-bar") ||
+        target.closest("[data-psp-carousel]")
+    ) {
         return true;
     }
     const active = target.ownerDocument.activeElement;

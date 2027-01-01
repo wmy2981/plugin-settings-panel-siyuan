@@ -1250,22 +1250,22 @@ ${R} .${c.chip} {
     gap: 5px;
     margin: 0;
     padding: 4px 10px;
-    border: 1px solid var(--b3-border-color);
+    border: 0;
     border-radius: var(--b3-border-radius, 6px);
-    background-color: var(--b3-theme-surface);
-    color: var(--b3-theme-on-surface);
-    font: inherit;
-    font-size: 12px;
+    background-color: var(--b3-list-hover);
+    color: var(--b3-theme-on-background);
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 400;
     line-height: 18px;
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+    transition: var(--b3-color-transition), var(--b3-background-transition), box-shadow .15s ease;
 }
 @media (hover: hover) {
-    ${R} .${c.chip}:hover:not(:disabled):not(.${c.chipActive}) {
-        background-color: var(--b3-list-hover);
-        color: var(--b3-theme-on-background);
+    ${R} .${c.chip}:hover:not(:disabled) {
+        box-shadow: var(--b3-button-shadow);
     }
 }
 ${R} .${c.chip}:focus-visible {
@@ -1274,7 +1274,6 @@ ${R} .${c.chip}:focus-visible {
 }
 ${R} .${c.chip}.${c.chipActive} {
     background-color: var(--b3-theme-primary);
-    border-color: var(--b3-theme-primary);
     color: var(--b3-theme-on-primary);
 }
 ${R} .${c.chip}:disabled {
@@ -1288,25 +1287,27 @@ ${R} .${c.chipCheck} {
     align-items: center;
     justify-content: center;
     width: 0;
-    height: 13px;
+    height: 14px;
     margin-inline-end: -5px;
     overflow: hidden;
     opacity: 0;
     transition: width .15s ease, margin-inline-end .15s ease, opacity .15s ease;
 }
 ${R} .${c.chip}.${c.chipActive} > .${c.chipCheck} {
-    width: 13px;
+    width: 14px;
     margin-inline-end: 0;
     opacity: 1;
 }
 ${R} .${c.chipCheck} > svg {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
     flex: 0 0 auto;
+    margin: 0;
 }
-${R} .${c.chipIcon} {
-    width: 13px;
-    height: 13px;
+${R} .${c.chip} > svg.${c.chipIcon} {
+    width: 14px;
+    height: 14px;
+    margin: 0;
     flex: 0 0 auto;
     fill: currentColor;
 }
@@ -1315,7 +1316,7 @@ ${R} .${c.chipLabel} {
 }
 ${R}.${c.mobile} .${c.chip} {
     padding: 6px 12px;
-    min-height: 32px;
+    min-height: 30px;
 }
 ${R} .${c.wheel} {
     position: relative;
@@ -1401,13 +1402,27 @@ ${R} .${c.wheelOption}:disabled {
 }
 ${R} .${c.wheelOptionActive} {
     color: var(--b3-theme-on-background);
-    font-weight: 600;
     opacity: 1;
 }
 ${R} .${c.wheelLabel} {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+${R}.${c.mobile} .${c.wheelRow}:not(.${c.wheelBlock}) {
+    flex-wrap: wrap;
+}
+${R}.${c.mobile} .${c.wheelRow}:not(.${c.wheelBlock}) > .config-item__main {
+    flex: 1 1 100%;
+}
+${R}.${c.mobile} .${c.wheelRow}:not(.${c.wheelBlock}) > .fn__space {
+    display: none;
+}
+${R}.${c.mobile} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel} {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 6px;
 }
 ${R} .${c.date} {
     position: relative;
@@ -1871,7 +1886,9 @@ ${R} .config-items > .${c.customBlock}::after {
     .b3-dialog__body ${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips},
     .b3-dialog__body ${R} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel},
     .b3-dialog__body ${R} .${c.colorRow} > .${c.color} {
+        flex: 1 1 100%;
         width: 100%;
+        max-width: 100%;
         justify-content: flex-start;
         margin-top: 6px;
     }

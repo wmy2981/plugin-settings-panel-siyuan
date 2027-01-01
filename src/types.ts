@@ -594,6 +594,8 @@ export type SettingField =
         showIndicators?: boolean;
         /** 自动轮播间隔毫秒数（`>= 1000` 生效，仅展示模式启用，自动遵守减少动态效果设置并在悬停/聚焦时暂停）。 */
         autoplayMs?: number;
+        /** 卡片通过用户操作切换后的回调（展示模式与选择模式均支持）。 */
+        onSlideChange?: (value: string, index: number, context: PanelActionContext) => void;
         className?: string;
     }
     | {

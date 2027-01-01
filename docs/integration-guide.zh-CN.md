@@ -279,7 +279,7 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 12. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型）
+    // 12. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -289,6 +289,7 @@ const allFields: SettingField[] = [
             {value: "native", title: "思源原生", badge: "默认", description: "遵循 `--b3-*` 主题令牌。"},
             {value: "minimal", title: "极简轻量", description: "适合**专注写作**场景。"},
         ],
+        onSlideChange: (value, _index, ctx) => ctx.showMessage(`当前选中：${value}`),
     },
     // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
     {

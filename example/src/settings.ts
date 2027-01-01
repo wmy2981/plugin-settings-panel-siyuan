@@ -486,7 +486,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             },
         }),
 
-        // 4e. 独立顶层行：选择型卡片轮播（kind: "carousel"，切换即持久化预设风格）
+        // 4e. 独立顶层行：选择型卡片轮播（kind: "carousel"，切换即持久化预设风格并弹出 toast 提示当前选中）
         defineFieldItem({
             id: "badge-style-preset",
             category: "general",
@@ -519,6 +519,12 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                         description: "carouselPresetVividDesc",
                     },
                 ],
+                onSlideChange: (value, _index, ctx) => {
+                    const labelKey = value === "minimal" ?
+                        "carouselPresetMinimalTitle" :
+                        (value === "vivid" ? "carouselPresetVividTitle" : "carouselPresetNativeTitle");
+                    ctx.showMessage(formatText(ctx.i18n("msgCarouselSelected"), {label: ctx.i18n(labelKey)}));
+                },
             },
         }),
 
@@ -785,6 +791,12 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                         },
                     },
                 ],
+                onSlideChange: (value, _index, ctx) => {
+                    const labelKey = value === "apis" ?
+                        "aboutSlideApiTitle" :
+                        (value === "rich-text" ? "aboutSlideRichTitle" : "aboutSlideNativeTitle");
+                    ctx.showMessage(formatText(ctx.i18n("msgCarouselSelected"), {label: ctx.i18n(labelKey)}));
+                },
             },
         }),
     ];
