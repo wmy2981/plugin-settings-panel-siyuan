@@ -701,6 +701,13 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain("transform: scale(0.7);");
     });
 
+    it("gives mobile stepper +/- buttons a wider proportional width with safe inline fallback", () => {
+        const classes = createPanelClasses();
+        const css = buildPanelCss(classes, "mobile-stepper-test");
+        expect(css).toContain("flex: 0 0 clamp(36px, 24%, 72px);");
+        expect(css).toContain("min-width: 36px;");
+    });
+
     it("keeps mobile search collapsible on short tabs and preserves tucked scroll on tab switch", async () => {
         mockState.frontend = "mobile";
         const {plugin} = createMemoryPlugin();

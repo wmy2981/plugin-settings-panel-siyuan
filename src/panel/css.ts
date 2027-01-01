@@ -1210,8 +1210,9 @@ ${R} .${c.stepperBtn} {
     transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R}.${c.mobile} .${c.stepperBtn} {
-    flex-basis: 28px;
-    width: 28px;
+    flex: 0 0 clamp(36px, 24%, 72px);
+    width: auto;
+    min-width: 36px;
 }
 ${R} .${c.stepperBtn}:first-child {
     border-inline-end: 1px solid var(--b3-border-color);
