@@ -1254,6 +1254,7 @@ ${R} .${c.chip} {
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-list-hover);
     color: var(--b3-theme-on-background);
+    box-shadow: none;
     font-family: inherit;
     font-size: .8125rem;
     font-weight: 400;
@@ -1261,11 +1262,18 @@ ${R} .${c.chip} {
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: var(--b3-color-transition), var(--b3-background-transition), box-shadow .15s ease;
+    transition: var(--b3-color-transition), var(--b3-background-transition), opacity .15s ease;
 }
 @media (hover: hover) {
     ${R} .${c.chip}:hover:not(:disabled) {
-        box-shadow: var(--b3-button-shadow);
+        background-color: var(--b3-list-icon-hover);
+        opacity: .99;
+        box-shadow: none;
+    }
+    ${R} .${c.chip}.${c.chipActive}:hover:not(:disabled) {
+        background-color: var(--b3-theme-primary);
+        opacity: .9;
+        box-shadow: none;
     }
 }
 ${R} .${c.chip}:focus-visible {
@@ -1275,6 +1283,7 @@ ${R} .${c.chip}:focus-visible {
 ${R} .${c.chip}.${c.chipActive} {
     background-color: var(--b3-theme-primary);
     color: var(--b3-theme-on-primary);
+    opacity: 1;
 }
 ${R} .${c.chip}:disabled {
     cursor: default;

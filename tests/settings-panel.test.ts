@@ -1697,6 +1697,8 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const dockChip = container.querySelector<HTMLButtonElement>('[data-psp-chip-option="dock"]')!;
         expect(editorChip.classList.contains("b3-chip")).toBe(true);
         expect(editorChip.classList.contains("b3-chip--primary")).toBe(true);
+        expect(editorChip.classList.contains("b3-chip--hover")).toBe(false);
+        expect(editorChip.classList.contains("b3-chip--pointer")).toBe(true);
         expect(editorChip.getAttribute("aria-checked")).toBe("true");
 
         // 1. min: 1 约束：取消唯一已选项时保持选中
@@ -2231,6 +2233,8 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(styleEl.textContent).not.toMatch(/wheel-option--active\s*\{[^}]*font-weight/);
         expect(styleEl.textContent).toContain("flex: 1 1 100%");
         expect(styleEl.textContent).toContain("background-color: var(--b3-list-hover)");
+        expect(styleEl.textContent).toContain("background-color: var(--b3-list-icon-hover)");
+        expect(styleEl.textContent).not.toMatch(/chip:hover:not\(:disabled\)\s*\{[^}]*button-shadow/);
 
         panel.dispose();
     });

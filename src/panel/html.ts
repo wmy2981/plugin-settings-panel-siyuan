@@ -368,7 +368,7 @@ export const chipsControlHtml = (
                     escapeHtml(option.icon)
                 }"></use></svg>` :
                 "");
-        return `<button class="b3-chip b3-chip--middle b3-chip--hover ${c.chip}${
+        return `<button class="b3-chip b3-chip--middle b3-chip--pointer ${c.chip}${
             active ? ` b3-chip--primary ${c.chipActive}` : ""
         }" type="button" role="checkbox" data-psp-chip-option="${escapeHtml(option.value)}" aria-checked="${
             active ? "true" : "false"
