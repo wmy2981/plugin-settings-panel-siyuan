@@ -71,7 +71,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                 layout: "tabs",
                 windowMode: "follow",
                 mobileNewTabBar: true,
-                showUnavailable: false,
+                showUnavailable: true,
                 disableTextSelection: false,
             },
         });
