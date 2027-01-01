@@ -1075,7 +1075,7 @@ export const actionButtonHtml = (
             (options.tone === "pink" ? " b3-button--pink" : "")) :
         " b3-button--outline";
     const toneAttr = options.tone === "danger" ? ' data-psp-button-tone="danger"' : "";
-    const classes = `b3-button${modifier}${options.className ? ` ${options.className}` : ""}`;
+    const classes = `b3-button${modifier}${extraClass(options.className)}`;
     const disabled = options.disabled ? " disabled" : "";
     return `<button class="${classes}" type="button" data-psp-button="${escapeHtml(key)}"${toneAttr}${disabled}>${icon}${
         escapeHtml(label)
@@ -1094,9 +1094,9 @@ export const buttonRowHtml = (
         richText?: boolean;
     } = {},
 ): string => {
-    const button = options.appearance === "block" ?
-        actionButtonHtml(key, label, {...options, className: "fn__block"}) :
-        actionButtonHtml(key, label, {...options, className: "fn__flex-center fn__size200"});
+    const baseClass = options.appearance === "block" ? "fn__block" : "fn__flex-center fn__size200";
+    const mergedClass = options.className ? `${baseClass} ${options.className}` : baseClass;
+    const button = actionButtonHtml(key, label, {...options, className: mergedClass});
     const control = options.appearance === "block" ?
         `<div class="fn__flex-center fn__size200">${button}</div>` :
         button;
