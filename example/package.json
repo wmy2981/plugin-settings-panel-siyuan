@@ -1,6 +1,5 @@
 {
   "name": "plugin-settings-panel-example",
-  "version": "0.1.0",
   "private": true,
   "description": "Example SiYuan plugin demonstrating @wmy2981/plugin-settings-panel-siyuan",
   "type": "module",

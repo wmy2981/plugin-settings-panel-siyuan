@@ -17,7 +17,7 @@ import {
 import enLocale from "./i18n/en.json";
 import zhCNLocale from "./i18n/zh-CN.json";
 
-const PLUGIN_VERSION = "0.1.0";
+const PLUGIN_VERSION = __PLUGIN_VERSION__;
 const REPO_URL = "https://github.com/wmy2981/plugin-settings-panel-siyuan";
 
 const CATEGORIES: PanelCategory[] = [

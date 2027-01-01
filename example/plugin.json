@@ -2,7 +2,6 @@
   "name": "plugin-settings-panel-example",
   "author": "wmy2981",
   "url": "https://github.com/wmy2981/plugin-settings-panel-siyuan",
-  "version": "0.1.0",
   "minAppVersion": "3.9.1",
   "backends": [
     "all"
