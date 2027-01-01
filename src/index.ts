@@ -152,6 +152,7 @@ export {
     type PanelSearchOptions,
     type PanelStyleOptions,
     type PanelUnavailableOptions,
+    type SegmentedOption,
     type SettingField,
     type SettingOption,
     type SettingsFieldItem,

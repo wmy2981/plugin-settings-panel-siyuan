@@ -33,6 +33,8 @@ import {
     numberRowHtml,
     searchBoxHtml,
     searchGroupHtml,
+    segmentedControlHtml,
+    segmentedRowHtml,
     selectControlHtml,
     selectRowHtml,
     subtitleRowHtml,
@@ -46,6 +48,7 @@ import {
     textareaRowHtml,
     textRowHtml,
     unavailableReasonRowHtml,
+    type RenderedSegmentedOption,
     type RenderedTab,
 } from "./html";
 import {
@@ -430,6 +433,18 @@ export class PanelRender {
                     disabled,
                 ),
             } :
+            inlineField?.kind === "segmented" ?
+            {
+                key: bindKey(item.id, inlineField.key),
+                html: segmentedControlHtml(
+                    c,
+                    bindKey(item.id, inlineField.key),
+                    this.host.t(inlineField.title),
+                    this.segmentedOptionsOf(inlineField),
+                    String(config[inlineField.key] ?? inlineField.default),
+                    disabled,
+                ),
+            } :
             undefined;
 
         const childRows: string[] = [];
@@ -499,6 +514,16 @@ export class PanelRender {
         return raw.map((option) => ({value: option.value, label: this.host.t(option.label)}));
     }
 
+    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): RenderedSegmentedOption[] {
+        const raw = field.optionsProvider ? field.optionsProvider() : (field.options ?? []);
+        return raw.map((option) => ({
+            value: option.value,
+            label: this.host.t(option.label),
+            icon: option.icon,
+            iconSvg: option.iconSvg,
+        }));
+    }
+
     private fieldHtml(
         item: NormalizedSettingsItem,
         field: SettingField,
@@ -530,6 +555,21 @@ export class PanelRender {
                     disabled,
                     isChild,
                     field.className,
+                );
+            case "segmented":
+                return segmentedRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    this.segmentedOptionsOf(field),
+                    String(config[field.key] ?? field.default),
+                    {
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        layout: field.layout ?? "block",
+                        isChild,
+                        className: field.className,
+                    },
                 );
             case "note":
                 return noteRowHtml(

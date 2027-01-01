@@ -7,8 +7,8 @@ An example SiYuan Note plugin demonstrating how to build a real plugin using [`@
 ## What This Example Demonstrates
 
 - **Workspace Package Integration**: Links `@wmy2981/plugin-settings-panel-siyuan` via `workspace:*` (after building the root package) and bundles it into a CommonJS `index.js` while keeping `siyuan` external.
-- **All 8 Field Kinds & Both Item Models**:
-  - Grouped items (`defineGroupItem`) with `inlineControl: "auto"` (switch on header), `inlineControl: "mode"` / `"density"` (select on header + `isEnabled`), and `inlineControl: "none"` (action rows).
+- **All 9 Field Kinds & Both Item Models**:
+  - Grouped items (`defineGroupItem`) with `inlineControl: "auto"` (switch on header), `inlineControl: "mode"` (select on header + `isEnabled`), `inlineControl: "density"` (inline `segmented` row slider on header), full-width child `segmented` control (`layout: "block"`), and `inlineControl: "none"` (action rows).
   - Custom controls (`kind: "custom"`): both an inline row accent color swatch + picker (`layout: "row"`, with `normalize`, `searchText`, `update`, and `destroy`) and a full-row live badge preview card (`layout: "block"`).
   - Standalone top-level rows (`defineFieldItem`) with dynamic `optionsProvider` (updated live via `panel.refresh()`), plugin-owned verbose logging toggle (`PanelLogger`), and a rich `note` block with placeholders, short link labels, and `openExternalLink`.
 - **Deep Style Customization & Lifecycle Hooks**:

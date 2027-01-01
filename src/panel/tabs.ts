@@ -52,6 +52,7 @@ export interface PanelTabsHost {
     visibleItems(category: string): NormalizedSettingsItem[];
     unavailableItems(category: string): NormalizedSettingsItem[];
     refilterSearch(): void;
+    syncSegmentedLayout?(): void;
     cancelSwipe?(): void;
     notifyTabChange?(tabId: string, previousTabId: string | undefined): void;
 }
@@ -264,6 +265,7 @@ export class PanelTabs {
             this.clearEnterAnimation();
         }
         this.revealTab(id, options);
+        this.host.syncSegmentedLayout?.();
     }
 
     commitSwipeTab(id: string): void {
@@ -281,6 +283,7 @@ export class PanelTabs {
             this.host.notifyTabChange?.(id, previousId);
         }
         this.revealTab(id, {smooth: true, center: true});
+        this.host.syncSegmentedLayout?.();
     }
 
     private applyTabFocus(root: HTMLElement, id: string): void {

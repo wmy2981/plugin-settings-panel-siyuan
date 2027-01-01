@@ -40,6 +40,7 @@ export interface PanelCollapseHost {
     isFrozen(): boolean;
     isSearchActive(): boolean;
     isCurrentGeneration(generation: number): boolean;
+    syncSegmentedLayout?(): void;
 }
 
 export class PanelCollapse {
@@ -219,6 +220,9 @@ export class PanelCollapse {
         const shouldAnimate = animate && this.host.collapseAnimate && !this.prefersReducedMotion(pane.ownerDocument);
         if (!shouldAnimate) {
             children.forEach((child) => child.classList.toggle(c.collapsedChild, collapsed));
+            if (!collapsed) {
+                this.host.syncSegmentedLayout?.();
+            }
             return;
         }
 
@@ -299,6 +303,7 @@ export class PanelCollapse {
         }
 
         children.forEach((child) => child.classList.remove(c.collapsedChild));
+        this.host.syncSegmentedLayout?.();
         const heights = targetChildren.map((child) => child.offsetHeight);
         if (heights.every((height) => height <= 0)) {
             return;

@@ -158,9 +158,11 @@ export function renderLiveBadgePreview(
             ctx.actionContext.i18n("pluginTitle");
         const opacity = Math.min(100, Math.max(20, typeof cfg.opacity === "number" ? cfg.opacity : 90));
         const accent = normalizeAccentColor(cfg.accentColor);
-        const positionKey = cfg.position === "top-right" ?
-            "badgePositionTopRight" :
-            (cfg.position === "bottom-left" ? "badgePositionBottomLeft" : "badgePositionBottomRight");
+        const positionKey = cfg.position === "top-left" ?
+            "badgePositionTopLeft" :
+            (cfg.position === "top-right" ?
+                "badgePositionTopRight" :
+                (cfg.position === "bottom-left" ? "badgePositionBottomLeft" : "badgePositionBottomRight"));
         const statusText = ctx.actionContext.i18n(enabled ? "previewStatusOn" : "previewStatusOff");
 
         meta.textContent = `${statusText} · ${ctx.actionContext.i18n(positionKey)} · ${opacity}%`;

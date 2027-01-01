@@ -167,19 +167,19 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 8 Field Kinds
+## 4. Item Models & All 9 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
 1. **Grouped Item (`defineGroupItem` / `kind: "group"`)**:
-   - `inlineControl: "auto"` (default): Automatically promotes a `switch` with `key === "enabled"` to the right side of the header row; if absent and `isEnabled` is provided, promotes the first `select` instead; all remaining fields render as collapsible indented child rows with tree guide lines.
+   - `inlineControl: "auto"` (default): Automatically promotes a `switch` with `key === "enabled"` to the right side of the header row; if absent and `isEnabled` is provided, promotes the first `select` or inline `segmented` (`layout: "row"`) instead; all remaining fields render as collapsible indented child rows with tree guide lines.
    - `inlineControl: "none"`: Renders all fields as child rows; the header row shows only title and description.
-   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch` or `select` field onto the header row.
+   - `inlineControl: "<fieldKey>"`: Promotes the specified `switch`, `select`, or `segmented` field onto the header row.
    - `category` accepts an array (e.g. `category: ["appearance", "editor"]`) to render the same item across multiple tabs while sharing state and duplicate-click guards.
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 8 Field Kinds
+### 4.2 Examples for All 9 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -199,7 +199,19 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 6. Action button (outline default / block + primary or pink + icon + dynamic label)
+    // 6. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, layout: "block" default or "row", optional icons)
+    {
+        kind: "segmented",
+        key: "snippetType",
+        title: "Snippet Type",
+        description: "Smooth sliding indicator with keyboard navigation",
+        default: "css",
+        options: [
+            {value: "css", label: "CSS", icon: "iconCode"},
+            {value: "js", label: "JS"},
+        ],
+    },
+    // 7. Action button (outline default / block + primary or pink + icon + dynamic label)
     {
         kind: "button",
         key: "export",
@@ -212,7 +224,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 7. Read-only note block (supports \n paragraphs, {var} placeholders, auto http(s) links, short labels, and paired actions)
+    // 8. Read-only note block (supports \n paragraphs, {var} placeholders, auto http(s) links, short labels, and paired actions)
     {
         kind: "note",
         key: "about",
@@ -230,7 +242,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 8. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    // 9. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
     {
         kind: "custom",
         key: "accentColor",

@@ -10,6 +10,8 @@ import {
     describeMismatch,
     MultiFileConfigStore,
     normalizeConfig,
+    normalizeItem,
+    resolveInlineField,
     sameConfig,
     SingleFileConfigStore,
     type SettingsItemInput,
@@ -32,6 +34,16 @@ const sampleItems: SettingsItemInput[] = [
                 options: [
                     {value: "soft", label: "Soft"},
                     {value: "hard", label: "Hard"},
+                ],
+            },
+            {
+                kind: "segmented",
+                key: "preset",
+                title: "Preset",
+                default: "css",
+                options: [
+                    {value: "css", label: "CSS"},
+                    {value: "js", label: "JS"},
                 ],
             },
             {kind: "text", key: "selector", title: "Selector", default: ""},
@@ -58,6 +70,7 @@ describe("config normalization helpers", () => {
                 enabled: "yes",
                 radius: 99,
                 mode: "unknown",
+                preset: "invalid",
                 selector: 123,
                 notes: "ok",
                 reset: "ignored",
@@ -69,17 +82,70 @@ describe("config normalization helpers", () => {
             enabled: false,
             radius: 30,
             mode: "soft",
+            preset: "css",
             selector: "",
             notes: "ok",
         });
-        expect(warnings.length).toBe(3);
+        expect(warnings.length).toBe(4);
         expect(defaultConfig(settings)).toEqual({
             enabled: false,
             radius: 8,
             mode: "soft",
+            preset: "css",
             selector: "",
             notes: "",
         });
+    });
+
+    it("resolves inlineControl for segmented fields (explicit key or auto row layout)", () => {
+        const blockAuto = normalizeItem({
+            id: "seg-block",
+            title: "Block",
+            isEnabled: (cfg) => cfg.tab !== "off",
+            settings: [
+                {
+                    kind: "segmented",
+                    key: "tab",
+                    title: "Tab",
+                    default: "off",
+                    options: [{value: "off", label: "Off"}, {value: "on", label: "On"}],
+                },
+            ],
+        });
+        expect(resolveInlineField(blockAuto)).toBeUndefined();
+
+        const rowAuto = normalizeItem({
+            id: "seg-row",
+            title: "Row",
+            isEnabled: (cfg) => cfg.tab !== "off",
+            settings: [
+                {
+                    kind: "segmented",
+                    key: "tab",
+                    title: "Tab",
+                    layout: "row",
+                    default: "off",
+                    options: [{value: "off", label: "Off"}, {value: "on", label: "On"}],
+                },
+            ],
+        });
+        expect(resolveInlineField(rowAuto)?.key).toBe("tab");
+
+        const explicit = normalizeItem({
+            id: "seg-explicit",
+            title: "Explicit",
+            inlineControl: "tab",
+            settings: [
+                {
+                    kind: "segmented",
+                    key: "tab",
+                    title: "Tab",
+                    default: "css",
+                    options: [{value: "css", label: "CSS"}, {value: "js", label: "JS"}],
+                },
+            ],
+        });
+        expect(resolveInlineField(explicit)?.key).toBe("tab");
     });
 
     it("compares configs and describes read-back mismatches", () => {
@@ -106,6 +172,7 @@ describe("SingleFileConfigStore", () => {
             enabled: true,
             radius: 12,
             mode: "soft",
+            preset: "css",
             selector: "",
             notes: "",
         });

@@ -25,6 +25,7 @@ import type {PanelClasses} from "./classes";
 import type {PanelCollapse} from "./collapse-dom";
 import type {PanelEdits} from "./edits";
 import {parseBindKey} from "./rows";
+import type {PanelSegmented} from "./segmented";
 
 export interface PanelActionsHost {
     readonly root: HTMLElement | undefined;
@@ -62,6 +63,7 @@ export class PanelActions {
         private readonly host: PanelActionsHost,
         private readonly edits: PanelEdits,
         private readonly collapse: PanelCollapse,
+        private readonly segmented: PanelSegmented,
     ) {
         this.clickGuard = new PendingClickGuard(host.reporter);
     }
@@ -102,10 +104,57 @@ export class PanelActions {
             }
         });
         scope.addEventListener("keydown", (event) => {
-            if (event.isComposing || !this.collapse.store.isEnabled()) {
+            if (event.isComposing) {
                 return;
             }
             const target = event.target as Element | null;
+            const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
+                | HTMLButtonElement
+                | null
+                | undefined;
+            if (segmentedOption && scope.contains(segmentedOption)) {
+                const container = segmentedOption.closest<HTMLElement>("[data-psp-segmented]");
+                if (!container || container.getAttribute("aria-disabled") === "true" || segmentedOption.disabled) {
+                    return;
+                }
+                const enabledOptions = [
+                    ...container.querySelectorAll<HTMLButtonElement>("[data-psp-segmented-option]"),
+                ].filter((option) => !option.disabled);
+                const currentIndex = enabledOptions.indexOf(segmentedOption);
+                if (currentIndex < 0 || enabledOptions.length === 0) {
+                    return;
+                }
+                const rtl = this.collapse.isRtlDirection(container);
+                const prevKey = rtl ? "ArrowRight" : "ArrowLeft";
+                const nextKey = rtl ? "ArrowLeft" : "ArrowRight";
+                let nextIndex = -1;
+                if (event.key === nextKey || event.key === "ArrowDown") {
+                    nextIndex = (currentIndex + 1) % enabledOptions.length;
+                } else if (event.key === prevKey || event.key === "ArrowUp") {
+                    nextIndex = (currentIndex - 1 + enabledOptions.length) % enabledOptions.length;
+                } else if (event.key === "Home") {
+                    nextIndex = 0;
+                } else if (event.key === "End") {
+                    nextIndex = enabledOptions.length - 1;
+                }
+                if (nextIndex < 0) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                const targetOption = enabledOptions[nextIndex];
+                targetOption.focus();
+                const encoded = container.dataset.pspSegmented;
+                const nextValue = targetOption.dataset.pspSegmentedOption;
+                if (encoded && nextValue !== undefined && targetOption.getAttribute("aria-checked") !== "true") {
+                    this.segmented.selectValue(container, nextValue, true);
+                    this.edits.commitControl(encoded, nextValue);
+                }
+                return;
+            }
+            if (!this.collapse.store.isEnabled()) {
+                return;
+            }
             const collapseButton = target?.closest?.("[data-psp-collapse-toggle]") as
                 | HTMLButtonElement
                 | null
@@ -133,6 +182,22 @@ export class PanelActions {
         });
         scope.addEventListener("click", (event) => {
             const target = event.target as Element | null;
+            const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
+                | HTMLButtonElement
+                | null
+                | undefined;
+            if (segmentedOption && scope.contains(segmentedOption)) {
+                const container = segmentedOption.closest<HTMLElement>("[data-psp-segmented]");
+                if (container && container.getAttribute("aria-disabled") !== "true" && !segmentedOption.disabled) {
+                    const encoded = container.dataset.pspSegmented;
+                    const value = segmentedOption.dataset.pspSegmentedOption;
+                    if (encoded && value !== undefined && segmentedOption.getAttribute("aria-checked") !== "true") {
+                        this.segmented.selectValue(container, value, true);
+                        this.edits.commitControl(encoded, value);
+                    }
+                }
+                return;
+            }
             const collapseButton = target?.closest?.("[data-psp-collapse-toggle]") as
                 | HTMLButtonElement
                 | null
@@ -155,7 +220,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-segmented]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {

@@ -33,6 +33,8 @@ ${R} {
     --psp-child-guide-offset: 20px;
     --psp-control-width: 200px;
     --psp-collapse-duration: .2s;
+    --psp-segmented-duration: .22s;
+    --psp-segmented-min-height: var(--b3-ui-tab-min-height, 29px);
     --psp-row-hover-bg: color-mix(in srgb, var(--b3-list-hover) 35%, transparent);
     --psp-row-active-bg: color-mix(in srgb, var(--b3-list-hover) 65%, transparent);
     --psp-hit-bg: var(--b3-theme-primary-lightest);
@@ -217,6 +219,8 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R}.${c.mobile} > .layout-tab-bar > .${c.tabBarArrow}.${c.tabBarArrowVisible},
     ${R} .${c.collapseBtn},
     ${R} .${c.collapseBtn} svg,
+    ${R} .${c.segmentedTrack}.${c.segmentedAnimated} > .${c.segmentedThumb},
+    ${R} .${c.segmentedItem},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -668,6 +672,134 @@ ${R} .${c.textarea} {
 ${R} .config-items > .${c.textareaRow}::after {
     top: 26px;
 }
+${R} .${c.segmented} {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 4px;
+    border-radius: calc(var(--b3-border-radius, 6px) + 2px);
+    background-color: var(--b3-theme-background);
+    box-shadow: 0 0 0 1px var(--b3-theme-background-light) inset;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-width: none;
+}
+${R} .${c.segmented}::-webkit-scrollbar {
+    display: none;
+}
+${R} .${c.segmentedBlock} > .${c.segmented} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
+${R} .config-item.${c.sub} > .${c.segmented} {
+    flex: 0 1 auto;
+    align-self: center;
+}
+${R} .config-items > .${c.segmentedBlock}::after {
+    top: 26px;
+}
+${R} .${c.segmentedTrack} {
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(max-content, 1fr);
+    align-items: stretch;
+    gap: 4px;
+    flex: 1 0 auto;
+    min-width: 100%;
+}
+${R} .${c.segmentedThumb} {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    box-sizing: border-box;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface-light);
+    box-shadow: 0 0 0 1px var(--b3-border-color) inset;
+    opacity: 0;
+    will-change: transform, width;
+}
+${R} .${c.segmentedTrack}[data-psp-thumb-ready="1"] > .${c.segmentedThumb} {
+    opacity: 1;
+}
+${R} .${c.segmentedTrack}.${c.segmentedAnimated} > .${c.segmentedThumb} {
+    transition: transform var(--psp-segmented-duration, .22s) cubic-bezier(.22, 1, .36, 1),
+        width var(--psp-segmented-duration, .22s) cubic-bezier(.22, 1, .36, 1),
+        height var(--psp-segmented-duration, .22s) cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.segmentedItem} {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: var(--psp-segmented-min-height, var(--b3-ui-tab-min-height, 29px));
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: transparent;
+    color: var(--b3-theme-on-surface);
+    font: inherit;
+    line-height: 22px;
+    text-align: center;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .15s ease, color .18s ease;
+}
+${R} .${c.segmentedItem}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+}
+@media (hover: hover) {
+    ${R} .${c.segmentedItem}:hover:not(.${c.segmentedItemActive}):not(:disabled) {
+        background-color: var(--b3-theme-surface);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.segmentedItem}:active:not(.${c.segmentedItemActive}):not(:disabled) {
+    background-color: var(--b3-theme-surface);
+    color: var(--b3-theme-on-background);
+}
+${R} .${c.segmentedItemActive} {
+    color: var(--b3-theme-on-background);
+}
+${R} .${c.segmentedTrack}:not([data-psp-thumb-ready="1"]) > .${c.segmentedItemActive} {
+    background-color: var(--b3-theme-surface-light);
+    box-shadow: 0 0 0 1px var(--b3-border-color) inset;
+}
+${R} .${c.segmentedItem}:disabled {
+    cursor: default;
+}
+${R} .config-item:not(.${c.unavailable}) .${c.segmented}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.segmentedIcon} {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    fill: currentColor;
+}
+${R} .${c.segmentedLabel} {
+    display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 ${R} .${c.customRow} > .${c.customSlot} {
     flex: 0 1 auto;
     min-width: 0;
@@ -741,8 +873,13 @@ ${R} .config-items > .${c.customBlock}::after {
     .b3-dialog__body ${R} .config-items > .${c.child}::after {
         width: 8px;
     }
-    .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after {
+    .b3-dialog__body ${R} .config-items > .${c.textareaRow}::after,
+    .b3-dialog__body ${R} .config-items > .${c.segmentedBlock}::after {
         top: 22px;
+    }
+    .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented} {
+        width: 100%;
+        margin-top: 6px;
     }
     .b3-dialog__body ${R} .${c.customRow}:not(.${c.customBlock}) > .${c.customSlot} {
         width: 100%;
@@ -760,6 +897,11 @@ ${R} .config-items > .${c.customBlock}::after {
         width: auto;
         min-width: 7rem;
         max-width: 55%;
+        margin-top: 0;
+    }
+    .b3-dialog__body ${R} .config-item.${c.sub} > .${c.segmented} {
+        flex: 0 1 auto;
+        max-width: 60%;
         margin-top: 0;
     }
     .b3-dialog__body ${R} .config-item > .fn__space {

@@ -24,6 +24,11 @@
     background: var(--b3-theme-primary);
 }
 
+.psp-example-badge--top-left {
+    top: 48px;
+    left: 16px;
+}
+
 .psp-example-badge--top-right {
     top: 48px;
     right: 16px;

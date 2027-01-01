@@ -251,7 +251,7 @@ export interface ExampleSettingsBundle {
     builtin: BuiltinPanelItemsBundle;
 }
 
-/** 构建示例插件的全部设置项（覆盖全部 8 种字段、自绘控件、样式变量定制、可用性约束与面板内置开关）。 */
+/** 构建示例插件的全部设置项（覆盖全部 9 种字段、分段滑块、自绘控件、样式变量定制、可用性约束与面板内置开关）。 */
 export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSettingsBundle {
     const builtin = createPanelSettingsItems({
         category: "panel",
@@ -276,7 +276,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
     });
 
     const items: SettingsItemInput[] = [
-        // 1. 分组条目（默认 inlineControl: "auto"，含 text / number / select / 自绘 custom 色板控件）
+        // 1. 分组条目（默认 inlineControl: "auto"，含 text / number / segmented(block) / 自绘 custom 色板控件）
         defineGroupItem({
             id: "quick-badge",
             category: "general",
@@ -305,14 +305,16 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     unit: "%",
                 },
                 {
-                    kind: "select",
+                    kind: "segmented",
                     key: "position",
                     title: "badgePositionTitle",
+                    description: "badgePositionDesc",
                     default: "bottom-right",
                     options: [
+                        {value: "top-left", label: "badgePositionTopLeft"},
                         {value: "top-right", label: "badgePositionTopRight"},
-                        {value: "bottom-right", label: "badgePositionBottomRight"},
                         {value: "bottom-left", label: "badgePositionBottomLeft"},
+                        {value: "bottom-right", label: "badgePositionBottomRight"},
                     ],
                 },
                 {
@@ -537,7 +539,7 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             ],
         }),
 
-        // 9. 面板样式定制演示（热更新 style.vars 与 style.className）
+        // 9. 面板样式定制演示（热更新 style.vars 与 style.className，主行内联 segmented 滑块）
         defineGroupItem({
             id: "panel-appearance",
             category: "panel",
@@ -548,10 +550,11 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
             isEnabled: (config) => config.density !== "comfortable" || Boolean(config.highlightAccent),
             settings: [
                 {
-                    kind: "select",
+                    kind: "segmented",
                     key: "density",
                     title: "panelDensityTitle",
                     description: "panelDensityDesc",
+                    layout: "row",
                     default: "comfortable",
                     options: [
                         {value: "comfortable", label: "panelDensityComfortable"},

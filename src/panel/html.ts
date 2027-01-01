@@ -252,6 +252,76 @@ export const switchRowHtml = (
     ${switchControlHtml(key, title, checked, disabled)}
 </label>`;
 
+export interface RenderedSegmentedOption {
+    value: string;
+    label: string;
+    icon?: string;
+    iconSvg?: string;
+}
+
+export const segmentedControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    options: readonly RenderedSegmentedOption[],
+    current: string,
+    disabled = false,
+): string => {
+    const hasMatch = options.some((option) => option.value === current);
+    const itemsHtml = options.map((option, index) => {
+        const active = option.value === current;
+        const focusable = !disabled && (active || (!hasMatch && index === 0));
+        const iconHtml = option.iconSvg ??
+            (option.icon ?
+                `<svg class="${c.segmentedIcon}" aria-hidden="true"><use xlink:href="#${
+                    escapeHtml(option.icon)
+                }"></use></svg>` :
+                "");
+        return `<button class="${c.segmentedItem}${active ? ` ${c.segmentedItemActive}` : ""}" type="button" role="radio" data-psp-segmented-option="${
+            escapeHtml(option.value)
+        }" aria-checked="${active ? "true" : "false"}" tabindex="${focusable ? "0" : "-1"}"${
+            disabled ? " disabled" : ""
+        }>${iconHtml}<span class="${c.segmentedLabel}">${escapeHtml(option.label)}</span></button>`;
+    }).join("");
+    return `<div class="${c.segmented}" data-psp-segmented="${escapeHtml(key)}" role="radiogroup" aria-label="${
+        escapeHtml(label)
+    }"${disabled ? ' aria-disabled="true"' : ""}><div class="${c.segmentedTrack}"><div class="${c.segmentedThumb}" aria-hidden="true"></div>${itemsHtml}</div></div>`;
+};
+
+export const segmentedRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: readonly RenderedSegmentedOption[],
+    current: string,
+    rowOptions: {
+        description?: string;
+        disabled?: boolean;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+    } = {},
+): string => {
+    const control = segmentedControlHtml(c, key, title, options, current, rowOptions.disabled);
+    const isChild = rowOptions.isChild !== false;
+    const extra = extraClass(rowOptions.className);
+    if ((rowOptions.layout ?? "block") === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.segmentedRow} ${c.segmentedBlock}${extra}" data-psp-row="${
+            escapeHtml(key)
+        }">
+    ${mainHtml(title, rowOptions.description)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.segmentedRow}${extra}" data-psp-row="${
+        escapeHtml(key)
+    }">
+    ${mainHtml(title, rowOptions.description)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
 export const selectRowHtml = (
     c: PanelClasses,
     key: string,

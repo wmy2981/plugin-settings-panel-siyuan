@@ -71,6 +71,7 @@ export interface PanelSearchHost {
     unavailableItemsAll(): NormalizedSettingsItem[];
     unavailableItems(category: string): NormalizedSettingsItem[];
     selectOptionsOf(field: Extract<SettingField, {kind: "select";}>): {value: string; label: string;}[];
+    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): {value: string; label: string;}[];
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string;
     setItemDomCollapsed(
         pane: HTMLElement,
@@ -83,6 +84,7 @@ export interface PanelSearchHost {
     readonly currentTab: string | undefined;
     applyUnavailableVisibility(): void;
     syncAllCollapseStates(): void;
+    syncSegmentedLayout?(): void;
     cancelSwipe?(): void;
 }
 
@@ -308,6 +310,7 @@ export class PanelSearch {
             }
         }
         root.querySelector<HTMLElement>(`.${c.searchEmpty}`)?.classList.toggle("fn__none", shown > 0);
+        this.host.syncSegmentedLayout?.();
     }
 
     quitSearch(): void {
@@ -341,6 +344,7 @@ export class PanelSearch {
         }
         this.host.applyUnavailableVisibility();
         this.host.syncAllCollapseStates();
+        this.host.syncSegmentedLayout?.();
         this.restoreScroll(root);
     }
 
@@ -351,7 +355,7 @@ export class PanelSearch {
                 return;
             }
             row.querySelectorAll<HTMLElement>(
-                `.config-item__main, .${c.noteBody}, .b3-button`,
+                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}`,
             ).forEach((target) => this.highlightText(target, keywords));
         });
         const group = pane.querySelector<HTMLElement>("[data-psp-search-group]");
@@ -490,6 +494,13 @@ export class PanelSearch {
             if (field.kind === "select") {
                 if (field.optionsProvider) {
                     fields.push(fieldOf(...this.host.selectOptionsOf(field).map((option) => option.label)));
+                } else {
+                    (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
+                }
+            }
+            if (field.kind === "segmented") {
+                if (field.optionsProvider) {
+                    fields.push(fieldOf(...this.host.segmentedOptionsOf(field).map((option) => option.label)));
                 } else {
                     (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
                 }

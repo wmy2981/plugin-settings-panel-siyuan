@@ -87,6 +87,7 @@ import {
     PanelSearch,
     type SearchShortcutsConfig,
 } from "./search-dom";
+import {PanelSegmented} from "./segmented";
 import {PanelSwipe} from "./swipe";
 import {PanelTabs} from "./tabs";
 
@@ -252,6 +253,7 @@ export class SettingsPanel {
     private readonly swipe: PanelSwipe;
     private readonly search: PanelSearch;
     private readonly collapse: PanelCollapse;
+    private readonly segmented: PanelSegmented;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -290,8 +292,9 @@ export class SettingsPanel {
         this.swipe = new PanelSwipe(this);
         this.search = new PanelSearch(this);
         this.collapse = new PanelCollapse(this, this.collapseStore);
+        this.segmented = new PanelSegmented(this);
         this.renderer = new PanelRender(this, this.collapse);
-        this.actions = new PanelActions(this, this.edits, this.collapse);
+        this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented);
     }
 
     // ------------------------------------------------------------ 公开状态与宿主能力
@@ -458,6 +461,18 @@ export class SettingsPanel {
 
     selectOptionsOf(field: Extract<SettingField, {kind: "select";}>): {value: string; label: string;}[] {
         return this.renderer.selectOptionsOf(field);
+    }
+
+    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): {value: string; label: string;}[] {
+        return this.renderer.segmentedOptionsOf(field);
+    }
+
+    syncSegmentedValue(container: HTMLElement, value: string, animate: boolean): void {
+        this.segmented.selectValue(container, value, animate);
+    }
+
+    syncSegmentedLayout(): void {
+        this.segmented.syncAll(false);
     }
 
     actionContext(itemId: string): PanelActionContext {
@@ -915,6 +930,7 @@ export class SettingsPanel {
         this.unavailableConfigsLoaded = false;
         this.swipe.dispose();
         this.search.dispose();
+        this.segmented.dispose();
         this.pendingMessages = [];
 
         const setting = new Setting({
@@ -935,6 +951,7 @@ export class SettingsPanel {
                 this.tabs.cancelRevealFrame();
                 this.tabs.unwatchTabBarEdges();
                 this.search.dispose();
+                this.segmented.dispose();
                 this.collapseUnsubscribe?.();
                 this.collapseUnsubscribe = undefined;
                 this.collapseModeUnsubscribe?.();
@@ -1110,6 +1127,7 @@ export class SettingsPanel {
         this.renderer.disposeCustomFields();
         this.close();
         this.swipe.dispose();
+        this.segmented.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1178,6 +1196,7 @@ export class SettingsPanel {
             }
             this.appliedDialogClasses = nextDialogClasses;
         }
+        this.segmented.syncAll(false);
     }
 
     private render(): void {
@@ -1202,6 +1221,7 @@ export class SettingsPanel {
         this.tabs.bindTabs(panel);
         this.swipe.bind(panel);
         this.search.bind(panel);
+        this.segmented.bind(panel);
         this.applySearchAvailability();
         this.collapse.syncCollapseActionButtons();
         if (isMobileFrontend()) {
@@ -1254,6 +1274,7 @@ export class SettingsPanel {
             }
             this.swipe.dispose();
             this.search.dispose();
+            this.segmented.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();
@@ -1285,6 +1306,7 @@ export class SettingsPanel {
                 pane.classList.add("fn__none");
             }
         });
+        this.segmented.syncAll(false);
     }
 
     private async loadUnavailableConfigs(generation: number): Promise<void> {

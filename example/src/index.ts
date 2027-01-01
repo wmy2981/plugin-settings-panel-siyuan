@@ -23,7 +23,7 @@ import {createExampleSettings, EXAMPLE_CATEGORIES} from "./settings";
 const TOP_BAR_ID = "psp-example-open-settings";
 const BADGE_ATTR = "data-psp-example-badge";
 
-type BadgePosition = "top-right" | "bottom-right" | "bottom-left";
+type BadgePosition = "top-left" | "top-right" | "bottom-right" | "bottom-left";
 
 export default class SettingsPanelExamplePlugin extends Plugin {
     private readonly logger = new PluginLogger();
@@ -255,7 +255,7 @@ export default class SettingsPanelExamplePlugin extends Plugin {
     }
 
     private normalizePosition(value: unknown): BadgePosition {
-        if (value === "top-right" || value === "bottom-left") {
+        if (value === "top-left" || value === "top-right" || value === "bottom-left") {
             return value;
         }
         return "bottom-right";

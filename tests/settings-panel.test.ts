@@ -1079,4 +1079,179 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
 
         panel.dispose();
     });
+
+    it("renders segmented control (block, row, inline header), animates thumb, handles keyboard/RTL/rollback/search/readonly", async () => {
+        const {plugin} = createMemoryPlugin();
+        const onChange = vi.fn();
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "snippet-bar",
+                category: "appearance",
+                title: "代码片段切换",
+                inlineControl: "density",
+                isEnabled: (cfg) => cfg.density !== "compact",
+                settings: [
+                    {
+                        kind: "segmented",
+                        key: "density",
+                        title: "密度",
+                        layout: "row",
+                        default: "compact",
+                        options: [
+                            {value: "compact", label: "紧凑"},
+                            {value: "comfortable", label: "舒适"},
+                            {value: "spacious", label: "宽松"},
+                        ],
+                    },
+                    {
+                        kind: "segmented",
+                        key: "lang",
+                        title: "语言页签",
+                        description: "复用思源代码片段页签样式",
+                        default: "css",
+                        options: [
+                            {value: "css", label: "CSS", icon: "iconCode"},
+                            {value: "js", label: "JS"},
+                        ],
+                    },
+                ],
+            }),
+            defineFieldItem({
+                id: "bazaar-tab",
+                category: "editor",
+                field: {
+                    kind: "segmented",
+                    key: "section",
+                    title: "集市分类",
+                    default: "downloaded",
+                    optionsProvider: () => [
+                        {value: "downloaded", label: "已下载"},
+                        {value: "plugin", label: "插件"},
+                        {value: "theme", label: "主题"},
+                    ],
+                },
+            }),
+        ];
+
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            collapse: {mode: "collapsed", animate: false, persist: false},
+            onChange,
+        });
+        panel.open();
+
+        // 验证注入的样式包含滑块规则与 prefers-reduced-motion 关闭过渡
+        const styleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`);
+        expect(styleEl?.textContent).toContain("--psp-segmented-duration");
+        expect(styleEl?.textContent).toContain("siyuan-settings-panel__segmented-thumb");
+        expect(styleEl?.textContent).toContain("siyuan-settings-panel__segmented--animated");
+        expect(styleEl?.textContent).toContain("-webkit-tap-highlight-color: transparent;");
+
+        // 1. 主行内联 segmented 渲染在分组主行，且初始子行处于折叠态
+        const densityGroup = panel.root!.querySelector<HTMLElement>('[data-psp-segmented="snippet-bar::density"]')!;
+        expect(densityGroup.getAttribute("role")).toBe("radiogroup");
+        expect(densityGroup.closest(".siyuan-settings-panel__sub")).not.toBeNull();
+        const langRow = panel.root!.querySelector<HTMLElement>('[data-psp-row="snippet-bar::lang"]')!;
+        expect(langRow.classList.contains("siyuan-settings-panel__segmented-block")).toBe(true);
+        expect(langRow.classList.contains("siyuan-settings-panel__child--collapsed")).toBe(true);
+
+        // 模拟真实布局尺寸以验证滑块定位与切换动画类名
+        const densityTrack = densityGroup.querySelector<HTMLElement>(".siyuan-settings-panel__segmented-track")!;
+        const densityThumb = densityGroup.querySelector<HTMLElement>(".siyuan-settings-panel__segmented-thumb")!;
+        const densityBtns = [
+            ...densityGroup.querySelectorAll<HTMLButtonElement>("[data-psp-segmented-option]"),
+        ];
+        densityBtns.forEach((btn, idx) => {
+            Object.defineProperty(btn, "offsetLeft", {configurable: true, value: idx * 80});
+            Object.defineProperty(btn, "offsetTop", {configurable: true, value: 0});
+            Object.defineProperty(btn, "offsetWidth", {configurable: true, value: 76});
+            Object.defineProperty(btn, "offsetHeight", {configurable: true, value: 29});
+        });
+
+        // 首次同步定位（通过样式更新触发无动画定位）
+        panel.updateConfig({style: {vars: {"--psp-segmented-duration": ".22s"}}});
+        expect(densityTrack.dataset.pspThumbReady).toBe("1");
+        expect(densityTrack.classList.contains("siyuan-settings-panel__segmented--animated")).toBe(false);
+        expect(densityThumb.style.transform).toMatch(/^translate3d\(0px, 0px, 0(px)?\)$/);
+        expect(densityThumb.style.width).toBe("76px");
+
+        // 点击切换至「舒适」：触发平滑滑块动画、提交配置、且因 isEnabled 由 false->true 自动展开子行
+        densityBtns[1].click();
+        await flushMicrotasks();
+        expect(densityTrack.classList.contains("siyuan-settings-panel__segmented--animated")).toBe(true);
+        expect(densityThumb.style.transform).toMatch(/^translate3d\(80px, 0px, 0(px)?\)$/);
+        expect(densityBtns[1].getAttribute("aria-checked")).toBe("true");
+        expect(densityBtns[0].getAttribute("aria-checked")).toBe("false");
+        expect(store.get("snippet-bar").density).toBe("comfortable");
+        expect(onChange).toHaveBeenCalledWith("snippet-bar", expect.objectContaining({density: "comfortable"}));
+        expect(langRow.classList.contains("siyuan-settings-panel__child--collapsed")).toBe(false);
+
+        // 2. 键盘方向键、Home/End 与 RTL 导航
+        densityBtns[1].focus();
+        densityBtns[1].dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("snippet-bar").density).toBe("spacious");
+        expect(densityThumb.style.transform).toMatch(/^translate3d\(160px, 0px, 0(px)?\)$/);
+
+        densityBtns[2].dispatchEvent(new KeyboardEvent("keydown", {key: "Home", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("snippet-bar").density).toBe("compact");
+
+        densityBtns[0].dispatchEvent(new KeyboardEvent("keydown", {key: "End", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("snippet-bar").density).toBe("spacious");
+
+        // RTL 模式下 ArrowLeft 向下一项循环（spacious -> compact）
+        document.documentElement.setAttribute("dir", "rtl");
+        densityBtns[2].dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowLeft", bubbles: true}));
+        await flushMicrotasks();
+        expect(store.get("snippet-bar").density).toBe("compact");
+        document.documentElement.removeAttribute("dir");
+
+        // 3. 写盘失败时自动回滚选中态
+        const patchSpy = vi.spyOn(store, "patch").mockRejectedValueOnce(new Error("disk full"));
+        const langGroup = panel.root!.querySelector<HTMLElement>('[data-psp-segmented="snippet-bar::lang"]')!;
+        const langBtns = [...langGroup.querySelectorAll<HTMLButtonElement>("[data-psp-segmented-option]")];
+        expect(langBtns[0].querySelector("svg use")?.getAttribute("xlink:href")).toBe("#iconCode");
+        langBtns[1].click();
+        await flushMicrotasks();
+        expect(store.get("snippet-bar").lang).toBe("css");
+        expect(langBtns[0].getAttribute("aria-checked")).toBe("true");
+        expect(langBtns[1].getAttribute("aria-checked")).toBe("false");
+        patchSpy.mockRestore();
+
+        // 4. 全局搜索可命中动态 optionsProvider 的分段滑块选项并高亮标签文本
+        const searchInput = panel.root!.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        searchInput.value = "主题";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        const bazaarRow = panel.root!.querySelector<HTMLElement>('[data-psp-row="bazaar-tab::section"]')!;
+        expect(bazaarRow.classList.contains("fn__none")).toBe(false);
+        expect(bazaarRow.querySelector("mark.siyuan-settings-panel__hit")?.textContent).toBe("主题");
+
+        panel.dispose();
+
+        // 5. 只读模式下禁用全部选项且忽略点击
+        window.siyuan.config!.readonly = true;
+        const readonlyPanel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        readonlyPanel.open();
+        const roGroup = readonlyPanel.root!.querySelector<HTMLElement>('[data-psp-segmented="snippet-bar::lang"]')!;
+        const roBtns = [...roGroup.querySelectorAll<HTMLButtonElement>("[data-psp-segmented-option]")];
+        expect(roGroup.getAttribute("aria-disabled")).toBe("true");
+        expect(roBtns.every((btn) => btn.disabled)).toBe(true);
+        roBtns[1].click();
+        await flushMicrotasks();
+        expect(store.get("snippet-bar").lang).toBe("css");
+        readonlyPanel.dispose();
+    });
 });

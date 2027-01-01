@@ -27,6 +27,7 @@ export interface PanelEditsHost {
     isItemCollapsedInDom(itemId: string): boolean;
     setItemCollapse(itemId: string, collapsed: boolean): void;
     notifyChange(itemId: string, config: ItemConfig): void;
+    syncSegmentedValue?(container: HTMLElement, value: string, animate: boolean): void;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
@@ -39,6 +40,7 @@ interface ControlBinding<T extends HTMLElement> {
 interface ItemControlGroup {
     switches: ControlBinding<HTMLInputElement>[];
     selects: ControlBinding<HTMLSelectElement>[];
+    segmenteds: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -250,7 +252,7 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], inputs: []};
+                group = {switches: [], selects: [], segmenteds: [], inputs: []};
                 map.set(itemId, group);
             }
             return group;
@@ -273,6 +275,16 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).selects.push({element: select, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-segmented]").forEach((segmented) => {
+            const encoded = segmented.dataset.pspSegmented;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).segmenteds.push({element: segmented, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -313,6 +325,11 @@ export class PanelEdits {
                     if (element.value !== next) {
                         element.value = next;
                     }
+                }
+            }
+            for (const {element, encoded, key} of group.segmenteds) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.host.syncSegmentedValue?.(element, String(config[key] ?? ""), true);
                 }
             }
             for (const {element, encoded, key} of group.inputs) {

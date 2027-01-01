@@ -33,6 +33,14 @@ export interface SettingOption {
     label: string;
 }
 
+/** 分段滑块选项。label 支持纯文本或 i18n key，可选附带图标。 */
+export interface SegmentedOption extends SettingOption {
+    /** 思源内置 SVG symbol 名（如 `iconSettings`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+}
+
 /** 分级日志器接口。 */
 export interface PanelLogger {
     info(message: string, detail?: unknown): void;
@@ -99,6 +107,16 @@ export interface PanelClasses {
     readonly noteActions: string;
     readonly textareaRow: string;
     readonly textarea: string;
+    readonly segmentedRow: string;
+    readonly segmentedBlock: string;
+    readonly segmented: string;
+    readonly segmentedTrack: string;
+    readonly segmentedThumb: string;
+    readonly segmentedAnimated: string;
+    readonly segmentedItem: string;
+    readonly segmentedItemActive: string;
+    readonly segmentedIcon: string;
+    readonly segmentedLabel: string;
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
@@ -238,7 +256,7 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 8 种设置字段类型（含自绘控件 `custom`）。 */
+/** 面板支持的 9 种设置字段类型（含分段滑块 `segmented` 与自绘控件 `custom`）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -287,6 +305,22 @@ export type SettingField =
         default: string;
         options?: SettingOption[];
         optionsProvider?: () => SettingOption[];
+        className?: string;
+    }
+    | {
+        kind: "segmented";
+        key: string;
+        title: string;
+        description?: string;
+        default: string;
+        options?: SegmentedOption[];
+        optionsProvider?: () => SegmentedOption[];
+        /**
+         * 渲染布局：
+         * - `"block"`（默认）：标题与说明下方整行铺开（复刻思源集市/代码片段页签栏风格）；
+         * - `"row"`：标题右侧行内展示（窄屏自动换行铺满）。
+         */
+        layout?: "row" | "block";
         className?: string;
     }
     | {
@@ -373,9 +407,9 @@ export interface SettingsGroupItem extends SettingsItemBase {
     isEnabled?: (config: ItemConfig) => boolean;
     /**
      * 主行内联控件策略：
-     * - `"auto"`（默认）：若存在 `key === "enabled"` 的 `switch` 则提至主行；否则若声明了 `isEnabled` 且存在 `select`，将首个 `select` 提至主行；
+     * - `"auto"`（默认）：若存在 `key === "enabled"` 的 `switch` 则提至主行；否则若声明了 `isEnabled` 且存在 `select` 或行内 `segmented`（`layout: "row"`），将首个匹配字段提至主行；
      * - `"none"`：不提任何控件到主行，所有字段均渲染为缩进子行；
-     * - 指定字段 `key`：将该 `switch` 或 `select` 字段提至主行。
+     * - 指定字段 `key`：将该 `switch`、`select` 或 `segmented` 字段提至主行。
      */
     inlineControl?: "auto" | "none" | string;
     /** 该条目下的所有设置字段。 */
