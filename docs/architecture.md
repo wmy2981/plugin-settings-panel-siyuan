@@ -11,7 +11,7 @@ flowchart TD
     Entry["src/index.ts (Public Exports)"] --> Panel["SettingsPanel (Main Orchestrator)"]
     Entry --> Builtin["createPanelSettingsItems (Preset Factory)"]
     Entry --> Stores["SingleFileConfigStore / MultiFileConfigStore"]
-    Entry --> Utils["Host Utilities (link / layer / window-bridge / message / dialog / click)"]
+    Entry --> Utils["Host Utilities (link / layer / window-bridge / message / dialog / click / rich-text)"]
 
     Panel --> Render["panel/render.ts"]
     Panel --> Actions["panel/actions.ts"]
@@ -21,11 +21,17 @@ flowchart TD
     Panel --> SearchDom["panel/search-dom.ts"]
     Panel --> CollapseDom["panel/collapse-dom.ts"]
     Panel --> Layout["panel/layout.ts"]
+    Panel --> Segmented["panel/segmented.ts"]
+    Panel --> Wheel["panel/wheel.ts"]
+    Panel --> Carousel["panel/carousel.ts"]
     Panel --> Css["panel/css.ts"]
 
     Render --> Html["panel/html.ts"]
     Render --> Rows["panel/rows.ts"]
+    Html --> RichText["core/rich-text.ts"]
+    Actions --> Pickers["core/pickers.ts"]
     SearchDom --> SearchCore["core/search.ts"]
+    SearchDom --> RichText
     CollapseDom --> CollapseStore["core/collapse-store.ts"]
     Panel --> Availability["core/availability.ts"]
     Availability --> Frontend["core/frontend.ts"]
@@ -92,7 +98,7 @@ sequenceDiagram
    - **Flat (`flat`)**: Hides tab navigation, keeps every category pane in document flow with category group headings, and shares scroll/padding rules with search results; switching back to `tabs` restores the last visited tab (`PanelTabs.lastTab`).
    - **No-Category Single Page**: When `categories` is empty—or when `hideSingleTab` is enabled and only 1 non-empty category remains—tab navigation and group headings are automatically hidden and all items render in a single list.
 2. **Two Item Rendering Forms**:
-   - **Grouped Item (`kind: "group"`)**: Renders a header row (`.__sub`) plus indented child rows (`.__child`). `inlineControl` controls inline `switch`/`select` placement on the header row; child rows draw tree guide lines (`├` / `└`) via `::before`/`::after`, with the last visible child marked `.__child--last` by `markLastChildRow` / `refreshChildMarks` to terminate as `└`.
+   - **Grouped Item (`kind: "group"`)**: Renders a header row (`.__sub`) plus indented child rows (`.__child`). `inlineControl` controls inline `switch`/`select`/`segmented`/`slider`/`stepper` placement on the header row; child rows draw tree guide lines (`├` / `└`) via `::before`/`::after`, with the last visible child marked `.__child--last` by `markLastChildRow` / `refreshChildMarks` to terminate as `└`.
    - **Standalone Top-Level Row (`kind: "field"`)**: Renders directly inside `.config-items` with no parent header row or child indentation; only when unavailable and grayed out does it append an indented reason row underneath.
 3. **No Footer Action Bar & Clean Last Divider**: The host `.b3-dialog__action` bar stays hidden with `fn__none`; the final visible row across flat lists dynamically receives `config-item--last-visible` via `markLastRow` / `refreshLastRow` to omit trailing borders.
 
@@ -101,8 +107,8 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Input["Control fires input / change"] --> Kind{Control Kind}
-    Kind -- "switch / select" --> Immediate["commitControl() commits immediately"]
-    Kind -- "text / number / textarea typing" --> Debounce["typeInput() queues debounced pending write"]
+    Kind -- "switch / select / segmented / chips / wheel / date / color / carousel" --> Immediate["commitControl() commits immediately"]
+    Kind -- "text / number / textarea / slider / stepper typing" --> Debounce["typeInput() queues debounced pending write"]
     Kind -- "blur change / close / relayout / export" --> Flush["commitInput() / flushPending()"]
     Debounce --> Flush
     Immediate --> Mark["markEdits() records dirtyControls sequence"]
@@ -139,6 +145,6 @@ Key Edge Protections:
 
 - Enabling `mobile.newTabBar` switches the mobile tab bar to content-sized tabs, wider edge-fade clearances, and left/right quick-scroll arrow buttons.
 - When `mobile.swipeToSwitch` is also enabled (default `true`) in tabs mode outside search, `PanelSwipe` listens to touch events on `.b3-dialog__content`:
-  1. Locks horizontal vs. vertical direction by displacement and slope, yielding naturally to vertical scrolling, focused text inputs, and horizontally scrollable child containers.
+  1. Locks horizontal vs. vertical direction by displacement and slope, yielding naturally to vertical scrolling, focused text inputs, carousels (`[data-psp-carousel]`), and horizontally scrollable child containers.
   2. Enters a dual-pane stage (`.__panes--swiping`) translating the current and adjacent panes in lockstep, temporarily setting `minHeight` to the taller pane so shorter panes do not clip mid-swipe, with rubber-band damping at the first/last tabs.
   3. Commits a tab switch or springs back based on distance ratio or flick velocity, then tears down the stage and aligns scroll position against the sticky search bar threshold to avoid jumpiness.

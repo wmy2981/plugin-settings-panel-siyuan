@@ -55,6 +55,7 @@ pnpm install
 ```text
 plugin-settings-panel-siyuan/
 ├── docs/                         # End-to-end development, architecture, and integration docs
+├── example/                      # Example SiYuan plugin workspace linked via workspace:*
 ├── src/
 │   ├── index.ts                  # Single public entry point (tree-shakeable)
 │   ├── types.ts                  # Public types and item normalization helpers
@@ -72,6 +73,8 @@ plugin-settings-panel-siyuan/
 │   │   ├── link.ts               # Safe external link opener (emits open-link first)
 │   │   ├── logger.ts             # Instance-scoped leveled logger
 │   │   ├── message.ts            # Cross-window toast routing & bridge
+│   │   ├── pickers.ts            # Native openDatePicker / openColorPicker bridge with legacy dialog fallback
+│   │   ├── rich-text.ts          # Safe display rich-text renderer, URL/image validators & escapeHtml
 │   │   ├── search.ts             # Pure global search engine (parsing, multi-locale match, safe highlight segments)
 │   │   ├── storage-io.ts         # Low-level petal storage I/O & bounded concurrency mapLimit
 │   │   ├── store.ts              # normalizeConfig + SingleFileConfigStore + MultiFileConfigStore
@@ -89,6 +92,8 @@ plugin-settings-panel-siyuan/
 │       ├── collapse-dom.ts       # Collapse height/opacity transitions, RTL arrow keys & state sync
 │       ├── search-dom.ts         # Search DOM visibility, safe <mark> highlights, shortcuts & scroll restore
 │       ├── segmented.ts          # Segmented slider DOM controller, smooth thumb positioning & ResizeObserver
+│       ├── wheel.ts              # Scroll-snap wheel drum picker controller, mouse wheel & keyboard navigation
+│       ├── carousel.ts           # Carousel card controller, swipe gesture, indicators & reduced-motion-safe autoplay
 │       ├── actions.ts            # Control event delegation & PanelActionContext assembly
 │       ├── render.ts             # Tabs / flat / single-page layout and grouped / top-level row rendering
 │       ├── settings-panel.ts     # Main SettingsPanel orchestrator & live hot-update APIs
@@ -98,13 +103,14 @@ plugin-settings-panel-siyuan/
     ├── setup.ts                  # Per-test reset (DOM, window.siyuan, open-panel cleanup)
     ├── store.test.ts             # Normalization, dual built-in stores, and collapse store tests
     ├── core-utils.test.ts        # Version, frontend, availability, search engine, 23 locales & utilities tests
+    ├── rich-text.test.ts         # Safe display rich-text rendering & XSS protection tests
     └── settings-panel.test.ts    # Full panel interaction, isolation, detached window & preset items tests
 ```
 
 ### Layering Rules
 
 1. `src/core/` **must never import** from `src/panel/`.
-2. Submodules under `src/panel/` (`layout.ts`, `edits.ts`, `tabs.ts`, `swipe.ts`, `collapse-dom.ts`, `search-dom.ts`, `actions.ts`, `render.ts`) should remain loosely coupled and interact with `SettingsPanel` only through narrow `Host` interfaces.
+2. Submodules under `src/panel/` (`layout.ts`, `edits.ts`, `tabs.ts`, `swipe.ts`, `collapse-dom.ts`, `search-dom.ts`, `segmented.ts`, `wheel.ts`, `carousel.ts`, `actions.ts`, `render.ts`) should remain loosely coupled and interact with `SettingsPanel` only through narrow `Host` interfaces.
 3. All public exports are consolidated in `src/index.ts`. Whenever exports change, verify the generated `.d.ts` output and update `README*` and `docs/integration-guide*.md`.
 
 ## 4. Coding & Runtime Guardrails
@@ -197,7 +203,7 @@ Verification checklist:
 1. Run `pnpm run build && pnpm pack` in this repo to generate `wmy2981-plugin-settings-panel-siyuan-<version>.tgz` (or use `pnpm link`).
 2. Install the tarball in the target SiYuan plugin repository:
    ```bash
-   pnpm add file:../plugin-settings-panel-siyuan/wmy2981-plugin-settings-panel-siyuan-0.1.0.tgz
+   pnpm add file:../plugin-settings-panel-siyuan/wmy2981-plugin-settings-panel-siyuan-<version>.tgz
    ```
 3. Run `pnpm run typecheck && pnpm run build` in the target plugin to verify its CJS bundle compiles cleanly while keeping `siyuan` external.
 4. If end-to-end runtime verification against a live SiYuan kernel is needed, always launch an **isolated kernel instance with a fresh temporary workspace directory and dedicated port**—never touch a personal/daily workspace.

@@ -11,7 +11,7 @@ flowchart TD
     Entry["src/index.ts（公开导出）"] --> Panel["SettingsPanel（主编排）"]
     Entry --> Builtin["createPanelSettingsItems（内置设置项工厂）"]
     Entry --> Stores["SingleFileConfigStore / MultiFileConfigStore"]
-    Entry --> Utils["配套宿主工具（link / layer / window-bridge / message / dialog / click）"]
+    Entry --> Utils["配套宿主工具（link / layer / window-bridge / message / dialog / click / rich-text）"]
 
     Panel --> Render["panel/render.ts"]
     Panel --> Actions["panel/actions.ts"]
@@ -21,11 +21,17 @@ flowchart TD
     Panel --> SearchDom["panel/search-dom.ts"]
     Panel --> CollapseDom["panel/collapse-dom.ts"]
     Panel --> Layout["panel/layout.ts"]
+    Panel --> Segmented["panel/segmented.ts"]
+    Panel --> Wheel["panel/wheel.ts"]
+    Panel --> Carousel["panel/carousel.ts"]
     Panel --> Css["panel/css.ts"]
 
     Render --> Html["panel/html.ts"]
     Render --> Rows["panel/rows.ts"]
+    Html --> RichText["core/rich-text.ts"]
+    Actions --> Pickers["core/pickers.ts"]
     SearchDom --> SearchCore["core/search.ts"]
+    SearchDom --> RichText
     CollapseDom --> CollapseStore["core/collapse-store.ts"]
     Panel --> Availability["core/availability.ts"]
     Availability --> Frontend["core/frontend.ts"]
@@ -92,7 +98,7 @@ sequenceDiagram
    - **扁平化（`flat`）**：不渲染页签导航，所有分类页签常驻文档流并展示分类分组标题，与搜索结果共用同一组滚动与内边距样式；切回多页签时自动回到切换前最后停留的分类（`PanelTabs.lastTab`）。
    - **无分类单页**：当 `categories` 为空，或开启 `hideSingleTab` 且仅剩 1 个有内容分类时，自动隐藏页签导航与分组标题，所有条目直接平铺展示。
 2. **两种条目渲染形态**：
-   - **分组型条目（`kind: "group"`）**：渲染主行（`.__sub`）+ 缩进子行（`.__child`）。通过 `inlineControl` 控制主行内联 `switch`/`select`；子行用伪元素 `::before`/`::after` 绘制树形引导线（├ / └），最后一个可见子行由 `markLastChildRow` / `refreshChildMarks` 标上 `.__child--last` 收尾成 └。
+   - **分组型条目（`kind: "group"`）**：渲染主行（`.__sub`）+ 缩进子行（`.__child`）。通过 `inlineControl` 控制主行内联 `switch`/`select`/`segmented`/`slider`/`stepper`；子行用伪元素 `::before`/`::after` 绘制树形引导线（├ / └），最后一个可见子行由 `markLastChildRow` / `refreshChildMarks` 标上 `.__child--last` 收尾成 └。
    - **独立顶层行（`kind: "field"`）**：不生成主行与缩进类，控件直接平铺在 `.config-items` 顶层；仅当条目不可用且开启灰显时，在其下方附加一条带缩进的原因子行。
 3. **无底栏与分割线收尾**：宿主的 `.b3-dialog__action` 始终以 `fn__none` 隐藏；跨条目平铺列表的最后一行由 `markLastRow` / `refreshLastRow` 动态维护 `config-item--last-visible` 以去掉多余底边。
 
@@ -101,8 +107,8 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Input["控件触发 input / change"] --> Kind{控件类型}
-    Kind -- "switch / select" --> Immediate["commitControl() 立即提交"]
-    Kind -- "text / number / textarea 输入中" --> Debounce["typeInput() 进入 pending 防抖队列"]
+    Kind -- "switch / select / segmented / chips / wheel / date / color / carousel" --> Immediate["commitControl() 立即提交"]
+    Kind -- "text / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 进入 pending 防抖队列"]
     Kind -- "失焦 change / 关面板 / 切布局 / 导出" --> Flush["commitInput() / flushPending()"]
     Debounce --> Flush
     Immediate --> Mark["markEdits() 记录 dirtyControls 序号"]
@@ -139,6 +145,6 @@ flowchart LR
 
 - 开启 `mobile.newTabBar` 后，移动端页签栏切换为内容自适应宽度、加宽边缘渐隐净空区并显示左右快捷滚动箭头。
 - 同时开启 `mobile.swipeToSwitch`（默认 `true`）且处于多页签非搜索态时，`PanelSwipe` 监听 `.b3-dialog__content` 触摸事件：
-  1. 按位移与斜率锁定横/纵方向，纵向滚动与聚焦态文本输入/横向可滚动子容器自动放行。
+  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
   2. 进入双页舞台（`.__panes--swiping`）同步平推当前页与相邻页，并按两页最大高度临时撑开 `minHeight` 避免短页滑向长页被裁断；首尾边界施加橡皮筋阻尼。
   3. 依据距离比例或轻拂速度判定提交切页或回弹，完成后关闭舞台并按顶部搜索框吸顶阈值对齐滚动位置，防止搜索框跳动。

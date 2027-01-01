@@ -34,8 +34,8 @@ src/
 ├── index.ts          # Single public entry point (keep sideEffects: false / tree-shakeable)
 ├── types.ts          # Public types & item normalization helpers
 ├── i18n/             # 23 built-in locales (locales.ts) & TextResolver (index.ts)
-├── core/             # DOM-free or lightweight host primitives (store, search, availability, version, frontend, message, etc.)
-└── panel/            # SettingsPanel orchestrator & UI submodules (render, actions, edits, tabs, swipe, collapse-dom, search-dom, layout, css, html, rows, classes, builtin-items)
+├── core/             # DOM-free or lightweight host primitives (store, search, rich-text, pickers, availability, version, frontend, message, etc.)
+└── panel/            # SettingsPanel orchestrator & UI submodules (settings-panel, render, actions, edits, tabs, swipe, collapse-dom, search-dom, layout, segmented, wheel, carousel, css, html, rows, classes, builtin-items)
 tests/
 ├── mocks/siyuan.ts   # SiYuan host mock & createMemoryPlugin()
 ├── setup.ts          # Per-test DOM / window.siyuan / open-panel cleanup

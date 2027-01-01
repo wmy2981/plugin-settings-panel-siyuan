@@ -55,6 +55,7 @@ pnpm install
 ```text
 plugin-settings-panel-siyuan/
 ├── docs/                         # 全流程开发、架构与接入文档
+├── example/                      # 示例思源插件工作区（通过 workspace:* 本地联调）
 ├── src/
 │   ├── index.ts                  # 唯一公开导出入口（树摇友好）
 │   ├── types.ts                  # 全部公开类型与条目归一化函数
@@ -72,6 +73,8 @@ plugin-settings-panel-siyuan/
 │   │   ├── link.ts               # 外链安全打开（先派发 open-link）
 │   │   ├── logger.ts             # 实例级分级日志器
 │   │   ├── message.ts            # 跨独立窗口 toast 路由与桥接
+│   │   ├── pickers.ts            # 原生 openDatePicker / openColorPicker 桥接与旧版弹窗降级
+│   │   ├── rich-text.ts          # 安全展示型富文本渲染、链接/图片协议校验与 escapeHtml
 │   │   ├── search.ts             # 全局搜索纯算法（解析、同字段多语匹配、安全高亮分段）
 │   │   ├── storage-io.ts         # 低层 petal 存储 IO 与并发限流 mapLimit
 │   │   ├── store.ts              # normalizeConfig + SingleFileConfigStore + MultiFileConfigStore
@@ -89,6 +92,8 @@ plugin-settings-panel-siyuan/
 │       ├── collapse-dom.ts       # 折叠 DOM 过渡动画、RTL 方向键与状态同步
 │       ├── search-dom.ts         # 搜索 DOM 显隐、安全 <mark> 高亮、快捷键与滚动恢复
 │       ├── segmented.ts          # 分段滑块 DOM 控制器、平滑滑块定位动画与尺寸监听
+│       ├── wheel.ts              # 滚筒选择器 DOM 控制器、滚动吸附、鼠标滚轮与键盘导航
+│       ├── carousel.ts           # 轮播卡片控制器、滑动手势、指示器与遵守减少动态效果的自动轮播
 │       ├── actions.ts            # 控件事件委托与 PanelActionContext 构造
 │       ├── render.ts             # 多页签/扁平化/无分类单页与分组/顶层行渲染
 │       ├── settings-panel.ts     # SettingsPanel 主编排类与热更新配置 API
@@ -98,13 +103,14 @@ plugin-settings-panel-siyuan/
     ├── setup.ts                  # 测试全局复位（DOM、window.siyuan、未关闭面板清理）
     ├── store.test.ts             # 归一化、双内置存储与折叠存储测试
     ├── core-utils.test.ts        # 版本、前端、可用性、搜索算法、23 语种与配套工具测试
+    ├── rich-text.test.ts         # 展示型富文本渲染与 XSS 安全防护测试
     └── settings-panel.test.ts    # 面板完整交互、隔离、独立窗口与内置预设项集成测试
 ```
 
 ### 分层铁律
 
 1. `src/core/` **不得反向依赖** `src/panel/`。
-2. `src/panel/` 各子模块（`layout.ts`、`edits.ts`、`tabs.ts`、`swipe.ts`、`collapse-dom.ts`、`search-dom.ts`、`actions.ts`、`render.ts`）之间尽量不互相强耦合，只通过窄 `Host` 接口访问 `SettingsPanel` 的能力。
+2. `src/panel/` 各子模块（`layout.ts`、`edits.ts`、`tabs.ts`、`swipe.ts`、`collapse-dom.ts`、`search-dom.ts`、`segmented.ts`、`wheel.ts`、`carousel.ts`、`actions.ts`、`render.ts`）之间尽量不互相强耦合，只通过窄 `Host` 接口访问 `SettingsPanel` 的能力。
 3. 公开 API 统一收口在 `src/index.ts`，调整导出时同步检查 `.d.ts` 生成结果与 `README*` / `docs/integration-guide*.md`。
 
 ## 4. 必须遵守的编码与运行时红线
@@ -197,7 +203,7 @@ pnpm pack --dry-run
 1. 在本仓库执行 `pnpm run build && pnpm pack`，生成 `wmy2981-plugin-settings-panel-siyuan-<version>.tgz`（或使用 `pnpm link`）。
 2. 在目标思源插件仓库中安装该本地 tarball：
    ```bash
-   pnpm add file:../plugin-settings-panel-siyuan/wmy2981-plugin-settings-panel-siyuan-0.1.0.tgz
+   pnpm add file:../plugin-settings-panel-siyuan/wmy2981-plugin-settings-panel-siyuan-<version>.tgz
    ```
 3. 运行目标插件的 `pnpm run typecheck && pnpm run build`，验证 CJS 插件产物能正常打包并保留 `siyuan` 为 external。
 4. 如需在真实思源内核上做端到端验证，务必使用**全新的临时工作空间目录与独立端口**启动隔离内核实例，绝不触碰日常工作空间数据。

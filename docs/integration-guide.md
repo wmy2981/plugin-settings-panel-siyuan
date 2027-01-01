@@ -13,7 +13,7 @@ pnpm add @wmy2981/plugin-settings-panel-siyuan
 ```
 
 - Peer dependency: `siyuan >= 1.3.1` (keep `siyuan` configured as external in your plugin bundler so it is provided by the SiYuan host at runtime).
-- Module formats: Ships ESM (`dist/index.js`), CJS (`dist/index.cjs`), and TypeScript declarations (`dist/index.d.ts`), ready to bundle into your plugin's `index.js` with Vite, esbuild, or Rollup.
+- Module formats: Ships ESM (`dist/index.js`), CJS (`dist/index.cjs`), and TypeScript declarations (`dist/index.d.ts` / `dist/index.d.cts`), ready to bundle into your plugin's `index.js` with Vite, esbuild, or Rollup.
 
 ### Enable Independent Settings Window Support (Optional, Recommended)
 
@@ -215,7 +215,7 @@ const allFields: SettingField[] = [
         step: 4,
         unit: "px",
     },
-    // 6. Select (static options or dynamic optionsProvider)
+    // 7. Select (static options or dynamic optionsProvider)
     {
         kind: "select",
         key: "notebook",
@@ -223,7 +223,7 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 7. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, layout: "block" default or "row", optional icons)
+    // 8. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, layout: "block" default or "row", optional icons)
     {
         kind: "segmented",
         key: "snippetType",
@@ -235,7 +235,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 8. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, with min/max & icons)
+    // 9. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, with min/max & icons)
     {
         kind: "chips",
         key: "visibleOn",
@@ -249,7 +249,7 @@ const allFields: SettingField[] = [
             {value: "dock", label: "Side Dock", icon: "iconDock"},
         ],
     },
-    // 9. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight, mouse wheel & keyboard support)
+    // 10. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight, mouse wheel & keyboard support)
     {
         kind: "wheel",
         key: "cadence",
@@ -262,7 +262,7 @@ const allFields: SettingField[] = [
             {value: "60m", label: "Every hour"},
         ],
     },
-    // 10. Date / Time picker (calls native SiYuan openDatePicker API with automatic fallback on legacy versions)
+    // 11. Date / Time picker (calls native SiYuan openDatePicker API with automatic fallback on legacy versions)
     {
         kind: "date",
         key: "startDate",
@@ -270,7 +270,7 @@ const allFields: SettingField[] = [
         default: "",
         mode: "date",
     },
-    // 11. Color picker (calls native SiYuan openColorPicker API with live preview, presets, clear & legacy fallback)
+    // 12. Color picker (calls native SiYuan openColorPicker API with live preview, presets, clear & legacy fallback)
     {
         kind: "color",
         key: "accent",
@@ -279,7 +279,7 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 12. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; optional onSlideChange callback)
+    // 13. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
@@ -291,7 +291,7 @@ const allFields: SettingField[] = [
         ],
         onSlideChange: (value, _index, ctx) => ctx.showMessage(`Selected: ${value}`),
     },
-    // 8. Action button (outline default / block + primary or pink + icon + dynamic label)
+    // 14. Action button (outline default / block + primary or pink + icon + dynamic label)
     {
         kind: "button",
         key: "export",
@@ -304,7 +304,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 9. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
+    // 15. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
     {
         kind: "note",
         key: "about",
@@ -322,7 +322,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 10. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    // 16. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
     {
         kind: "custom",
         key: "accentColor",
@@ -406,16 +406,18 @@ All methods below take effect immediately while the panel is open (flushing pend
 - `panel.setSearchEnabled(boolean)`
 - `panel.setCollapseMode("disabled" | "expanded" | "collapsed")`
 - `panel.setMobileNewTabBar(boolean)`
+- `panel.setDisableTextSelection(boolean)`
 - `panel.setShowUnavailable(boolean)`
 - `panel.setAllCollapsed(collapsed, excludeIds?)`
 - `panel.setItems(items)` / `panel.setCategories(categories)`
+- `panel.refresh()` (flushes pending edits and re-renders the open panel)
 - `panel.updateConfig(partialConfig)` (batch hot-update)
 - `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
 - `panel.openDialog(options)` / `panel.openMobileSheetDialog(options)` / `panel.openInputDialog(options)` / `panel.confirm(...)` (automatically open in the panel's window, including detached settings windows)
 
 ## 6. Exposing Panel-Self Settings to End Users
 
-To expose any subset of panel-self controls (search, collapse, layout, window mode, mobile new tab bar, show unavailable settings) to end users, use the built-in preset factory:
+To expose any subset of panel-self controls (search, collapse, layout, window mode, mobile new tab bar, show unavailable settings, disable text selection) to end users, use the built-in preset factory (note that the preset's default `collapse` mode is `"collapsed"`):
 
 ```ts
 import {createPanelSettingsItems} from "@wmy2981/plugin-settings-panel-siyuan";
@@ -469,6 +471,7 @@ Beyond the panel itself, this package exports host helpers commonly used in acti
 - `showMessageInDocument(doc, text, timeout?, type?)`: Displays a toast inside the specified document's window.
 - `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`: Opens SiYuan modals inside the target dialog/document's window.
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`: Registers/unregisters both toast and modal bridges for independent settings windows (backward-compatible with `registerWindowShowMessage()` / `unregisterWindowShowMessage()`).
+- `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`: Safe display rich-text rendering and URL/image protocol validation helpers.
 
 ## 9. Troubleshooting
 

@@ -13,7 +13,7 @@ pnpm add @wmy2981/plugin-settings-panel-siyuan
 ```
 
 - Peer 依赖：`siyuan >= 1.3.1`（在你的插件构建配置中，`siyuan` 必须保持为 external，由思源宿主运行时注入）。
-- Node / 构建工具：提供 ESM（`dist/index.js`）、CJS（`dist/index.cjs`）和 TypeScript 类型声明（`dist/index.d.ts`），可直接配合 Vite / esbuild / Rollup 打包进插件的 `index.js`。
+- Node / 构建工具：提供 ESM（`dist/index.js`）、CJS（`dist/index.cjs`）和 TypeScript 类型声明（`dist/index.d.ts` / `dist/index.d.cts`），可直接配合 Vite / esbuild / Rollup 打包进插件的 `index.js`。
 
 ### 启用独立设置窗口支持（可选，推荐）
 
@@ -215,7 +215,7 @@ const allFields: SettingField[] = [
         step: 4,
         unit: "px",
     },
-    // 6. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
+    // 7. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
     {
         kind: "select",
         key: "notebook",
@@ -223,7 +223,7 @@ const allFields: SettingField[] = [
         default: "",
         optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
     },
-    // 7. 分段滑块（复刻思源集市/代码片段页签栏风格，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
+    // 8. 分段滑块（复刻思源集市/代码片段页签栏风格，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
     {
         kind: "segmented",
         key: "snippetType",
@@ -235,7 +235,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 8. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，支持 min/max 与图标）
+    // 9. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，支持 min/max 与图标）
     {
         kind: "chips",
         key: "visibleOn",
@@ -249,7 +249,7 @@ const allFields: SettingField[] = [
             {value: "dock", label: "停靠栏", icon: "iconDock"},
         ],
     },
-    // 9. 滚筒选择器（纵向滚动吸附滚轮，支持 visibleItems、itemHeight、鼠标滚轮与键盘方向键）
+    // 10. 滚筒选择器（纵向滚动吸附滚轮，支持 visibleItems、itemHeight、鼠标滚轮与键盘方向键）
     {
         kind: "wheel",
         key: "cadence",
@@ -262,7 +262,7 @@ const allFields: SettingField[] = [
             {value: "60m", label: "每小时"},
         ],
     },
-    // 10. 日历/时间选择（优先调用思源 openDatePicker 插件 API，旧版自动降级）
+    // 11. 日历/时间选择（优先调用思源 openDatePicker 插件 API，旧版自动降级）
     {
         kind: "date",
         key: "startDate",
@@ -270,7 +270,7 @@ const allFields: SettingField[] = [
         default: "",
         mode: "date",
     },
-    // 11. 颜色选择（优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
+    // 12. 颜色选择（优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
     {
         kind: "color",
         key: "accent",
@@ -279,7 +279,7 @@ const allFields: SettingField[] = [
         allowClear: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 12. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；支持 onSlideChange 回调）
+    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -291,7 +291,7 @@ const allFields: SettingField[] = [
         ],
         onSlideChange: (value, _index, ctx) => ctx.showMessage(`当前选中：${value}`),
     },
-    // 8. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
+    // 14. 动作按钮（outline 默认 / block 块状 + primary 或 pink + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",
@@ -304,7 +304,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 9. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
+    // 15. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
     {
         kind: "note",
         key: "about",
@@ -322,7 +322,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 10. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    // 16. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
     {
         kind: "custom",
         key: "accentColor",
@@ -406,16 +406,18 @@ defineGroupItem({
 - `panel.setSearchEnabled(boolean)`
 - `panel.setCollapseMode("disabled" | "expanded" | "collapsed")`
 - `panel.setMobileNewTabBar(boolean)`
+- `panel.setDisableTextSelection(boolean)`
 - `panel.setShowUnavailable(boolean)`
 - `panel.setAllCollapsed(collapsed, excludeIds?)`
 - `panel.setItems(items)` / `panel.setCategories(categories)`
+- `panel.refresh()`（冲刷待写输入并重绘已打开的面板）
 - `panel.updateConfig(partialConfig)`（批量热更新）
 - `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
 - `panel.openDialog(options)` / `panel.openMobileSheetDialog(options)` / `panel.openInputDialog(options)` / `panel.confirm(...)`（自动在面板所属窗口中打开，兼容独立设置窗口）
 
 ## 6. 按需暴露面板自身设置给终端用户
 
-如果希望把「设置面板搜索 / 设置项折叠 / 面板布局 / 打开方式 / 移动端新版页签交互 / 显示不可用设置」中的任意几项暴露到你的插件设置页里，直接使用内置预设工厂：
+如果希望把「设置面板搜索 / 设置项折叠 / 面板布局 / 打开方式 / 移动端新版页签交互 / 显示不可用设置 / 禁用文字选择」中的任意几项暴露到你的插件设置页里，直接使用内置预设工厂（注意预设中 `collapse` 默认值为 `"collapsed"`）：
 
 ```ts
 import {createPanelSettingsItems} from "@wmy2981/plugin-settings-panel-siyuan";
@@ -469,6 +471,7 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 - `showMessageInDocument(doc, text, timeout?, type?)`：向指定文档窗口弹出 toast。
 - `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗。
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`：成对登记/撤回独立设置窗口的 toast 与弹窗原生桥接（兼容 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）。
+- `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`：安全展示型富文本渲染及链接/图片协议校验工具。
 
 ## 9. 常见问题排查
 
