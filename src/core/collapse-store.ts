@@ -16,6 +16,8 @@ import {
 } from "./storage-io";
 
 const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const isSafeId = (id: string): boolean => SAFE_ID_PATTERN.test(id) && !FORBIDDEN_KEYS.has(id);
 
 export type CollapseStateMap = Record<string, boolean>;
 
@@ -40,7 +42,7 @@ export const parseCollapseStates = (raw: unknown, logger?: PanelLogger): Collaps
     }
     const result: CollapseStateMap = {};
     for (const [id, value] of Object.entries(raw)) {
-        if (!SAFE_ID_PATTERN.test(id) || typeof value !== "boolean") {
+        if (!isSafeId(id) || typeof value !== "boolean") {
             continue;
         }
         result[id] = value;
@@ -212,7 +214,7 @@ export class CollapseStateStore {
     }
 
     async setCollapsed(itemId: string, collapsed: boolean): Promise<boolean> {
-        if (!SAFE_ID_PATTERN.test(itemId)) {
+        if (!isSafeId(itemId)) {
             return false;
         }
         await this.applyUpdate({[itemId]: collapsed});
@@ -223,7 +225,7 @@ export class CollapseStateStore {
         const patch: CollapseStateMap = {};
         let count = 0;
         for (const id of itemIds) {
-            if (SAFE_ID_PATTERN.test(id) && !(id in patch)) {
+            if (isSafeId(id) && !Object.prototype.hasOwnProperty.call(patch, id)) {
                 patch[id] = collapsed;
                 count += 1;
             }

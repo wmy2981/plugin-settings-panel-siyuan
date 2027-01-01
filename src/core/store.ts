@@ -19,12 +19,17 @@ import {
     listStoredFiles,
     mapLimit,
     readStoredFile,
+    readStoredFileChecked,
     removeStoredFile,
     writeStoredFile,
 } from "./storage-io";
 
 /** 允许的条目 id 字符集（用于安全映射文件名与存储键）。 */
 const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const isSafeId = (id: string): boolean => SAFE_ID_PATTERN.test(id) && !FORBIDDEN_KEYS.has(id);
+const hasOwn = (obj: Record<string, unknown>, key: string): boolean =>
+    Object.prototype.hasOwnProperty.call(obj, key);
 
 /** 给错误挂上可读的问题清单，供调用方一次性展示。 */
 export const attachProblems = (problems: string[]): Error & {problems: string[];} => {
@@ -332,7 +337,7 @@ export const normalizeConfig = (
                 continue;
             }
             const fallback = field.default ?? field.slides?.[0]?.value ?? "";
-            const value = source[field.key];
+            const value = hasOwn(source, field.key) ? source[field.key] : undefined;
             if (typeof value === "undefined") {
                 result[field.key] = fallback;
                 continue;
@@ -356,7 +361,7 @@ export const normalizeConfig = (
             if (field.default === undefined && !field.normalize) {
                 continue;
             }
-            const value = source[field.key];
+            const value = hasOwn(source, field.key) ? source[field.key] : undefined;
             if (typeof value === "undefined") {
                 if (field.default !== undefined) {
                     result[field.key] = field.default;
@@ -381,7 +386,7 @@ export const normalizeConfig = (
             }
             continue;
         }
-        const value = source[field.key];
+        const value = hasOwn(source, field.key) ? source[field.key] : undefined;
         if (typeof value === "undefined") {
             result[field.key] = field.kind === "chips" ? normalizeChipsValue(field.default, field) : field.default;
             continue;
@@ -532,7 +537,7 @@ export class SingleFileConfigStore implements SettingsStoreAdapter {
         }
         this.foreignData = {};
         for (const [id, value] of Object.entries(disk)) {
-            if (!knownIds.has(id) && SAFE_ID_PATTERN.test(id) && isPlainObject(value)) {
+            if (!knownIds.has(id) && isSafeId(id) && isPlainObject(value)) {
                 this.foreignData[id] = value;
             }
         }
@@ -552,7 +557,8 @@ export class SingleFileConfigStore implements SettingsStoreAdapter {
     }
 
     get(itemId: string): ItemConfig {
-        return this.entries.get(itemId)?.config ?? {};
+        const entry = this.entries.get(itemId);
+        return entry ? {...entry.config} : {};
     }
 
     subscribe(itemId: string, listener: () => void): () => void {
@@ -571,7 +577,7 @@ export class SingleFileConfigStore implements SettingsStoreAdapter {
 
     async readRaw(itemId: string): Promise<unknown> {
         const raw = await readStoredFile(this.plugin, this.storageName, this.log);
-        if (isPlainObject(raw) && itemId in raw) {
+        if (isPlainObject(raw) && hasOwn(raw, itemId)) {
             return raw[itemId];
         }
         return null;
@@ -611,11 +617,11 @@ export class SingleFileConfigStore implements SettingsStoreAdapter {
     }
 
     async patch(itemId: string, patch: ItemConfig): Promise<void> {
+        if (this.exclusive) {
+            this.log.warn(`${itemId}: store is in exclusive operation, dropping patch`, patch);
+            return;
+        }
         const queued = this.writeQueue.catch((): void => undefined).then(async () => {
-            if (this.exclusive) {
-                this.log.warn(`${itemId}: store is in exclusive operation, dropping patch`, patch);
-                return;
-            }
             const entry = this.entries.get(itemId);
             if (!entry) {
                 return;
@@ -651,7 +657,7 @@ export class SingleFileConfigStore implements SettingsStoreAdapter {
         const result: Record<string, ItemConfig> = {};
         if (isPlainObject(raw)) {
             for (const [id, value] of Object.entries(raw)) {
-                if (SAFE_ID_PATTERN.test(id) && isPlainObject(value)) {
+                if (isSafeId(id) && isPlainObject(value)) {
                     result[id] = value;
                 }
             }
@@ -670,7 +676,7 @@ export class SingleFileConfigStore implements SettingsStoreAdapter {
 
             for (const id of Object.keys(input)) {
                 const rawValue = input[id];
-                if (!SAFE_ID_PATTERN.test(id) || !isPlainObject(rawValue)) {
+                if (!isSafeId(id) || !isPlainObject(rawValue)) {
                     skipped.push(id);
                     continue;
                 }
@@ -777,7 +783,7 @@ export class MultiFileConfigStore implements SettingsStoreAdapter {
     private idOfStoredFile(fileName: string): string | undefined {
         const base = fileName.endsWith(".json") ? fileName.slice(0, -".json".length) : fileName;
         const id = base.startsWith(this.filePrefix) ? base.slice(this.filePrefix.length) : "";
-        return SAFE_ID_PATTERN.test(id) ? id : undefined;
+        return isSafeId(id) ? id : undefined;
     }
 
     /** 并发预读一批条目的配置文件。 */
@@ -817,44 +823,42 @@ export class MultiFileConfigStore implements SettingsStoreAdapter {
     async register(input: SettingsItemInput): Promise<ItemConfig> {
         const item = normalizeItem(input);
         this.allItemsMap.set(item.id, item);
-        const entry: StoreEntry = {item, config: defaultConfig(item.settings)};
+        const config = await this.readNormalizedConfig(item);
+        const entry: StoreEntry = {item, config};
         this.entries.set(item.id, entry);
-        await this.reload(item.id);
-        return entry.config;
+        return {...entry.config};
     }
 
-    private async reload(id: string): Promise<void> {
-        const entry = this.entries.get(id);
-        if (!entry) {
-            return;
-        }
+    private async readNormalizedConfig(item: NormalizedSettingsItem): Promise<ItemConfig> {
         let stored: unknown = null;
-        const prefetched = this.prefetched.get(id);
-        this.prefetched.delete(id);
+        const prefetched = this.prefetched.get(item.id);
+        this.prefetched.delete(item.id);
         if (prefetched) {
             const read = await prefetched;
             if ("error" in read) {
-                this.log.warn(`cannot read ${this.storageNameOf(id)}; using defaults`, read.error);
+                this.log.warn(`cannot read ${this.storageNameOf(item.id)}; using defaults`, read.error);
             } else {
                 stored = read.stored;
             }
         } else {
             try {
-                stored = await this.plugin.loadData(this.storageNameOf(id));
+                stored = await this.plugin.loadData(this.storageNameOf(item.id));
             } catch (error) {
-                this.log.warn(`cannot read ${this.storageNameOf(id)}; using defaults`, error);
+                this.log.warn(`cannot read ${this.storageNameOf(item.id)}; using defaults`, error);
             }
         }
         if (typeof stored === "string") {
             stored = null;
         }
         const warnings: string[] = [];
-        entry.config = normalizeConfig(entry.item.settings, stored, (msg) => warnings.push(msg));
-        warnings.forEach((warning) => this.log.warn(`${id}: ${warning}`));
+        const normalized = normalizeConfig(item.settings, stored, (msg) => warnings.push(msg));
+        warnings.forEach((warning) => this.log.warn(`${item.id}: ${warning}`));
+        return normalized;
     }
 
     get(itemId: string): ItemConfig {
-        return this.entries.get(itemId)?.config ?? {};
+        const entry = this.entries.get(itemId);
+        return entry ? {...entry.config} : {};
     }
 
     subscribe(itemId: string, listener: () => void): () => void {
@@ -917,6 +921,10 @@ export class MultiFileConfigStore implements SettingsStoreAdapter {
     }
 
     async patch(itemId: string, patch: ItemConfig): Promise<void> {
+        if (this.exclusive) {
+            this.log.warn(`${itemId}: store is in exclusive operation, dropping patch`, patch);
+            return;
+        }
         const previousQueue = this.patchQueues.get(itemId) ?? Promise.resolve();
         const queued = previousQueue.catch((): void => undefined).then(() => this.applyPatch(itemId, patch));
         this.patchQueues.set(itemId, queued);
@@ -930,10 +938,6 @@ export class MultiFileConfigStore implements SettingsStoreAdapter {
     }
 
     private async applyPatch(itemId: string, patch: ItemConfig): Promise<void> {
-        if (this.exclusive) {
-            this.log.warn(`${itemId}: store is in exclusive operation, dropping patch`, patch);
-            return;
-        }
         const entry = this.entries.get(itemId);
         if (!entry) {
             return;
@@ -1031,7 +1035,7 @@ export class MultiFileConfigStore implements SettingsStoreAdapter {
         const known: {id: string; value: ItemConfig;}[] = [];
         const foreign: {id: string; value: ItemConfig;}[] = [];
         for (const id of Object.keys(input)) {
-            if (!SAFE_ID_PATTERN.test(id) || !isPlainObject(input[id])) {
+            if (!isSafeId(id) || !isPlainObject(input[id])) {
                 skipped.push(id);
                 continue;
             }
@@ -1057,9 +1061,23 @@ export class MultiFileConfigStore implements SettingsStoreAdapter {
             storageName: this.storageNameOf(id),
             value,
         }));
-        const snapshot = await mapLimit(files, CONFIG_IO_CONCURRENCY, async ({storageName}) => ({
+        const snapshotReads = await mapLimit(files, CONFIG_IO_CONCURRENCY, async ({storageName}) => ({
             storageName,
-            previous: await readStoredFile(this.plugin, storageName, this.log),
+            read: await readStoredFileChecked(this.plugin, storageName, this.log),
+        }));
+        const snapshotProblems = snapshotReads
+            .filter((entry): entry is {storageName: string; read: {ok: false; error: unknown;};} => !entry.read.ok)
+            .map(({storageName, read}) =>
+                `${storageName}: cannot read previous state (${
+                    read.error instanceof Error ? read.error.message : String(read.error)
+                })`
+            );
+        if (snapshotProblems.length > 0) {
+            throw attachProblems(snapshotProblems);
+        }
+        const snapshot = snapshotReads.map(({storageName, read}) => ({
+            storageName,
+            previous: read.ok ? read.value : null,
         }));
         try {
             await this.writeFiles(files);
