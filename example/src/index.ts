@@ -188,7 +188,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         title: "fieldLabel",
                         description: "fieldLabelDesc",
                         placeholder: "fieldLabelPlaceholder",
-                        default: "PSP 0.3.0",
+                        default: "PSP Dev Ref",
                     },
                     {
                         kind: "number",
@@ -461,7 +461,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                     title: "fieldCustomTitle",
                     description: "fieldCustomDesc",
                     default: 0,
-                    searchText: "custom counter 自定义 计数器",
+                    searchText: "custom lifecycle counter 自定义 生命周期 计数器",
                     normalize: (raw) => {
                         const n = Number(raw);
                         return Number.isFinite(n) ? Math.max(0, Math.min(999, Math.trunc(n))) : 0;
