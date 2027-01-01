@@ -7,12 +7,16 @@
 ## 示例覆盖内容
 
 - **工作区本地包联调**：通过 `workspace:*` 链接根目录构建产物，并在构建 `index.js`（CommonJS）时将其打包、保持 `siyuan` 为 external。
-- **7 种字段与两种条目模型**：
-  - 分组条目（`defineGroupItem`）：包含默认内联主开关（`inlineControl: "auto"`）、主行下拉框（`inlineControl: "mode"` + `isEnabled`）以及纯动作行分组（`inlineControl: "none"`）。
-  - 独立顶层行（`defineFieldItem`）：包含动态下拉选项（`optionsProvider`）、调试开关以及带占位符、短链接与外链按钮（`openExternalLink`）的 `note` 说明块。
-- **面板自身设置**：通过 `createPanelSettingsItems()` 与 `builtin.bind(panel, store)` 将搜索、折叠、布局、窗口模式、移动端页签与不可用条目灰显暴露给终端用户。
+- **全部 8 种字段与两种条目模型**：
+  - 分组条目（`defineGroupItem`）：包含默认内联主开关（`inlineControl: "auto"`）、主行下拉框（`inlineControl: "mode"` / `"density"` + `isEnabled`）以及纯动作行分组（`inlineControl: "none"`）。
+  - 自绘控件（`kind: "custom"`）：同时演示行内右侧色板与原生取色器（`layout: "row"`，含 `normalize`、`searchText`、`update` 与 `destroy` 生命周期）以及整行实时角标预览卡片（`layout: "block"`）。
+  - 独立顶层行（`defineFieldItem`）：包含动态下拉选项（`optionsProvider` + `panel.refresh()` 实时刷新）、插件侧自管详细日志开关（`PanelLogger`）以及带占位符、短链接与外链按钮（`openExternalLink`）的 `note` 说明块。
+- **深度样式定制与生命周期钩子**：
+  - 演示 `--psp-*` 样式变量（`style.vars`）实时热更新、面板/弹窗/分类/条目/字段级 `className` 钩子，以及自动注入独立设置窗口的 `style.customCss`。
+  - 演示 `onOpen`、`onRender`、`onTabChange`、`onClose` 回调与 `store.subscribe("*")` 全量状态同步。
+- **全部 7 项面板自身内置设置**：通过 `createPanelSettingsItems()` 与 `builtin.bind(panel, store)` 将搜索、折叠、布局、窗口模式、移动端新版页签交互（默认开启）、不可用条目灰显与禁用文字选择暴露给终端用户。
 - **可用性约束**：演示 `frontends`、`minAppVersion`、`enabled: false` 与自定义 `unavailableReason()` 钩子。
-- **独立设置窗口与思源原生对话框**：成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`，实现 `onDataChanged()` 热重载同步，通过 `ctx.openDialog()` + `preheatDialogLayer()` + `ctx.onUnload()` 实现配置 JSON 导入导出，并通过 `ctx.confirm()` 实现重置确认，确保所有弹窗都落在独立设置窗口内。
+- **独立设置窗口与 4 类思源原生对话框桥接**：成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`，实现 `onDataChanged()` 热重载同步，完整演示 `ctx.openDialog()`（JSON 导入导出）、`ctx.openInputDialog()`（快捷改名与新增动态选项）、`ctx.openMobileSheetDialog()`（自适应配置摘要）与 `ctx.confirm()`（重置确认），并配合 `preheatDialogLayer()` + `ctx.onUnload()` 清理。
 - **零额外构建依赖**：复用主项目的 `vite`、`typescript`、`siyuan` 与 `@types/node`，并使用 Node 24 内置 `node:zlib` 打包扁平 `package.zip`。
 
 ## 常用命令

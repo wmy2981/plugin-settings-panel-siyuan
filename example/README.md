@@ -7,12 +7,16 @@ An example SiYuan Note plugin demonstrating how to build a real plugin using [`@
 ## What This Example Demonstrates
 
 - **Workspace Package Integration**: Links `@wmy2981/plugin-settings-panel-siyuan` via `workspace:*` (after building the root package) and bundles it into a CommonJS `index.js` while keeping `siyuan` external.
-- **All 7 Field Kinds & Both Item Models**:
-  - Grouped items (`defineGroupItem`) with `inlineControl: "auto"` (switch on header), `inlineControl: "mode"` (select on header + `isEnabled`), and `inlineControl: "none"` (action rows).
-  - Standalone top-level rows (`defineFieldItem`) with dynamic `optionsProvider`, debug switch, and rich `note` block with placeholders, short link labels, and `openExternalLink`.
-- **Panel Self-Settings**: Exposes search, collapse, layout, window mode, mobile tab bar, and unavailable item display via `createPanelSettingsItems()` + `builtin.bind(panel, store)`.
+- **All 8 Field Kinds & Both Item Models**:
+  - Grouped items (`defineGroupItem`) with `inlineControl: "auto"` (switch on header), `inlineControl: "mode"` / `"density"` (select on header + `isEnabled`), and `inlineControl: "none"` (action rows).
+  - Custom controls (`kind: "custom"`): both an inline row accent color swatch + picker (`layout: "row"`, with `normalize`, `searchText`, `update`, and `destroy`) and a full-row live badge preview card (`layout: "block"`).
+  - Standalone top-level rows (`defineFieldItem`) with dynamic `optionsProvider` (updated live via `panel.refresh()`), plugin-owned verbose logging toggle (`PanelLogger`), and a rich `note` block with placeholders, short link labels, and `openExternalLink`.
+- **Deep Style Customization & Lifecycle Hooks**:
+  - Live hot-updating of `--psp-*` CSS variables (`style.vars`), root/dialog/category/item/field `className` hooks, and independent-window-safe `style.customCss`.
+  - Lifecycle callbacks (`onOpen`, `onRender`, `onTabChange`, `onClose`) and wildcard store sync (`store.subscribe("*")`).
+- **All 7 Built-in Panel Self-Settings**: Exposes search, collapse, layout, window mode, mobile new tab bar (enabled by default), unavailable item display, and disable text selection via `createPanelSettingsItems()` + `builtin.bind(panel, store)`.
 - **Availability Constraints**: Demonstrates `frontends`, `minAppVersion`, `enabled: false`, and dynamic `unavailableReason()`.
-- **Independent Settings Window & Native Dialogs**: Registers `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`, handles `onDataChanged()`, uses `ctx.openDialog()` + `preheatDialogLayer()` + `ctx.onUnload()` for JSON export/import, and uses `ctx.confirm()` for reset so every modal opens inside the independent settings window.
+- **Independent Settings Window & All 4 Native Dialog Helpers**: Registers `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`, handles `onDataChanged()`, and demonstrates `ctx.openDialog()` (JSON export/import), `ctx.openInputDialog()` (quick rename & dynamic scope creation), `ctx.openMobileSheetDialog()` (adaptive summary sheet), and `ctx.confirm()` (reset confirmation) with `preheatDialogLayer()` + `ctx.onUnload()`.
 - **Zero Extra Build Dependencies**: Reuses the root workspace's `vite`, `typescript`, `siyuan`, and `@types/node`, and packs `package.zip` with Node 24's built-in `node:zlib`.
 
 ## Commands

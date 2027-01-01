@@ -10,9 +10,14 @@ import {
     type SettingOption,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
+import {normalizeAccentColor} from "./custom-controls";
 import enLocale from "./i18n/en.json";
 import zhCNLocale from "./i18n/zh-CN.json";
 import {PluginLogger} from "./logger";
+import {
+    EXAMPLE_PANEL_CUSTOM_CSS,
+    resolvePanelStyleOverrides,
+} from "./panel-styles";
 import {createExampleSettings, EXAMPLE_CATEGORIES} from "./settings";
 
 const TOP_BAR_ID = "psp-example-open-settings";
@@ -26,12 +31,19 @@ export default class SettingsPanelExamplePlugin extends Plugin {
     private panel!: SettingsPanel;
     private allItems: SettingsItemInput[] = [];
     private unbindBuiltin?: () => void;
+    private unsubscribeStore?: () => void;
     private badgeEl: HTMLDivElement | null = null;
+    private customScopes: SettingOption[] = [];
 
     async onload(): Promise<void> {
         registerSettingsWindowBridge();
 
-        const bundle = createExampleSettings(() => this.getDynamicScopeOptions());
+        const bundle = createExampleSettings({
+            resolveDynamicScopes: () => this.getDynamicScopeOptions(),
+            addDynamicScope: (label) => this.addDynamicScope(label),
+            subscribeBadge: (listener) => this.store.subscribe("quick-badge", listener),
+            refreshPanel: () => this.panel?.refresh(),
+        });
         this.allItems = bundle.items;
 
         this.store = new SingleFileConfigStore(this, {
@@ -40,6 +52,8 @@ export default class SettingsPanelExamplePlugin extends Plugin {
             logger: this.logger,
         });
         await this.store.load(this.allItems);
+
+        const initialStyle = resolvePanelStyleOverrides(this.store.get("panel-appearance"));
 
         this.panel = new SettingsPanel({
             plugin: this,
@@ -59,11 +73,33 @@ export default class SettingsPanelExamplePlugin extends Plugin {
                 autoExpandOnEnable: true,
                 persist: true,
             },
+            style: {
+                customCss: EXAMPLE_PANEL_CUSTOM_CSS,
+                ...initialStyle,
+            },
             rememberTab: true,
             logger: this.logger,
+            onOpen: (ctx) => {
+                this.logger.info("panel opened", {
+                    mobile: ctx.isMobile,
+                    flat: ctx.isFlat,
+                    tab: ctx.currentTab,
+                });
+            },
+            onRender: (ctx) => {
+                this.logger.info("panel rendered", {
+                    flat: ctx.isFlat,
+                    tab: ctx.currentTab,
+                });
+            },
+            onTabChange: (tabId, prevTabId) => {
+                this.logger.info("tab changed", {from: prevTabId, to: tabId});
+            },
+            onClose: () => {
+                this.logger.info("panel closed");
+            },
             onChange: (itemId, config) => {
                 this.logger.info("setting updated", {itemId, config});
-                this.applySetting(itemId, config);
             },
             onError: (scope, error) => {
                 this.logger.error(`panel error (${scope})`, error);
@@ -73,6 +109,9 @@ export default class SettingsPanelExamplePlugin extends Plugin {
             },
         });
         this.unbindBuiltin = bundle.builtin.bind(this.panel, this.store);
+        this.unsubscribeStore = this.store.subscribe("*", () => {
+            this.syncRuntimeState();
+        });
 
         this.addTopBar({
             id: TOP_BAR_ID,
@@ -111,6 +150,8 @@ export default class SettingsPanelExamplePlugin extends Plugin {
 
     onunload(): void {
         unregisterSettingsWindowBridge();
+        this.unsubscribeStore?.();
+        this.unsubscribeStore = undefined;
         this.unbindBuiltin?.();
         this.unbindBuiltin = undefined;
         this.panel?.dispose();
@@ -130,23 +171,39 @@ export default class SettingsPanelExamplePlugin extends Plugin {
             {value: "workspace", label: "scopeDefault"},
             {value: "daily", label: "scopeDaily"},
             {value: "archive", label: "scopeArchive"},
+            ...this.customScopes,
         ];
     }
 
-    private syncRuntimeState(): void {
-        this.applySetting("debug-logging", this.store.get("debug-logging"));
-        this.applySetting("quick-badge", this.store.get("quick-badge"));
+    private addDynamicScope(label: string): SettingOption {
+        const slug = label.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") ||
+            `custom-${this.customScopes.length + 1}`;
+        const value = `custom:${slug}`;
+        const existing = this.customScopes.find((entry) => entry.value === value);
+        if (existing) {
+            existing.label = label;
+            return existing;
+        }
+        const created: SettingOption = {value, label};
+        this.customScopes.push(created);
+        return created;
     }
 
-    private applySetting(itemId: string, config: ItemConfig): void {
-        if (itemId === "debug-logging") {
-            const verbose = Boolean(config.enabled);
-            this.logger.setVerbose(verbose);
-            return;
-        }
-        if (itemId === "quick-badge") {
-            this.renderBadge(config);
-        }
+    private syncRuntimeState(): void {
+        this.applyDebugSetting(this.store.get("debug-logging"));
+        this.applyPanelAppearance(this.store.get("panel-appearance"));
+        this.renderBadge(this.store.get("quick-badge"));
+    }
+
+    private applyDebugSetting(config: ItemConfig): void {
+        this.logger.setVerbose(Boolean(config.enabled));
+    }
+
+    private applyPanelAppearance(config: ItemConfig): void {
+        const overrides = resolvePanelStyleOverrides(config);
+        this.panel?.updateConfig({
+            style: overrides,
+        });
     }
 
     private renderBadge(config: ItemConfig): void {
@@ -158,24 +215,43 @@ export default class SettingsPanelExamplePlugin extends Plugin {
             return;
         }
 
-        const label = typeof config.label === "string" && config.label.trim()
-            ? config.label.trim()
-            : (this.i18n?.pluginTitle || "Settings Panel Example");
+        const label = typeof config.label === "string" && config.label.trim() ?
+            config.label.trim() :
+            (this.i18n?.pluginTitle || "Settings Panel Example");
         const rawOpacity = typeof config.opacity === "number" ? config.opacity : 90;
         const opacity = Math.min(100, Math.max(20, rawOpacity)) / 100;
         const position = this.normalizePosition(config.position);
+        const accent = normalizeAccentColor(config.accentColor);
 
         let badge = this.badgeEl;
         if (!badge || !badge.isConnected) {
             this.removeBadge();
             badge = document.createElement("div");
             badge.setAttribute(BADGE_ATTR, this.name);
+            const dot = document.createElement("span");
+            dot.className = "psp-example-badge__dot";
+            const text = document.createElement("span");
+            text.className = "psp-example-badge__text";
+            badge.append(dot, text);
             document.body.appendChild(badge);
             this.badgeEl = badge;
         }
         badge.className = `psp-example-badge psp-example-badge--${position}`;
         badge.style.opacity = String(opacity);
-        badge.textContent = label;
+        const dot = badge.querySelector<HTMLElement>(".psp-example-badge__dot");
+        const text = badge.querySelector<HTMLElement>(".psp-example-badge__text");
+        if (text) {
+            text.textContent = label;
+        }
+        if (accent) {
+            badge.style.borderColor = accent;
+            if (dot) {
+                dot.style.backgroundColor = accent;
+            }
+        } else {
+            badge.style.removeProperty("border-color");
+            dot?.style.removeProperty("background-color");
+        }
     }
 
     private normalizePosition(value: unknown): BadgePosition {

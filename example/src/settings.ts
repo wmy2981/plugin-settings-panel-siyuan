@@ -11,6 +11,11 @@ import {
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
 import examplePkg from "../package.json";
+import {
+    normalizeAccentColor,
+    renderAccentColorPicker,
+    renderLiveBadgePreview,
+} from "./custom-controls";
 
 const REPO_URL = "https://github.com/wmy2981/plugin-settings-panel-siyuan";
 const PACKAGE_NAME = "@wmy2981/plugin-settings-panel-siyuan";
@@ -40,7 +45,7 @@ function isSiYuanSyncEnabled(): boolean {
     return Boolean((window as unknown as SiYuanSyncWindow).siyuan?.config?.sync?.enabled);
 }
 
-/** 使用思源原生 Dialog 预览并复制导出的 JSON 配置。 */
+/** 使用思源原生 Dialog 预览并复制导出的 JSON 配置（兼容独立设置窗口）。 */
 async function openExportDialog(ctx: PanelActionContext): Promise<void> {
     const exported = await ctx.exportConfigs();
     const json = JSON.stringify(exported, null, 2);
@@ -91,14 +96,14 @@ async function openExportDialog(ctx: PanelActionContext): Promise<void> {
         }
     });
 
-    footer.append(closeBtn, doc.createElement("div"), copyBtn);
-    const spacer = footer.children[1] as HTMLElement;
+    const spacer = doc.createElement("div");
     spacer.className = "fn__space";
+    footer.append(closeBtn, spacer, copyBtn);
 
     ctx.showMessage(formatText(ctx.i18n("msgExportCount"), {count: Object.keys(exported).length}));
 }
 
-/** 使用思源原生 Dialog 粘贴 JSON 并批量导入配置。 */
+/** 使用思源原生 Dialog 粘贴 JSON 并批量导入配置（兼容独立设置窗口）。 */
 function openImportDialog(ctx: PanelActionContext): void {
     let unregisterUnload: (() => void) | undefined;
     const dialog = ctx.openDialog({
@@ -163,26 +168,91 @@ function openImportDialog(ctx: PanelActionContext): void {
         dialog.destroy();
     });
 
-    footer.append(closeBtn, doc.createElement("div"), applyBtn);
-    const spacer = footer.children[1] as HTMLElement;
+    const spacer = doc.createElement("div");
     spacer.className = "fn__space";
+    footer.append(closeBtn, spacer, applyBtn);
 }
 
-/** 示例面板的 4 个分类页签。 */
+/** 使用自适应移动端抽屉 / 桌面端对话框展示当前生效的配置摘要。 */
+function openSummarySheet(ctx: PanelActionContext): void {
+    const badge = ctx.configOf("quick-badge");
+    const rules = ctx.configOf("custom-rules");
+    const scope = ctx.configOf("preferred-scope");
+    const appearance = ctx.configOf("panel-appearance");
+    const debug = ctx.configOf("debug-logging");
+
+    let unregisterUnload: (() => void) | undefined;
+    const dialog = ctx.openMobileSheetDialog({
+        title: ctx.i18n("dialogSummaryTitle"),
+        content: "<div class=\"psp-example-summary\"></div><div class=\"b3-dialog__action\"></div>",
+        width: "460px",
+        destroyCallback: () => {
+            unregisterUnload?.();
+        },
+    });
+    preheatDialogLayer(dialog);
+    unregisterUnload = ctx.onUnload(() => dialog.destroy());
+
+    const doc = dialog.element.ownerDocument;
+    const body = dialog.element.querySelector(".psp-example-summary");
+    const footer = dialog.element.querySelector(".b3-dialog__action");
+    if (!body || !footer) {
+        return;
+    }
+
+    const accent = normalizeAccentColor(badge.accentColor) || ctx.i18n("badgeAccentThemeShort");
+    const rows: [string, string][] = [
+        [ctx.i18n("badgeTitle"), ctx.i18n(badge.enabled ? "previewStatusOn" : "previewStatusOff")],
+        [ctx.i18n("badgeLabelTitle"), String(badge.label ?? "")],
+        [ctx.i18n("badgeAccentTitle"), accent],
+        [ctx.i18n("rulesModeTitle"), String(rules.mode ?? "off")],
+        [ctx.i18n("preferredScopeTitle"), String(scope.scope ?? "workspace")],
+        [ctx.i18n("panelDensityTitle"), String(appearance.density ?? "comfortable")],
+        [ctx.i18n("debugTitle"), ctx.i18n(debug.enabled ? "previewStatusOn" : "previewStatusOff")],
+    ];
+
+    for (const [label, value] of rows) {
+        const row = doc.createElement("div");
+        row.className = "psp-example-summary__row";
+        const labelEl = doc.createElement("span");
+        labelEl.className = "psp-example-summary__label";
+        labelEl.textContent = label;
+        const valueEl = doc.createElement("span");
+        valueEl.className = "psp-example-summary__value";
+        valueEl.textContent = value;
+        row.append(labelEl, valueEl);
+        body.append(row);
+    }
+
+    const closeBtn = doc.createElement("button");
+    closeBtn.className = "b3-button b3-button--text";
+    closeBtn.textContent = ctx.i18n("dialogClose");
+    closeBtn.addEventListener("click", () => dialog.destroy());
+    footer.append(closeBtn);
+}
+
+/** 示例面板的 4 个分类页签（含自定义 className 钩子）。 */
 export const EXAMPLE_CATEGORIES: readonly PanelCategory[] = [
-    {id: "general", label: "categoryGeneral", icon: "iconSettings"},
-    {id: "advanced", label: "categoryAdvanced", icon: "iconSparkles"},
-    {id: "panel", label: "categoryPanel", icon: "iconPlugin"},
-    {id: "about", label: "categoryAbout", icon: "iconInfo"},
+    {id: "general", label: "categoryGeneral", icon: "iconSettings", className: "psp-example-tab--general"},
+    {id: "advanced", label: "categoryAdvanced", icon: "iconSparkles", className: "psp-example-tab--advanced"},
+    {id: "panel", label: "categoryPanel", icon: "iconPlugin", className: "psp-example-tab--panel"},
+    {id: "about", label: "categoryAbout", icon: "iconInfo", className: "psp-example-tab--about"},
 ];
+
+export interface ExampleSettingsDeps {
+    resolveDynamicScopes: () => SettingOption[];
+    addDynamicScope: (label: string) => SettingOption;
+    subscribeBadge: (listener: () => void) => () => void;
+    refreshPanel: () => void;
+}
 
 export interface ExampleSettingsBundle {
     items: SettingsItemInput[];
     builtin: BuiltinPanelItemsBundle;
 }
 
-/** 构建示例插件的全部设置项（含 7 种字段、可用性限制与面板自身内置开关）。 */
-export function createExampleSettings(resolveDynamicScopes: () => SettingOption[]): ExampleSettingsBundle {
+/** 构建示例插件的全部设置项（覆盖全部 8 种字段、自绘控件、样式变量定制、可用性约束与面板内置开关）。 */
+export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSettingsBundle {
     const builtin = createPanelSettingsItems({
         category: "panel",
         include: [
@@ -206,10 +276,11 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
     });
 
     const items: SettingsItemInput[] = [
-        // 1. 分组条目（默认 inlineControl: "auto"，自动将 enabled 开关提升至主行）
+        // 1. 分组条目（默认 inlineControl: "auto"，含 text / number / select / 自绘 custom 色板控件）
         defineGroupItem({
             id: "quick-badge",
             category: "general",
+            className: "psp-example-item--badge",
             title: "badgeTitle",
             description: "badgeDesc",
             settings: [
@@ -244,10 +315,39 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
                         {value: "bottom-left", label: "badgePositionBottomLeft"},
                     ],
                 },
+                {
+                    kind: "custom",
+                    key: "accentColor",
+                    title: "badgeAccentTitle",
+                    description: "badgeAccentDesc",
+                    default: "",
+                    normalize: normalizeAccentColor,
+                    searchText: "color palette accent swatch 颜色 配色 强调色",
+                    className: "psp-example-accent-row",
+                    render: renderAccentColorPicker,
+                },
             ],
         }),
 
-        // 2. 分组条目（将 select 提升至主行，并搭配 textarea 子项）
+        // 2. 独立顶层自绘整行块（layout: "block"）：实时预览角标 + openInputDialog + openMobileSheetDialog
+        defineFieldItem({
+            id: "quick-badge-preview",
+            category: "general",
+            field: {
+                kind: "custom",
+                key: "preview",
+                title: "previewCardTitle",
+                layout: "block",
+                searchText: "preview rename sheet summary 预览 改名 摘要",
+                className: "psp-example-preview-row",
+                render: (ctx) => renderLiveBadgePreview(ctx, {
+                    subscribeBadge: deps.subscribeBadge,
+                    openSummarySheet,
+                }),
+            },
+        }),
+
+        // 3. 分组条目（将 select 提升至主行，并搭配 textarea 子项）
         defineGroupItem({
             id: "custom-rules",
             category: "general",
@@ -279,7 +379,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             ],
         }),
 
-        // 3. 独立顶层行（通过 optionsProvider 动态生成选项）
+        // 4. 独立顶层行（通过 optionsProvider 动态生成选项，支持运行时追加后 panel.refresh() 即时刷新）
         defineFieldItem({
             id: "preferred-scope",
             category: "general",
@@ -289,11 +389,11 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
                 title: "preferredScopeTitle",
                 description: "preferredScopeDesc",
                 default: "workspace",
-                optionsProvider: resolveDynamicScopes,
+                optionsProvider: deps.resolveDynamicScopes,
             },
         }),
 
-        // 4. 可用性约束示例：仅 Electron 桌面端 + 最低思源版本
+        // 5. 可用性约束示例：仅 Electron 桌面端 + 最低思源版本
         defineGroupItem({
             id: "desktop-integration",
             category: "advanced",
@@ -306,7 +406,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             ],
         }),
 
-        // 5. 可用性约束示例：开发者显式禁用
+        // 6. 可用性约束示例：开发者显式禁用
         defineGroupItem({
             id: "experimental-preview",
             category: "advanced",
@@ -318,7 +418,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             ],
         }),
 
-        // 6. 可用性约束示例：自定义 unavailableReason 动态原因钩子
+        // 7. 可用性约束示例：自定义 unavailableReason 动态原因钩子
         defineGroupItem({
             id: "sync-hook",
             category: "advanced",
@@ -330,7 +430,7 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             ],
         }),
 
-        // 7. 分组动作行示例（inlineControl: "none"，演示导出/导入/批量折叠/重置）
+        // 8. 分组动作行示例（inlineControl: "none"，演示 4 类原生弹窗桥接、动态刷新、导出/导入/批量折叠/重置）
         defineGroupItem({
             id: "data-tools",
             category: "advanced",
@@ -338,6 +438,55 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             description: "toolsDesc",
             inlineControl: "none",
             settings: [
+                {
+                    kind: "button",
+                    key: "add-scope",
+                    title: "addScopeTitle",
+                    description: "addScopeDesc",
+                    label: "addScopeButton",
+                    appearance: "outline",
+                    icon: "iconAdd",
+                    onClick: (ctx) => {
+                        let unregisterUnload: (() => void) | undefined;
+                        const dialog = ctx.openInputDialog({
+                            title: ctx.i18n("dialogAddScopeTitle"),
+                            label: ctx.i18n("dialogAddScopeLabel"),
+                            value: "",
+                            placeholder: ctx.i18n("dialogAddScopePlaceholder"),
+                            confirmText: ctx.i18n("dialogSave"),
+                            onConfirm: (value, dlg) => {
+                                const name = value.trim();
+                                if (!name) {
+                                    ctx.showMessage(ctx.i18n("msgInputEmpty"), 3000, "error");
+                                    return;
+                                }
+                                const created = deps.addDynamicScope(name);
+                                void ctx.updateConfig("preferred-scope", {scope: created.value}).then(() => {
+                                    deps.refreshPanel();
+                                    ctx.showMessage(formatText(ctx.i18n("msgScopeAdded"), {name: created.label}));
+                                });
+                                dlg.destroy();
+                            },
+                            destroyCallback: () => {
+                                unregisterUnload?.();
+                            },
+                        });
+                        preheatDialogLayer(dialog);
+                        unregisterUnload = ctx.onUnload(() => dialog.destroy());
+                    },
+                },
+                {
+                    kind: "button",
+                    key: "summary-sheet",
+                    title: "summarySheetTitle",
+                    description: "summarySheetDesc",
+                    label: "summarySheetButton",
+                    appearance: "outline",
+                    icon: "iconList",
+                    onClick: (ctx) => {
+                        openSummarySheet(ctx);
+                    },
+                },
                 {
                     kind: "button",
                     key: "export",
@@ -412,7 +561,39 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             ],
         }),
 
-        // 8. 独立顶层行：调试日志开关
+        // 9. 面板样式定制演示（热更新 style.vars 与 style.className）
+        defineGroupItem({
+            id: "panel-appearance",
+            category: "panel",
+            className: "psp-example-style-group",
+            title: "panelAppearanceTitle",
+            description: "panelAppearanceDesc",
+            inlineControl: "density",
+            isEnabled: (config) => config.density !== "comfortable" || Boolean(config.highlightAccent),
+            settings: [
+                {
+                    kind: "select",
+                    key: "density",
+                    title: "panelDensityTitle",
+                    description: "panelDensityDesc",
+                    default: "comfortable",
+                    options: [
+                        {value: "comfortable", label: "panelDensityComfortable"},
+                        {value: "compact", label: "panelDensityCompact"},
+                        {value: "spacious", label: "panelDensitySpacious"},
+                    ],
+                },
+                {
+                    kind: "switch",
+                    key: "highlightAccent",
+                    title: "panelTintedTitle",
+                    description: "panelTintedDesc",
+                    default: false,
+                },
+            ],
+        }),
+
+        // 10. 独立顶层行：插件自行实现的详细日志输出开关（通过 PanelLogger 注入）
         defineFieldItem({
             id: "debug-logging",
             category: "panel",
@@ -425,10 +606,10 @@ export function createExampleSettings(resolveDynamicScopes: () => SettingOption[
             },
         }),
 
-        // 9. 面板自身内置设置项（搜索、折叠、布局、窗口模式、移动端页签、不可用条目灰显）
+        // 11. 面板自身内置设置项（搜索、折叠、布局、窗口模式、移动端页签、不可用条目灰显、禁用文字选择）
         ...builtin.items,
 
-        // 10. 独立顶层行：说明块（note）+ 占位符 + 短链接 + 配套动作按钮
+        // 12. 独立顶层行：说明块（note）+ 占位符 + 短链接 + 配套动作按钮（短页签亦便于验证移动端短页收起搜索框）
         defineFieldItem({
             id: "about-info",
             category: "about",
