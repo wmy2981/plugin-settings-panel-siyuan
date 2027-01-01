@@ -18,7 +18,6 @@ import {
 } from "./custom-controls";
 
 const REPO_URL = "https://github.com/wmy2981/plugin-settings-panel-siyuan";
-const PACKAGE_NAME = "@wmy2981/plugin-settings-panel-siyuan";
 
 interface SiYuanSyncWindow {
     siyuan?: {
@@ -203,15 +202,33 @@ function openSummarySheet(ctx: PanelActionContext): void {
     const accent = normalizeAccentColor(badge.accentColor) || ctx.i18n("badgeAccentThemeShort");
     const opacity = typeof badge.opacity === "number" ? badge.opacity : 90;
     const fontSize = typeof badge.fontSize === "number" ? badge.fontSize : 12;
+    const modeLabels: Record<string, string> = {
+        off: ctx.i18n("rulesModeOff"),
+        prefix: ctx.i18n("rulesModePrefix"),
+        template: ctx.i18n("rulesModeTemplate"),
+    };
+    const scopeLabels: Record<string, string> = {
+        workspace: ctx.i18n("scopeDefault"),
+        daily: ctx.i18n("scopeDaily"),
+        archive: ctx.i18n("scopeArchive"),
+    };
+    const densityLabels: Record<string, string> = {
+        comfortable: ctx.i18n("panelDensityComfortable"),
+        compact: ctx.i18n("panelDensityCompact"),
+        spacious: ctx.i18n("panelDensitySpacious"),
+    };
+    const modeKey = String(rules.mode ?? "off");
+    const scopeKey = String(scope.scope ?? "workspace");
+    const densityKey = String(appearance.density ?? "comfortable");
     const rows: [string, string][] = [
         [ctx.i18n("badgeTitle"), ctx.i18n(badge.enabled ? "previewStatusOn" : "previewStatusOff")],
         [ctx.i18n("badgeLabelTitle"), String(badge.label ?? "")],
         [ctx.i18n("badgeOpacityTitle"), `${opacity}%`],
         [ctx.i18n("badgeFontSizeTitle"), `${fontSize}px`],
         [ctx.i18n("badgeAccentTitle"), accent],
-        [ctx.i18n("rulesModeTitle"), String(rules.mode ?? "off")],
-        [ctx.i18n("preferredScopeTitle"), String(scope.scope ?? "workspace")],
-        [ctx.i18n("panelDensityTitle"), String(appearance.density ?? "comfortable")],
+        [ctx.i18n("rulesModeTitle"), modeLabels[modeKey] ?? modeKey],
+        [ctx.i18n("preferredScopeTitle"), scopeLabels[scopeKey] ?? scopeKey],
+        [ctx.i18n("panelDensityTitle"), densityLabels[densityKey] ?? densityKey],
         [ctx.i18n("debugTitle"), ctx.i18n(debug.enabled ? "previewStatusOn" : "previewStatusOff")],
     ];
 
@@ -730,7 +747,6 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                 key: "summary",
                 text: "aboutNote",
                 values: {
-                    package: PACKAGE_NAME,
                     version: examplePkg.version,
                     repo: REPO_URL,
                 },
@@ -764,21 +780,21 @@ export function createExampleSettings(deps: ExampleSettingsDeps): ExampleSetting
                     {
                         value: "native-ui",
                         title: "aboutSlideNativeTitle",
-                        badge: "UI",
+                        badge: "aboutSlideNativeBadge",
                         icon: "iconSettings",
                         description: "aboutSlideNativeDesc",
                     },
                     {
                         value: "apis",
                         title: "aboutSlideApiTitle",
-                        badge: "API",
+                        badge: "aboutSlideApiBadge",
                         icon: "iconCalendar",
                         description: "aboutSlideApiDesc",
                     },
                     {
                         value: "rich-text",
                         title: "aboutSlideRichTitle",
-                        badge: "Markdown",
+                        badge: "aboutSlideRichBadge",
                         icon: "iconEdit",
                         description: "aboutSlideRichDesc",
                         action: {

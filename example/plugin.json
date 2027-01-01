@@ -17,8 +17,8 @@
     "zh-CN": "设置面板示例插件"
   },
   "description": {
-    "default": "Example SiYuan plugin demonstrating @wmy2981/plugin-settings-panel-siyuan.",
-    "zh-CN": "演示 @wmy2981/plugin-settings-panel-siyuan 用法的思源笔记插件示例。"
+    "default": "Example plugin showcasing native-style settings panels and controls in SiYuan Note.",
+    "zh-CN": "展示思源笔记原生风格设置面板与各类交互控件的示例插件。"
   },
   "readme": {
     "default": "README.md",
