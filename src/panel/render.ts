@@ -135,6 +135,7 @@ export interface PanelRenderHost {
     isMobileNewTabBarEnabled(): boolean;
     isRichTextEnabled(): boolean;
     isSearchClearable?(): boolean;
+    searchPlaceholder?(): string | undefined;
     isTextSelectionDisabled(): boolean;
     isFrozen(): boolean;
     visibleItemsAll(): NormalizedSettingsItem[];
@@ -429,9 +430,10 @@ export class PanelRender {
             ));
         }
 
+        const customSearchPlaceholder = this.host.searchPlaceholder?.();
         const search = searchBoxHtml(
             c,
-            this.host.t("panel.search.placeholder"),
+            customSearchPlaceholder ? this.host.t(customSearchPlaceholder) : this.host.t("panel.search.placeholder"),
             this.host.t("panel.search.clear"),
             this.host.isSearchClearable ? this.host.isSearchClearable() : true,
         );
@@ -948,38 +950,6 @@ export class PanelRender {
         };
     }
 
-    validateNumberField(
-        field: Extract<SettingField, {kind: "number";}>,
-        value: number,
-    ): string | undefined {
-        if (!field.validate || !Number.isFinite(value)) {
-            return undefined;
-        }
-        try {
-            const msg = field.validate(value);
-            return msg ? this.host.t(msg) : undefined;
-        } catch (error) {
-            this.host.reporter.report(`number.${field.key}.validate`, error, false, this.host.root?.ownerDocument);
-            return undefined;
-        }
-    }
-
-    validateTextField(
-        field: Extract<SettingField, {kind: "text" | "password" | "textarea";}>,
-        value: string,
-    ): string | undefined {
-        if (!field.validate) {
-            return undefined;
-        }
-        try {
-            const msg = field.validate(value);
-            return msg ? this.host.t(msg) : undefined;
-        } catch (error) {
-            this.host.reporter.report(`${field.kind}.${field.key}.validate`, error, false, this.host.root?.ownerDocument);
-            return undefined;
-        }
-    }
-
     carouselSlidesOf(
         item: NormalizedSettingsItem,
         field: Extract<SettingField, {kind: "carousel";}>,
@@ -1446,7 +1416,6 @@ export class PanelRender {
                 );
             case "number": {
                 const numValue = Number(config[field.key] ?? field.default);
-                const error = this.validateNumberField(field, numValue);
                 return numberRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -1461,7 +1430,6 @@ export class PanelRender {
                         clearable: field.clearable === true,
                         clearLabel: field.clearable ? this.host.t("panel.common.clear") : undefined,
                         monospace: field.monospace,
-                        error,
                         hasValidate: Boolean(field.validate),
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
@@ -1522,7 +1490,6 @@ export class PanelRender {
             }
             case "text": {
                 const value = String(config[field.key] ?? field.default);
-                const error = this.validateTextField(field, value);
                 const hasEnhanced = Boolean(
                     field.secret || field.copyable || field.clearable || field.monospace || field.validate,
                 );
@@ -1544,7 +1511,6 @@ export class PanelRender {
                         maxLength: field.maxLength,
                         autocomplete: field.autocomplete,
                         spellcheck: field.spellcheck,
-                        error,
                         hasValidate: Boolean(field.validate),
                         showLabel: hasEnhanced ? this.host.t("panel.password.show") : undefined,
                         hideLabel: hasEnhanced ? this.host.t("panel.password.hide") : undefined,
@@ -1558,7 +1524,6 @@ export class PanelRender {
             }
             case "password": {
                 const value = String(config[field.key] ?? field.default);
-                const error = this.validateTextField(field, value);
                 return textRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -1575,7 +1540,6 @@ export class PanelRender {
                         monospace: field.monospace !== false,
                         maxLength: field.maxLength,
                         autocomplete: field.autocomplete ?? "off",
-                        error,
                         hasValidate: Boolean(field.validate),
                         showLabel: this.host.t("panel.password.show"),
                         hideLabel: this.host.t("panel.password.hide"),
@@ -1589,7 +1553,6 @@ export class PanelRender {
             }
             case "textarea": {
                 const value = String(config[field.key] ?? field.default);
-                const error = this.validateTextField(field, value);
                 return textareaRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -1606,7 +1569,6 @@ export class PanelRender {
                         copyable: field.copyable,
                         clearable: field.clearable === true,
                         monospace: field.monospace,
-                        error,
                         hasValidate: Boolean(field.validate),
                         copyLabel: field.copyable ? this.host.t("panel.common.copy") : undefined,
                         clearLabel: field.clearable ? this.host.t("panel.common.clear") : undefined,

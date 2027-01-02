@@ -1277,6 +1277,8 @@ export interface MultiFileStoreOptions extends BuiltinStoreOptions {
 export interface PanelSearchOptions {
     /** 是否启用全局搜索（默认 `true`）。 */
     enabled?: boolean;
+    /** 自定义搜索输入框占位提示文案（i18n key 或纯文本；未传时使用内置简短文案）。 */
+    placeholder?: string;
     /** 是否在搜索输入框内显示一键清空叉号按钮（默认 `true`）。 */
     clearable?: boolean;
     /** 快捷键配置（默认全部启用）。 */

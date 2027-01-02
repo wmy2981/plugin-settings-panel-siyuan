@@ -134,6 +134,7 @@ interface ResolvedConfig {
     mobileSwipeToSwitch: boolean;
     mobilePreventInputAutoFocus: boolean;
     searchEnabled: boolean;
+    searchPlaceholder?: string;
     searchClearable: boolean;
     searchShortcuts: SearchShortcutsConfig;
     searchLocales: readonly Record<string, string>[];
@@ -208,6 +209,7 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
         mobileSwipeToSwitch: options.mobile?.swipeToSwitch !== false,
         mobilePreventInputAutoFocus: options.mobile?.preventInputAutoFocus !== false,
         searchEnabled: options.search === false ? false : (searchObj?.enabled !== false),
+        searchPlaceholder: searchObj?.placeholder,
         searchClearable: searchObj?.clearable !== false,
         searchShortcuts: resolveSearchShortcuts(searchObj?.shortcuts),
         searchLocales: searchObj?.locales ?? [],
@@ -476,6 +478,10 @@ export class SettingsPanel {
 
     isSearchClearable(): boolean {
         return this.config.searchClearable;
+    }
+
+    searchPlaceholder(): string | undefined {
+        return this.config.searchPlaceholder;
     }
 
     isTextSelectionDisabled(): boolean {
@@ -976,6 +982,10 @@ export class SettingsPanel {
         if (patch.search !== undefined) {
             const searchObj = typeof patch.search === "object" && patch.search !== null ? patch.search : undefined;
             this.config.searchEnabled = patch.search === false ? false : (searchObj?.enabled !== false);
+            if (searchObj?.placeholder !== undefined && searchObj.placeholder !== this.config.searchPlaceholder) {
+                this.config.searchPlaceholder = searchObj.placeholder;
+                needRerender = true;
+            }
             if (searchObj?.clearable !== undefined && searchObj.clearable !== this.config.searchClearable) {
                 this.config.searchClearable = searchObj.clearable;
                 needRerender = true;

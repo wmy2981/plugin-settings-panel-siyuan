@@ -409,6 +409,22 @@ export class PanelEdits {
         void this.commit(itemId, {[key]: next});
     }
 
+    private hasFieldValidator(encodedKey: string): boolean {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find((entry) => entry.key === key);
+        if (!field) {
+            return false;
+        }
+        return (field.kind === "text" || field.kind === "password" || field.kind === "textarea" ||
+            field.kind === "number") && typeof field.validate === "function";
+    }
+
+    private hasPendingKey(itemId: string, key: string): boolean {
+        const queued = this.pending.get(itemId);
+        return Boolean(queued && Object.prototype.hasOwnProperty.call(queued, key));
+    }
+
     private validateTextControl(encodedKey: string, raw: string): boolean {
         const [itemId, key] = parseBindKey(encodedKey);
         const item = this.lookupItem(itemId);
@@ -483,6 +499,7 @@ export class PanelEdits {
         }
         if (errorEl) {
             errorEl.textContent = message;
+            errorEl.title = message;
             errorEl.classList.toggle("fn__none", !message);
         }
     }
@@ -529,12 +546,17 @@ export class PanelEdits {
         }
     }
 
+    clearContainerFieldError(container: HTMLElement): void {
+        this.setContainerFieldError(container, "");
+    }
+
     private setContainerFieldError(container: HTMLElement, message: string): void {
         const errorEl = container.querySelector<HTMLElement>("[data-psp-field-error]");
         if (!errorEl) {
             return;
         }
         errorEl.textContent = message;
+        errorEl.title = message;
         errorEl.classList.toggle("fn__none", !message);
     }
 
@@ -793,25 +815,22 @@ export class PanelEdits {
         if (!target) {
             return;
         }
+        this.syncTextInputActions(encodedKey, raw);
+        this.setTextControlError(encodedKey, "");
+        // 含自定义校验的控件在输入过程中不触发校验与写入，统一在失焦 / 提交时校验，避免打扰与误触发
+        if (this.hasFieldValidator(encodedKey)) {
+            this.cancelPendingKey(target.itemId, target.key);
+            return;
+        }
         if (!target.numeric) {
-            if (!this.validateTextControl(encodedKey, raw)) {
-                this.cancelPendingKey(target.itemId, target.key);
-                return;
-            }
             this.schedule(target.itemId, {[target.key]: raw});
             return;
         }
-        this.syncTextInputActions(encodedKey, raw);
         if (raw.trim() === "") {
-            this.setTextControlError(encodedKey, "");
             return;
         }
         const value = Number(raw);
         if (Number.isFinite(value)) {
-            if (!this.validateNumberControl(encodedKey, value, raw)) {
-                this.cancelPendingKey(target.itemId, target.key);
-                return;
-            }
             this.schedule(target.itemId, {[target.key]: value});
         }
     }
@@ -830,6 +849,10 @@ export class PanelEdits {
             }
             if (!this.validateNumberControl(encodedKey, parsed, raw)) {
                 this.cancelPendingKey(target.itemId, target.key);
+                return;
+            }
+            const stored = this.host.store.get(target.itemId)[target.key];
+            if (stored === parsed && !this.hasPendingKey(target.itemId, target.key)) {
                 return;
             }
             if (target.autoExpand) {
@@ -855,6 +878,10 @@ export class PanelEdits {
         }
         if (!this.validateTextControl(encodedKey, nextRaw)) {
             this.cancelPendingKey(target.itemId, target.key);
+            return;
+        }
+        const stored = this.host.store.get(target.itemId)[target.key];
+        if (stored === nextRaw && !this.hasPendingKey(target.itemId, target.key)) {
             return;
         }
         void this.commit(target.itemId, {[target.key]: nextRaw});

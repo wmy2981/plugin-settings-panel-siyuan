@@ -568,6 +568,9 @@ export class PanelActions {
             }
             if (input?.dataset.pspTagsInput) {
                 const container = input.closest<HTMLElement>("[data-psp-tags]");
+                if (container) {
+                    this.edits.clearContainerFieldError(container);
+                }
                 const clearBtn = container?.querySelector<HTMLButtonElement>("[data-psp-tags-clear]");
                 if (clearBtn) {
                     clearBtn.classList.toggle("fn__none", input.value === "");
@@ -664,9 +667,17 @@ export class PanelActions {
             }
         };
         const onFocusOut = (event: FocusEvent): void => {
-            const target = event.target as HTMLInputElement | null;
-            const tagsKey = target?.dataset.pspTagsInput;
-            if (!target || !tagsKey || !target.value.trim()) {
+            const target = event.target as HTMLInputElement | HTMLTextAreaElement | null;
+            if (!target) {
+                return;
+            }
+            const inputKey = target.dataset.pspNumber ?? target.dataset.pspText ?? target.dataset.pspTextarea;
+            if (inputKey) {
+                this.edits.commitInput(inputKey, target.value);
+                return;
+            }
+            const tagsKey = target.dataset.pspTagsInput;
+            if (!tagsKey || !target.value.trim()) {
                 return;
             }
             const [itemId, key] = parseBindKey(tagsKey);
@@ -1516,23 +1527,25 @@ export class PanelActions {
                 }/>
             </label>` :
             "";
-        const content = `<div class="b3-dialog__content" style="display:flex;flex-direction:column;gap:10px;">
-    <label style="display:flex;flex-direction:column;gap:4px;">
-        <span class="ft__on-surface">${escapeHtml(keyLabel)}</span>
-        <input class="b3-text-field fn__block" type="text" data-psp-kv-modal-key="1" autocomplete="off" spellcheck="false" value="${
-            escapeHtml(initial.key)
-        }"${keyPh ? ` placeholder="${escapeHtml(keyPh)}"` : ""}/>
-    </label>
-    <label style="display:flex;flex-direction:column;gap:4px;">
-        <span class="ft__on-surface">${escapeHtml(valueLabel)}</span>
-        <input class="b3-text-field fn__block" type="${
-            field.secretValue ? "password" : "text"
-        }" data-psp-kv-modal-value="1" autocomplete="off" spellcheck="false" value="${
-            escapeHtml(initial.value)
-        }"${valuePh ? ` placeholder="${escapeHtml(valuePh)}"` : ""}/>
-    </label>
+        const content = `<div class="b3-dialog__content" style="display:flex;flex-direction:column;gap:10px;padding-bottom:24px;">
+    <div style="position:relative;display:flex;flex-direction:column;gap:10px;">
+        <label style="display:flex;flex-direction:column;gap:4px;">
+            <span class="ft__on-surface">${escapeHtml(keyLabel)}</span>
+            <input class="b3-text-field fn__block" type="text" data-psp-kv-modal-key="1" autocomplete="off" spellcheck="false" value="${
+                escapeHtml(initial.key)
+            }"${keyPh ? ` placeholder="${escapeHtml(keyPh)}"` : ""}/>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;">
+            <span class="ft__on-surface">${escapeHtml(valueLabel)}</span>
+            <input class="b3-text-field fn__block" type="${
+                field.secretValue ? "password" : "text"
+            }" data-psp-kv-modal-value="1" autocomplete="off" spellcheck="false" value="${
+                escapeHtml(initial.value)
+            }"${valuePh ? ` placeholder="${escapeHtml(valuePh)}"` : ""}/>
+        </label>
+        <div class="ft__error fn__none" data-psp-kv-modal-error="1" role="alert" style="position:absolute;top:calc(100% + 2px);inset-inline:0;font-size:12px;line-height:15px;color:var(--b3-theme-error,#e05252);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;"></div>
+    </div>
     ${toggleHtml}
-    <div class="ft__error fn__none" data-psp-kv-modal-error="1" role="alert" style="font-size:12px;color:var(--b3-theme-error,#e05252);"></div>
 </div>
 <div class="b3-dialog__action">
     <button class="b3-button b3-button--cancel" type="button" data-psp-kv-modal-cancel="1">${
@@ -1569,29 +1582,36 @@ export class PanelActions {
                 return;
             }
             errorEl.textContent = msg;
+            errorEl.title = msg;
             errorEl.classList.toggle("fn__none", !msg);
         };
 
-        const submit = (): void => {
+        const validateEntry = (focusOnError: boolean): KeyValueEntry | null => {
             const nextKey = (keyInput?.value ?? "").trim();
             const nextVal = valInput?.value ?? "";
             if (!nextKey) {
                 showError(this.host.t("panel.kvList.keyRequired"));
-                keyInput?.focus();
-                return;
+                if (focusOnError) {
+                    keyInput?.focus();
+                }
+                return null;
             }
             if (field.allowEmptyValue === false && nextVal === "") {
                 showError(this.host.t("panel.kvList.valueRequired"));
-                valInput?.focus();
-                return;
+                if (focusOnError) {
+                    valInput?.focus();
+                }
+                return null;
             }
             if (
                 !field.allowDuplicateKeys &&
                 current.some((entry, idx) => idx !== editIndex && entry.key === nextKey)
             ) {
                 showError(this.host.t("panel.kvList.duplicateKey"));
-                keyInput?.focus();
-                return;
+                if (focusOnError) {
+                    keyInput?.focus();
+                }
+                return null;
             }
             const nextEntry: KeyValueEntry = field.enableToggle ?
                 {key: nextKey, value: nextVal, enabled: enabledInput ? enabledInput.checked : true} :
@@ -1605,8 +1625,17 @@ export class PanelActions {
                 }
                 if (err) {
                     showError(this.host.t(err));
-                    return;
+                    return null;
                 }
+            }
+            showError("");
+            return nextEntry;
+        };
+
+        const submit = (): void => {
+            const nextEntry = validateEntry(true);
+            if (!nextEntry) {
+                return;
             }
             if (container.isConnected) {
                 this.edits.mutateKvList(container, encoded, (entries) => {
@@ -1620,6 +1649,26 @@ export class PanelActions {
             }
             dialog.destroy();
         };
+
+        let touched = false;
+        const onModalInput = (): void => {
+            touched = true;
+            showError("");
+        };
+        const onModalBlur = (event: FocusEvent): void => {
+            if (!touched) {
+                return;
+            }
+            const nextTarget = event.relatedTarget as Node | null;
+            if (nextTarget && (nextTarget === cancelBtn || nextTarget === keyInput || nextTarget === valInput)) {
+                return;
+            }
+            validateEntry(false);
+        };
+        keyInput?.addEventListener("input", onModalInput);
+        valInput?.addEventListener("input", onModalInput);
+        keyInput?.addEventListener("blur", onModalBlur);
+        valInput?.addEventListener("blur", onModalBlur);
 
         cancelBtn?.addEventListener("click", () => dialog.destroy());
         confirmBtn?.addEventListener("click", submit);

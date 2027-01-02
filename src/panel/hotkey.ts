@@ -266,6 +266,7 @@ export class PanelHotkey {
             return;
         }
         errorEl.textContent = message;
+        errorEl.title = message;
         errorEl.classList.toggle("fn__none", !message);
     }
 
