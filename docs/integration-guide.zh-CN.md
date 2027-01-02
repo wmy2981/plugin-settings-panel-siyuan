@@ -597,7 +597,7 @@ defineGroupItem({
 | `mobile.newTabBar` | `true` | 是否启用新版移动端页签栏（自适应宽度、更强渐隐、左右箭头） |
 | `mobile.swipeToSwitch` | `true` | 开启新版移动端页签时是否启用内容区左右滑动切页 |
 | `mobile.preventInputAutoFocus` | `true` | 移动端打开面板时是否拦截自动聚焦输入框，防止顶起软键盘 |
-| `search` | `true` | `boolean` 或 `{ enabled, shortcuts: { find, slash, escape }, locales }` |
+| `search` | `true` | `boolean` 或 `{ enabled, placeholder, clearable, backdropBlur, shortcuts: { find, slash, escape }, locales }` |
 | `collapse` | `{ mode: "expanded", animate: true, autoExpandOnEnable: true, persist: true, storageName: "collapse-state", verifyWrite: true }` | 设置项折叠模式、过渡动画、开启自动展开与持久化配置 |
 | `unavailable` | `{ show: false, loadStoredConfig: true }` | 不可用条目灰显及是否按需只读回显磁盘旧配置 |
 | `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | 是否记住上次关闭时的页签 |
@@ -628,6 +628,8 @@ defineGroupItem({
 - `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
 - `panel.openDialog(options)` / `panel.openMobileSheetDialog(options)` / `panel.openInputDialog(options)` / `panel.confirm(...)`（自动在面板所属窗口中打开，兼容独立设置窗口）
 
+> `search.backdropBlur` 可通过 `panel.updateConfig({ search: { backdropBlur: true } })` 运行时热更新；仅更新 `search` 的部分字段而省略 `enabled` 时，会保留当前搜索开关状态。
+
 ## 6. 按需暴露面板自身设置给终端用户
 
 如果希望把「设置面板搜索 / 设置项折叠 / 面板布局 / 打开方式 / 移动端新版页签交互 / 显示不可用设置 / 禁用文字选择」中的任意几项暴露到你的插件设置页里，直接使用内置预设工厂（注意预设中 `collapse` 默认值为 `"collapsed"`）：
@@ -654,6 +656,8 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 ```
 
 > 所有内置预设项的文案均已覆盖 23 种按需语言包（主入口默认仅内置 `en`），按需传入 `i18n.locales` 即可；如需调整个别词条，传入 `i18n.messages` 局部覆写。
+
+> `search.backdropBlur` 属于开发者侧视觉能力，因此有意不纳入 `createPanelSettingsItems()`。如需向终端用户提供开关，请自行添加字段，并通过 `panel.updateConfig({ search: { backdropBlur } })` 转发变更（示例插件即采用此方式）。
 
 ## 7. 国际化与跨语言搜索
 
@@ -688,6 +692,25 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
        },
    });
    ```
+4. **桌面端搜索栏渐变模糊背景（可选）**：设置 `search.backdropBlur: true` 后，搜索栏会悬浮在滚动内容上方，采用单层 `backdrop-filter` + `mask-image` 渐隐过渡。该选项默认 `false`，移动端自动忽略（桌面端含 Electron 独立设置窗口均生效）。可通过 `panel.updateConfig({ search: { backdropBlur: true } })` 运行时热更新；渐隐底色默认取 `var(--b3-theme-surface, Canvas)`，动态匹配思源弹窗/设置窗口背景，无需写死色值。也可使用 `style.vars` 覆写视觉变量：
+   ```ts
+   new SettingsPanel({
+       plugin: this,
+       store,
+       items,
+       search: {
+           backdropBlur: true,
+       },
+       style: {
+           vars: {
+               "--psp-search-blur-radius": "8px",
+               "--psp-search-blur-bg": "var(--b3-theme-surface)",
+               "--psp-search-blur-fade-height": "14px",
+           },
+       },
+   });
+   ```
+   在 `prefers-reduced-transparency: reduce` 或不支持 `backdrop-filter` 的环境中，会自动降级为纯背景色线性渐变。
 
 ## 8. 配套工具函数
 

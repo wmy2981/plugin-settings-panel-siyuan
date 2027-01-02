@@ -18,7 +18,7 @@
 - **双内置存储 + 自定义适配**：内置 `SingleFileConfigStore`（单文件存储）与 `MultiFileConfigStore`（按条目分文件存储），均默认开启写后读回校验（可关闭）、失败自动回滚、导入/导出/清空，并开放 `SettingsStoreAdapter` 供任意自定义持久化接入。
 - **开发者侧全量可配置与热更新**：无全局单例，全部面板自身功能均支持初始化配置与运行时热更新（`setLayout`、`setWindowMode`、`setSearchEnabled`、`setCollapseMode`、`setMobileNewTabBar`、`setDisableTextSelection`、`setShowUnavailable`、`refresh`、`updateConfig` 等）：
   - 多页签 / 扁平化 / 无分类单页布局（含 `hideSingleTab`）
-  - 全局搜索（`Ctrl/Cmd+F`、`/`、`Esc` 快捷键、多语联合索引、防 XSS `<mark>` 高亮、搜索前后滚动位置恢复）
+  - 全局搜索（`Ctrl/Cmd+F`、`/`、`Esc` 快捷键、多语联合索引、防 XSS `<mark>` 高亮、搜索前后滚动位置恢复，以及默认关闭、仅桌面端生效的搜索栏渐变模糊背景 `search.backdropBlur`）
   - 设置项折叠（高度/透明度平滑过渡、RTL 左右方向键、从关到开自动展开、单文件持久化、批量折叠/展开）
   - 移动端新版页签交互（自适应宽度、边缘渐隐、左右快捷滚动箭头、内容区左右滑动切换页签）
   - 不可用设置灰显（`enabled`、`frontends`、`minAppVersion`、`maxAppVersion`、自定义 `unavailableReason`、按需只读回显磁盘旧配置、搜索末尾独立分组）

@@ -27,6 +27,7 @@ export const createPanelClasses = (classPrefix?: string): PanelClasses => {
         mobile: `${p}--mobile`,
         mobileNewTabBar: `${p}--mobile-new-tabbar`,
         searchActive: `${p}--search`,
+        searchBlur: `${p}--search-blur`,
         showUnavailable: `${p}--show-unavailable`,
         collapseDisabled: `${p}--collapse-disabled`,
         noSelect: `${p}--no-select`,
@@ -422,3 +423,4 @@ export const DIALOG_SCOPE_ATTR = "data-psp-dialog-scope";
 export const MODAL_SCOPE_ATTR = "data-psp-modal-scope";
 export const TABBAR_HEIGHT_VAR = "--psp-tabbar-height";
 export const MOBILE_VIEWS_MIN_HEIGHT_VAR = "--psp-mobile-views-min-height";
+export const SEARCH_OVERLAY_HEIGHT_VAR = "--psp-search-overlay-height";

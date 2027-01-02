@@ -62,6 +62,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
     private store?: SingleFileConfigStore;
     private panel?: SettingsPanel;
     private unbindBuiltin?: () => void;
+    private unbindSearchBlur?: () => void;
     private statusBarEl?: HTMLElement;
     private isSettingsWindow = false;
     private isReadonly = false;
@@ -108,6 +109,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
             verifyWrite: true,
         });
         await this.store.load(items);
+        const searchBackdropBlur = this.store.get("search-backdrop-blur").enabled === true;
 
         this.panel = new SettingsPanel({
             plugin: this,
@@ -127,6 +129,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
             },
             search: {
                 enabled: true,
+                backdropBlur: searchBackdropBlur,
                 locales: [enLocale, zhCNLocale],
             },
             collapse: {
@@ -147,6 +150,11 @@ export default class SettingsPanelDemoPlugin extends Plugin {
         });
 
         this.unbindBuiltin = builtin.bind(this.panel, this.store);
+        this.unbindSearchBlur = this.store.subscribe("search-backdrop-blur", () => {
+            this.panel?.updateConfig({
+                search: {backdropBlur: this.store?.get("search-backdrop-blur").enabled === true},
+            });
+        });
 
         if (!this.isSettingsWindow && !this.isReadonly) {
             this.initMainWindowUI();
@@ -162,6 +170,8 @@ export default class SettingsPanelDemoPlugin extends Plugin {
         unregisterSettingsWindowBridge();
         this.unbindBuiltin?.();
         this.unbindBuiltin = undefined;
+        this.unbindSearchBlur?.();
+        this.unbindSearchBlur = undefined;
         this.panel?.dispose();
         this.panel = undefined;
         this.store?.dispose();
@@ -1190,6 +1200,24 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                 enabled: false,
                 settings: [
                     {kind: "switch", key: "enabled", title: "fieldEnabled", default: false},
+                ],
+            }),
+
+            // 10. Desktop search bar backdrop blur (example-only switch; library exposes search.backdropBlur)
+            defineGroupItem({
+                id: "search-backdrop-blur",
+                category: "panel",
+                title: "groupSearchBlurTitle",
+                description: "groupSearchBlurDesc",
+                frontends: ["desktop"],
+                settings: [
+                    {
+                        kind: "switch",
+                        key: "enabled",
+                        title: "fieldSearchBlurEnabled",
+                        description: "fieldSearchBlurEnabledDesc",
+                        default: false,
+                    },
                 ],
             }),
 

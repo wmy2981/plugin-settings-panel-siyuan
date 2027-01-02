@@ -275,6 +275,7 @@ export interface PanelClasses {
     readonly mobile: string;
     readonly mobileNewTabBar: string;
     readonly searchActive: string;
+    readonly searchBlur: string;
     readonly showUnavailable: string;
     readonly collapseDisabled: string;
     readonly noSelect: string;
@@ -1992,6 +1993,11 @@ export interface PanelSearchOptions {
     placeholder?: string;
     /** 是否在搜索输入框内显示一键清空叉号按钮（默认 `true`）。 */
     clearable?: boolean;
+    /**
+     * 是否在桌面端为搜索栏启用悬浮渐变模糊背景（默认 `false`）。
+     * 仅在桌面端生效，移动端自动忽略；依赖搜索栏处于启用状态。
+     */
+    backdropBlur?: boolean;
     /** 快捷键配置（默认全部启用）。 */
     shortcuts?: boolean | {
         find?: boolean;

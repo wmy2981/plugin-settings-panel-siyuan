@@ -597,7 +597,7 @@ defineGroupItem({
 | `mobile.newTabBar` | `true` | Enable the new mobile tab bar (content-sized tabs, wider edge fade, quick-scroll arrows) |
 | `mobile.swipeToSwitch` | `true` | Enable horizontal swipe-to-switch panes when `mobile.newTabBar` is active |
 | `mobile.preventInputAutoFocus` | `true` | Suppress programmatic input focus during mobile open to avoid popping the soft keyboard |
-| `search` | `true` | `boolean` or `{ enabled, shortcuts: { find, slash, escape }, locales }` |
+| `search` | `true` | `boolean` or `{ enabled, placeholder, clearable, backdropBlur, shortcuts: { find, slash, escape }, locales }` |
 | `collapse` | `{ mode: "expanded", animate: true, autoExpandOnEnable: true, persist: true, storageName: "collapse-state", verifyWrite: true }` | Collapse mode, animation, auto-expand on enable, and persistence config |
 | `unavailable` | `{ show: false, loadStoredConfig: true }` | Show unavailable items grayed out and lazily preview stored disk values |
 | `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | Persist and restore the last active category tab |
@@ -628,6 +628,8 @@ All methods below take effect immediately while the panel is open (flushing pend
 - `panel.activateTab(categoryId)` / `panel.showMessage(text, timeout?, type?)`
 - `panel.openDialog(options)` / `panel.openMobileSheetDialog(options)` / `panel.openInputDialog(options)` / `panel.confirm(...)` (automatically open in the panel's window, including detached settings windows)
 
+> `search.backdropBlur` is hot-updatable via `panel.updateConfig({ search: { backdropBlur: true } })`; patching `search` without `enabled` preserves the current search toggle state.
+
 ## 6. Exposing Panel-Self Settings to End Users
 
 To expose any subset of panel-self controls (search, collapse, layout, window mode, mobile new tab bar, show unavailable settings, disable text selection) to end users, use the built-in preset factory (note that the preset's default `collapse` mode is `"collapsed"`):
@@ -654,6 +656,8 @@ const unbind = builtin.bind(panel, store); // Syncs initial values and hot-updat
 ```
 
 > All built-in preset copy is covered across the 23 on-demand locale subpaths (main entry bundles `en` only); pass the needed locales via `i18n.locales` and use `i18n.messages` to override individual strings if needed.
+
+> `search.backdropBlur` is intentionally not exposed by `createPanelSettingsItems()` because it is a developer-side visual option. To offer an end-user switch, add your own field and forward changes through `panel.updateConfig({ search: { backdropBlur } })` (the example plugin does this).
 
 ## 7. Internationalization & Cross-Language Search
 
@@ -688,6 +692,25 @@ const unbind = builtin.bind(panel, store); // Syncs initial values and hot-updat
        },
    });
    ```
+4. **Desktop search bar backdrop blur (opt-in)**: Set `search.backdropBlur: true` to float the search bar above scrolling content with a single-layer `backdrop-filter` + `mask-image` fade. It defaults to `false` and is ignored on mobile; desktop dialogs and Electron detached settings windows are both supported. Toggle it live with `panel.updateConfig({ search: { backdropBlur: true } })`. The tint color defaults to `var(--b3-theme-surface, Canvas)`, matching the SiYuan dialog/settings-window background dynamically across themes. Override the visual tokens via `style.vars`:
+   ```ts
+   new SettingsPanel({
+       plugin: this,
+       store,
+       items,
+       search: {
+           backdropBlur: true,
+       },
+       style: {
+           vars: {
+               "--psp-search-blur-radius": "8px",
+               "--psp-search-blur-bg": "var(--b3-theme-surface)",
+               "--psp-search-blur-fade-height": "14px",
+           },
+       },
+   });
+   ```
+   When `prefers-reduced-transparency: reduce` is active or `backdrop-filter` is unsupported, the backdrop automatically falls back to a plain background gradient.
 
 ## 8. Auxiliary Utilities
 

@@ -28,6 +28,14 @@ const flushMicrotasks = async (): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
+const flushAnimationFrame = (): Promise<void> => new Promise((resolve) => {
+    if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => resolve());
+        return;
+    }
+    window.setTimeout(resolve, 0);
+});
+
 const baseCategories: PanelCategory[] = [
     {id: "appearance", label: "外观", icon: "iconTheme"},
     {id: "editor", label: "编辑器", icon: "iconEdit"},
@@ -411,6 +419,188 @@ describe("SettingsPanel search, collapse, and unavailable items", () => {
         searchInput.dispatchEvent(new Event("input", {bubbles: true}));
         const unavailPane = root.querySelector<HTMLElement>('[data-psp-tab-panel="__unavailable"]')!;
         expect(unavailPane.classList.contains("fn__none")).toBe(false);
+    });
+});
+
+describe("SettingsPanel desktop search backdrop blur", () => {
+    it("generates opt-in desktop overlay styles with single-layer blur and graceful fallbacks", () => {
+        const classes = createPanelClasses();
+        const css = buildPanelCss(classes, "search-blur-css");
+
+        expect(classes.searchBlur).toBe("siyuan-settings-panel--search-blur");
+        expect(css).toContain("--psp-search-blur-radius: 8px;");
+        expect(css).toContain("--psp-search-blur-bg: var(--b3-theme-surface, Canvas);");
+        expect(css).not.toContain("--psp-search-blur-bg, var(--b3-theme-background))");
+        expect(css).toContain("--psp-search-blur-fade-height: 14px;");
+        expect(css).toContain(
+            ".siyuan-settings-panel--search-blur:not(.siyuan-settings-panel--mobile) .siyuan-settings-panel__search::before",
+        );
+        expect(css).toContain("backdrop-filter: blur(var(--psp-search-blur-radius, 8px));");
+        expect(css).toContain("mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);");
+        expect(css).toContain("pointer-events: none;");
+        expect(css).toContain("scroll-padding-top: calc(var(--psp-search-overlay-height, 56px) + 8px);");
+        expect(css).toContain(
+            "@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))",
+        );
+        expect(css).toContain("@media (prefers-reduced-transparency: reduce)");
+    });
+
+    it("enables desktop blur on demand, syncs overlay height, and cleans up on toggle changes", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+        });
+        panel.open();
+        const root = panel.root!;
+        const panelEl = root.querySelector<HTMLElement>(".siyuan-settings-panel")!;
+        const search = root.querySelector<HTMLElement>(".siyuan-settings-panel__search")!;
+
+        // 默认关闭
+        expect(panel.isSearchBackdropBlurEnabled()).toBe(false);
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(false);
+        expect(panelEl.style.getPropertyValue("--psp-search-overlay-height")).toBe("");
+
+        // 运行时热更新开启
+        panel.updateConfig({search: {backdropBlur: true}});
+        expect(panel.isSearchBackdropBlurEnabled()).toBe(true);
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(true);
+        await flushAnimationFrame();
+
+        // 尺寸监听同步搜索栏实测高度
+        search.getBoundingClientRect = () => ({height: 62} as DOMRect);
+        window.dispatchEvent(new Event("resize"));
+        await flushAnimationFrame();
+        expect(panelEl.style.getPropertyValue("--psp-search-overlay-height")).toBe("62px");
+
+        // 停用搜索后移除修饰类与高度变量
+        panel.setSearchEnabled(false);
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(false);
+        expect(panelEl.style.getPropertyValue("--psp-search-overlay-height")).toBe("");
+
+        // 仅热更新 backdropBlur 不应意外重新启用搜索
+        panel.updateConfig({search: {backdropBlur: true}});
+        expect(panel.isSearchEnabled()).toBe(false);
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(false);
+
+        // 重新启用搜索后恢复模糊与高度同步
+        panel.setSearchEnabled(true);
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(true);
+        await flushAnimationFrame();
+        expect(panelEl.style.getPropertyValue("--psp-search-overlay-height")).toBe("62px");
+
+        // 关闭 backdropBlur 后移除修饰类与高度变量
+        panel.updateConfig({search: {backdropBlur: false}});
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(false);
+        expect(panelEl.style.getPropertyValue("--psp-search-overlay-height")).toBe("");
+        panel.dispose();
+    });
+
+    it("applies initial backdropBlur config on desktop and ignores it on mobile", async () => {
+        const {plugin} = createMemoryPlugin();
+        const items = createBaseItems();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            categories: baseCategories,
+            items,
+            search: {enabled: true, backdropBlur: true},
+        });
+        panel.open();
+        const panelEl = panel.root!.querySelector<HTMLElement>(".siyuan-settings-panel")!;
+        expect(panelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(true);
+        panel.dispose();
+
+        mockState.frontend = "mobile";
+        const mobileStore = new SingleFileConfigStore(plugin as never);
+        await mobileStore.load(items);
+        const mobilePanel = new SettingsPanel({
+            plugin: plugin as never,
+            store: mobileStore,
+            categories: baseCategories,
+            items,
+            search: {enabled: true, backdropBlur: true},
+        });
+        mobilePanel.open();
+        const mobilePanelEl = mobilePanel.root!.querySelector<HTMLElement>(".siyuan-settings-panel")!;
+        expect(mobilePanel.isSearchBackdropBlurEnabled()).toBe(true);
+        expect(mobilePanelEl.classList.contains("siyuan-settings-panel--mobile")).toBe(true);
+        expect(mobilePanelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(false);
+        expect(mobilePanelEl.style.getPropertyValue("--psp-search-overlay-height")).toBe("");
+        mobilePanel.updateConfig({search: {backdropBlur: true}});
+        expect(mobilePanelEl.classList.contains("siyuan-settings-panel--search-blur")).toBe(false);
+        mobilePanel.dispose();
+    });
+
+    it("observes the search bar via the ownerDocument ResizeObserver and disconnects on cleanup", async () => {
+        const fakeObservers: {observed: Element[]; disconnected: boolean;}[] = [];
+        class FakeResizeObserver {
+            observed: Element[] = [];
+            disconnected = false;
+
+            constructor(_callback: ResizeObserverCallback) {}
+
+            observe(target: Element): void {
+                this.observed.push(target);
+                fakeObservers.push(this);
+            }
+
+            unobserve(target: Element): void {
+                this.observed = this.observed.filter((element) => element !== target);
+            }
+
+            disconnect(): void {
+                this.disconnected = true;
+            }
+        }
+
+        const view = window as unknown as {ResizeObserver?: unknown;};
+        const original = view.ResizeObserver;
+        view.ResizeObserver = FakeResizeObserver;
+        try {
+            const {plugin} = createMemoryPlugin();
+            const items = createBaseItems();
+            const store = new SingleFileConfigStore(plugin as never);
+            await store.load(items);
+
+            const panel = new SettingsPanel({
+                plugin: plugin as never,
+                store,
+                categories: baseCategories,
+                items,
+            });
+            panel.open();
+            const search = panel.root!.querySelector<HTMLElement>(".siyuan-settings-panel__search")!;
+
+            panel.updateConfig({search: {backdropBlur: true}});
+            await flushAnimationFrame();
+            expect(fakeObservers).toHaveLength(1);
+            expect(fakeObservers[0].observed).toContain(search);
+            expect(fakeObservers[0].disconnected).toBe(false);
+
+            panel.setSearchEnabled(false);
+            expect(fakeObservers[0].disconnected).toBe(true);
+
+            panel.setSearchEnabled(true);
+            await flushAnimationFrame();
+            expect(fakeObservers).toHaveLength(2);
+            expect(fakeObservers[1].disconnected).toBe(false);
+
+            panel.updateConfig({search: {backdropBlur: false}});
+            expect(fakeObservers[1].disconnected).toBe(true);
+            panel.dispose();
+        } finally {
+            view.ResizeObserver = original;
+        }
     });
 });
 

@@ -96,7 +96,7 @@ plugin-settings-panel-siyuan/
 │       ├── css.ts                # Plugin-scoped CSS generator & ownerDocument injection
 │       ├── html.ts               # SiYuan native-style HTML builders (escaping & 29 field kinds)
 │       ├── rows.ts               # Row markers, cached grouping, last-row & └ tree guide updates
-│       ├── layout.ts             # Desktop width sizing/viewport polling, detached window & mobile layouts
+│       ├── layout.ts             # Desktop width sizing/viewport polling, detached window, mobile layouts & search overlay height sync
 │       ├── edits.ts              # Save-on-edit, debounced batching, in-flight input protection & rollback
 │       ├── tabs.ts               # Tab switching, scroll-into-view, edge fade arrows & tab persistence
 │       ├── swipe.ts              # Mobile horizontal swipe dual-pane stage & rubber-band edge damping
@@ -195,7 +195,7 @@ Every change should verify all affected areas:
 1. **Pure logic**: SemVer comparison, frontend detection, deterministic multi-reason availability ordering, search matching, and safe highlight segmentation.
 2. **Storage reliability**: Single-file and multi-file I/O, readback mismatch rollback, serialized/exclusive locking, and atomic snapshot rollback on failed imports.
 3. **Panel interactions**: All 24 field kinds rendering & committing, async `optionsProvider` loading/fallback/retry, inline validation, standalone top-level rows vs. grouped rows, debouncing & flush-on-close, and readonly guard + notice.
-4. **Configurability & hot-updates**: Layout switching, search toggle & shortcuts, collapse modes & batch collapse, unavailable item display & lazy raw-disk reads, and tab persistence.
+4. **Configurability & hot-updates**: Layout switching, search toggle/shortcuts & desktop search backdrop blur, collapse modes & batch collapse, unavailable item display & lazy raw-disk reads, and tab persistence.
 5. **Boundaries & isolation**: Electron detached settings window async polling, `ownerDocument` CSS/toast routing, and multi-plugin CSS scope isolation in the same document.
 
 ## 7. Local Integration & Delivery Acceptance

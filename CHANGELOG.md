@@ -15,12 +15,16 @@ Each release section contains both **English** and **简体中文** release note
 <a id="unreleased-en"></a>
 ### English
 
-- No unreleased changes yet.
+- Added opt-in desktop search bar backdrop blur via `search.backdropBlur` (default `false`): a single-layer `backdrop-filter` + `mask-image` fade, `--psp-search-overlay-height` scroll avoidance, `--psp-search-blur-radius` / `--psp-search-blur-bg` (defaults to `var(--b3-theme-surface, Canvas)` to match the SiYuan dialog/window background) / `--psp-search-blur-fade-height` tokens, automatic mobile ignore, and reduced-transparency / unsupported `backdrop-filter` fallbacks.
+- `updateConfig({ search: ... })` now preserves the current search toggle unless `enabled` is explicitly provided.
+- Example plugin adds a desktop-only search bar backdrop blur switch under Panel Settings.
 
 <a id="unreleased-zh-cn"></a>
 ### 简体中文
 
-- 暂无未发布变更。
+- 新增可选的桌面端搜索栏渐变模糊背景 `search.backdropBlur`（默认 `false`）：单层 `backdrop-filter` + `mask-image` 渐隐背板、`--psp-search-overlay-height` 滚动避让、`--psp-search-blur-radius` / `--psp-search-blur-bg`（默认 `var(--b3-theme-surface, Canvas)`，动态匹配思源弹窗/窗口背景）/ `--psp-search-blur-fade-height` 变量、移动端自动忽略，以及 `prefers-reduced-transparency` / 不支持 `backdrop-filter` 时自动降级。
+- `updateConfig({ search: ... })` 未显式传入 `enabled` 时不再重置当前搜索开关状态。
+- 示例插件在「面板设置」中新增仅桌面端可用的搜索栏渐变模糊背景开关。
 
 ## [0.4.0] - 2027-01-02
 

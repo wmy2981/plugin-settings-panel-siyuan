@@ -4,6 +4,7 @@
 import type {PanelDesktopLayoutOptions} from "../types";
 import {
     MOBILE_VIEWS_MIN_HEIGHT_VAR,
+    SEARCH_OVERLAY_HEIGHT_VAR,
     type PanelClasses,
 } from "./classes";
 
@@ -63,6 +64,12 @@ export class PanelLayout {
     private mobileResizeView?: Window;
     private mobileSyncFrame?: number;
     private mobileSyncView?: Window;
+    private searchOverlayObserver?: ResizeObserver;
+    private searchOverlayObserved?: HTMLElement;
+    private searchOverlayResizeHandler?: () => void;
+    private searchOverlayResizeView?: Window;
+    private searchOverlayFrame?: number;
+    private searchOverlayFrameView?: Window;
 
     constructor(private readonly host: PanelLayoutHost) {}
 
@@ -157,6 +164,101 @@ export class PanelLayout {
         this.scheduleMobileSearchCollapseSpaceSync();
     }
 
+    /**
+     * 立即同步桌面端悬浮搜索栏的占位高度到 `--psp-search-overlay-height`；
+     * 未启用或处于移动端时移除该变量并断开尺寸监听。
+     */
+    syncSearchOverlay(): void {
+        const root = this.host.root;
+        const c = this.host.classes;
+        const panel = root?.querySelector<HTMLElement>(`.${c.root}`);
+        if (!panel) {
+            this.stopSearchOverlayWatch();
+            return;
+        }
+        const active = this.host.isSearchEnabled() &&
+            !panel.classList.contains(c.mobile) &&
+            panel.classList.contains(c.searchBlur);
+        if (!active) {
+            this.stopSearchOverlayWatch();
+            panel.style.removeProperty(SEARCH_OVERLAY_HEIGHT_VAR);
+            return;
+        }
+        const search = panel.querySelector<HTMLElement>(`.${c.search}`);
+        if (!search) {
+            this.stopSearchOverlayWatch();
+            panel.style.removeProperty(SEARCH_OVERLAY_HEIGHT_VAR);
+            return;
+        }
+        const height = Math.round(search.getBoundingClientRect().height || search.offsetHeight);
+        if (height > 0) {
+            panel.style.setProperty(SEARCH_OVERLAY_HEIGHT_VAR, `${height}px`);
+        } else {
+            panel.style.removeProperty(SEARCH_OVERLAY_HEIGHT_VAR);
+        }
+        this.watchSearchOverlay(search);
+    }
+
+    /** 重新绑定桌面端悬浮搜索栏尺寸监听并在下一帧刷新占位高度（重渲染或开关切换后调用）。 */
+    refreshSearchOverlay(): void {
+        this.cancelSearchOverlayFrame();
+        const view = this.host.root?.ownerDocument.defaultView;
+        if (!view || typeof view.requestAnimationFrame !== "function") {
+            this.syncSearchOverlay();
+            return;
+        }
+        this.searchOverlayFrameView = view;
+        this.searchOverlayFrame = view.requestAnimationFrame(() => {
+            this.searchOverlayFrame = undefined;
+            this.searchOverlayFrameView = undefined;
+            this.syncSearchOverlay();
+        });
+    }
+
+    private watchSearchOverlay(search: HTMLElement): void {
+        const view = search.ownerDocument.defaultView;
+        if (
+            this.searchOverlayObserved === search &&
+            this.searchOverlayResizeView === view &&
+            (this.searchOverlayObserver || this.searchOverlayResizeHandler)
+        ) {
+            return;
+        }
+        this.stopSearchOverlayWatch();
+        const ObserverCtor = view?.ResizeObserver;
+        if (typeof ObserverCtor === "function") {
+            this.searchOverlayObserver = new ObserverCtor(() => this.refreshSearchOverlay());
+            this.searchOverlayObserver.observe(search);
+        }
+        if (view) {
+            this.searchOverlayResizeView = view;
+            this.searchOverlayResizeHandler = () => this.refreshSearchOverlay();
+            view.addEventListener("resize", this.searchOverlayResizeHandler);
+        }
+        this.searchOverlayObserved = search;
+    }
+
+    private stopSearchOverlayWatch(): void {
+        this.cancelSearchOverlayFrame();
+        this.searchOverlayObserver?.disconnect();
+        this.searchOverlayObserver = undefined;
+        if (this.searchOverlayResizeHandler && this.searchOverlayResizeView) {
+            this.searchOverlayResizeView.removeEventListener("resize", this.searchOverlayResizeHandler);
+        }
+        this.searchOverlayResizeHandler = undefined;
+        this.searchOverlayResizeView = undefined;
+        this.searchOverlayObserved = undefined;
+    }
+
+    private cancelSearchOverlayFrame(): void {
+        if (this.searchOverlayFrame === undefined) {
+            return;
+        }
+        this.searchOverlayFrameView?.cancelAnimationFrame(this.searchOverlayFrame);
+        this.searchOverlayFrame = undefined;
+        this.searchOverlayFrameView = undefined;
+    }
+
     private scheduleMobileSearchCollapseSpaceSync(): void {
         this.cancelMobileSyncFrame();
         const view = this.host.root?.ownerDocument.defaultView;
@@ -243,6 +345,7 @@ export class PanelLayout {
 
     stopViewportWatch(): void {
         this.stopMobileLayoutWatch();
+        this.stopSearchOverlayWatch();
         if (this.viewportTimer === undefined) {
             return;
         }

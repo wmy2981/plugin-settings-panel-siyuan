@@ -138,6 +138,7 @@ interface ResolvedConfig {
     searchEnabled: boolean;
     searchPlaceholder?: string;
     searchClearable: boolean;
+    searchBackdropBlur: boolean;
     searchShortcuts: SearchShortcutsConfig;
     searchLocales: readonly Record<string, string>[];
     collapseAnimate: boolean;
@@ -213,6 +214,7 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
         searchEnabled: options.search === false ? false : (searchObj?.enabled !== false),
         searchPlaceholder: searchObj?.placeholder,
         searchClearable: searchObj?.clearable !== false,
+        searchBackdropBlur: searchObj?.backdropBlur === true,
         searchShortcuts: resolveSearchShortcuts(searchObj?.shortcuts),
         searchLocales: searchObj?.locales ?? [],
         collapseAnimate: collapseObj?.animate !== false,
@@ -483,6 +485,10 @@ export class SettingsPanel {
 
     isSearchClearable(): boolean {
         return this.config.searchClearable;
+    }
+
+    isSearchBackdropBlurEnabled(): boolean {
+        return this.config.searchBackdropBlur;
     }
 
     searchPlaceholder(): string | undefined {
@@ -1037,7 +1043,13 @@ export class SettingsPanel {
         }
         if (patch.search !== undefined) {
             const searchObj = typeof patch.search === "object" && patch.search !== null ? patch.search : undefined;
-            this.config.searchEnabled = patch.search === false ? false : (searchObj?.enabled !== false);
+            if (patch.search === false) {
+                this.config.searchEnabled = false;
+            } else if (patch.search === true) {
+                this.config.searchEnabled = true;
+            } else if (searchObj?.enabled !== undefined) {
+                this.config.searchEnabled = searchObj.enabled !== false;
+            }
             if (searchObj?.placeholder !== undefined && searchObj.placeholder !== this.config.searchPlaceholder) {
                 this.config.searchPlaceholder = searchObj.placeholder;
                 needRerender = true;
@@ -1045,6 +1057,9 @@ export class SettingsPanel {
             if (searchObj?.clearable !== undefined && searchObj.clearable !== this.config.searchClearable) {
                 this.config.searchClearable = searchObj.clearable;
                 needRerender = true;
+            }
+            if (searchObj?.backdropBlur !== undefined) {
+                this.config.searchBackdropBlur = searchObj.backdropBlur === true;
             }
             if (searchObj?.shortcuts !== undefined) {
                 this.config.searchShortcuts = resolveSearchShortcuts(searchObj.shortcuts);
@@ -1578,8 +1593,17 @@ export class SettingsPanel {
             }
             this.search.updateSearch("");
         }
-        if (isMobileFrontend()) {
+        const mobile = isMobileFrontend();
+        const panel = root.querySelector<HTMLElement>(`.${this.classes.root}`);
+        const blur = Boolean(panel) && !mobile && enabled && this.config.searchBackdropBlur;
+        panel?.classList.toggle(this.classes.searchBlur, blur);
+        if (mobile) {
+            this.layoutManager.syncSearchOverlay();
             this.layoutManager.syncMobileSearchCollapseSpace();
+        } else if (blur) {
+            this.layoutManager.refreshSearchOverlay();
+        } else {
+            this.layoutManager.syncSearchOverlay();
         }
     }
 

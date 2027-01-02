@@ -18,7 +18,7 @@ A reusable, SiYuan native-style settings panel engine and pluggable storage laye
 - **Dual Built-in Storage + Custom Adapter**: Ships with `SingleFileConfigStore` (single JSON file) and `MultiFileConfigStore` (one file per item), both with write-then-readback verification (configurable), failure rollback, export/import, and clear-all, plus a clean `SettingsStoreAdapter` interface.
 - **Developer-Configurable & Hot-Updatable**: Every panel feature is instance-scoped and configurable at initialization or updated live via methods (`setLayout`, `setWindowMode`, `setSearchEnabled`, `setCollapseMode`, `setMobileNewTabBar`, `setDisableTextSelection`, `setShowUnavailable`, `refresh`, `updateConfig`, etc.):
   - Tabs / Flat / No-category single-page layouts (`hideSingleTab`)
-  - Global search with `Ctrl/Cmd+F`, `/`, `Esc` shortcuts, multi-locale indexing, safe DOM `<mark>` highlighting, and scroll restoration
+  - Global search with `Ctrl/Cmd+F`, `/`, `Esc` shortcuts, multi-locale indexing, safe DOM `<mark>` highlighting, scroll restoration, and an opt-in desktop-only gradient blur backdrop (`search.backdropBlur`, off by default)
   - Collapsible child sections with smooth height/opacity animation, RTL arrow keys, auto-expand on enable, persistence, and batch collapse/expand
   - Mobile horizontal tab bar with overflow fade, scroll arrows, and content-area swipe-to-switch
   - Unavailable item gray-out (`enabled`, `frontends`, `minAppVersion`, `maxAppVersion`, custom `unavailableReason`), lazy read-only display of stored disk config, and dedicated search group

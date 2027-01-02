@@ -9,6 +9,7 @@ import {
     MOBILE_VIEWS_MIN_HEIGHT_VAR,
     MODAL_SCOPE_ATTR,
     SCOPE_ATTR,
+    SEARCH_OVERLAY_HEIGHT_VAR,
     TABBAR_HEIGHT_VAR,
     type PanelClasses,
 } from "./classes";
@@ -32,6 +33,9 @@ ${R} {
     --psp-side-width: 220px;
     --psp-search-max-width: 22rem;
     --psp-search-padding: 16px 24px 8px 48px;
+    --psp-search-blur-radius: 8px;
+    --psp-search-blur-bg: var(--b3-theme-surface, Canvas);
+    --psp-search-blur-fade-height: 14px;
     --psp-view-padding: 4px 24px 24px;
     --psp-child-indent: 40px;
     --psp-child-guide-offset: 20px;
@@ -612,6 +616,68 @@ ${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
     overflow: visible;
     scrollbar-gutter: auto;
     padding: 0 8px;
+}
+${R}.${c.searchBlur}:not(.${c.mobile}) .${c.search} {
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    z-index: 10;
+    pointer-events: none;
+}
+${R}.${c.searchBlur}:not(.${c.mobile}) .${c.search}::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    bottom: calc(-1 * var(--psp-search-blur-fade-height, 14px));
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        to bottom,
+        var(--psp-search-blur-bg, var(--b3-theme-surface, Canvas)) 0%,
+        transparent 100%
+    );
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--psp-search-blur-bg, var(--b3-theme-surface, Canvas)) 88%, transparent) 0%,
+        color-mix(in srgb, var(--psp-search-blur-bg, var(--b3-theme-surface, Canvas)) 65%, transparent) 68%,
+        transparent 100%
+    );
+    -webkit-backdrop-filter: blur(var(--psp-search-blur-radius, 8px));
+    backdrop-filter: blur(var(--psp-search-blur-radius, 8px));
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+}
+${R}.${c.searchBlur}:not(.${c.mobile}) .${c.searchField} {
+    position: relative;
+    z-index: 1;
+    pointer-events: auto;
+}
+${R}.${c.searchBlur}:not(.${c.mobile}) > .${c.views} > .${c.panes} > .${c.view} {
+    padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 4px);
+    scroll-padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 8px);
+}
+${R}.${c.searchBlur}:not(.${c.mobile}).${c.flatLayout} > .${c.views} > .${c.panes},
+${R}.${c.searchBlur}:not(.${c.mobile}).${c.searchActive} > .${c.views} > .${c.panes} {
+    padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 4px);
+    scroll-padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 8px);
+}
+${R}.${c.searchBlur}:not(.${c.mobile}).${c.flatLayout} > .${c.views} > .${c.panes} > .${c.view},
+${R}.${c.searchBlur}:not(.${c.mobile}).${c.searchActive} > .${c.views} > .${c.panes} > .${c.view} {
+    padding-top: 0;
+    scroll-padding-top: 0;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    ${R}.${c.searchBlur}:not(.${c.mobile}) .${c.search}::before {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    ${R}.${c.searchBlur}:not(.${c.mobile}) .${c.search}::before {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
 }
 ${R} .${c.group} {
     padding: 12px 24px 4px;
@@ -4766,6 +4832,20 @@ ${R} .config-item:not(.${c.unavailable}) .${c.status}[aria-disabled="true"] {
     .b3-dialog__body ${R}.${c.searchActive}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view},
     .b3-dialog__body ${R}.${c.flatLayout}.${c.mobile} > .${c.views} > .${c.panes} > .${c.view} {
         padding: 0 8px;
+    }
+    .b3-dialog__body ${R}.${c.searchBlur}:not(.${c.mobile}) > .${c.views} > .${c.panes} > .${c.view} {
+        padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 4px);
+        scroll-padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 8px);
+    }
+    .b3-dialog__body ${R}.${c.searchBlur}:not(.${c.mobile}).${c.flatLayout} > .${c.views} > .${c.panes},
+    .b3-dialog__body ${R}.${c.searchBlur}:not(.${c.mobile}).${c.searchActive} > .${c.views} > .${c.panes} {
+        padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 4px);
+        scroll-padding-top: calc(var(${SEARCH_OVERLAY_HEIGHT_VAR}, 56px) + 8px);
+    }
+    .b3-dialog__body ${R}.${c.searchBlur}:not(.${c.mobile}).${c.flatLayout} > .${c.views} > .${c.panes} > .${c.view},
+    .b3-dialog__body ${R}.${c.searchBlur}:not(.${c.mobile}).${c.searchActive} > .${c.views} > .${c.panes} > .${c.view} {
+        padding-top: 0;
+        scroll-padding-top: 0;
     }
     .b3-dialog__body ${R} .b3-label.config-item,
     .b3-dialog__body ${R} .config-item {
