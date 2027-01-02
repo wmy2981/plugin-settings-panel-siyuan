@@ -1112,8 +1112,12 @@ export type SettingField =
         editable?: boolean;
         /** 是否允许删除条目（默认 `true`）。 */
         deletable?: boolean;
-        /** 删除条目前是否弹出二次确认框（默认 `false`）。 */
+        /** 删除条目前是否弹出二次确认框（桌面端使用 Dialog，移动端使用思源原生抽屉；默认 `false`）。 */
         confirmDelete?: boolean;
+        /** 自定义删除确认弹窗标题（纯文本或 i18n key，默认使用字段标题）。 */
+        confirmDeleteTitle?: string;
+        /** 自定义删除确认弹窗正文（纯文本或 i18n key，支持 `{key}` 占位符）。 */
+        confirmDeleteText?: string;
         /** 是否允许重复 `key`（默认 `false`）。 */
         allowDuplicateKeys?: boolean;
         /** 是否允许空 `value`（默认 `true`）。 */

@@ -1231,9 +1231,21 @@ export class PanelActions {
                         );
                     };
                     if (kvField?.confirmDelete === true) {
+                        const rawVal = this.host.store.get(itemId)[key];
+                        const rawEntries = normalizeKeyValueList(Array.isArray(rawVal) ? rawVal : [], kvField);
+                        const entryKey = rawEntries[index]?.key ?? "";
+                        const confirmTitle = kvField.confirmDeleteTitle ?
+                            this.host.t(kvField.confirmDeleteTitle) :
+                            this.host.t(kvField.title);
+                        const confirmTextTemplate = kvField.confirmDeleteText ?
+                            this.host.t(kvField.confirmDeleteText) :
+                            this.host.t("panel.kvList.confirmDeleteText");
+                        const confirmText = entryKey ?
+                            confirmTextTemplate.replace(/\{key\}/g, entryKey) :
+                            this.host.t("panel.common.delete");
                         this.host.confirm({
-                            title: this.host.t(kvField.title),
-                            text: this.host.t("panel.common.delete"),
+                            title: confirmTitle,
+                            text: confirmText,
                             isDelete: true,
                             confirm: () => {
                                 doDelete();

@@ -800,6 +800,66 @@ describe("Issue #2 P0 panel controls", () => {
         panel.dispose();
     });
 
+    it("supports configurable kv-list confirmDelete using desktop Dialog and mobile native sheet", async () => {
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "kv-confirm",
+                title: "KV Confirm",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "kv-list",
+                        key: "items",
+                        title: "Headers",
+                        default: [{key: "X-API-Key", value: "123"}],
+                        confirmDelete: true,
+                        confirmDeleteTitle: "Remove Header",
+                        confirmDeleteText: "Confirm deleting {key}?",
+                    },
+                ],
+            }),
+        ];
+
+        // Desktop: confirm opens with custom title & interpolated {key}
+        mockState.frontend = "desktop";
+        const {plugin: desktopPlugin} = createMemoryPlugin();
+        const desktopStore = new SingleFileConfigStore(desktopPlugin as never);
+        await desktopStore.load(items);
+        const desktopPanel = new SettingsPanel({plugin: desktopPlugin as never, store: desktopStore, items});
+        desktopPanel.open();
+
+        type ConfirmCall = {title?: string; text?: string; isDelete?: boolean; mobileSheet?: boolean; confirm?: () => void;};
+        mockState.confirmCalls.length = 0;
+        desktopPanel.root!.querySelector<HTMLButtonElement>('[data-psp-kv-delete="0"]')!.click();
+        expect(mockState.confirmCalls.length).toBe(1);
+        const desktopCall = mockState.confirmCalls[0] as ConfirmCall;
+        expect(desktopCall.title).toBe("Remove Header");
+        expect(desktopCall.text).toBe("Confirm deleting X-API-Key?");
+        expect(desktopCall.isDelete).toBe(true);
+        // Not deleted until confirmed
+        expect((desktopStore.get("kv-confirm").items as KeyValueEntry[]).length).toBe(1);
+        desktopCall.confirm?.();
+        await flushMicrotasks();
+        expect((desktopStore.get("kv-confirm").items as KeyValueEntry[]).length).toBe(0);
+        desktopPanel.dispose();
+
+        // Mobile: confirm routes with mobileSheet: true
+        mockState.frontend = "mobile";
+        const {plugin: mobilePlugin} = createMemoryPlugin();
+        const mobileStore = new SingleFileConfigStore(mobilePlugin as never);
+        await mobileStore.load(items);
+        const mobilePanel = new SettingsPanel({plugin: mobilePlugin as never, store: mobileStore, items});
+        mobilePanel.open();
+
+        mockState.confirmCalls.length = 0;
+        mobilePanel.root!.querySelector<HTMLButtonElement>('[data-psp-kv-delete="0"]')!.click();
+        expect(mockState.confirmCalls.length).toBe(1);
+        const mobileCall = mockState.confirmCalls[0] as ConfirmCall;
+        expect(mobileCall.mobileSheet).toBe(true);
+        expect(mobileCall.text).toBe("Confirm deleting X-API-Key?");
+        mobilePanel.dispose();
+    });
+
     it("guards all P0 controls in readonly mode and supports hotkey recording in detached ownerDocument", async () => {
         const items: SettingsItemInput[] = [
             defineGroupItem({
