@@ -18,12 +18,21 @@ import {
     isColorAlphaEnabled,
     normalizeColorForField,
 } from "./color";
+import {normalizeDateRangeValue} from "./date-range";
+import {normalizeDurationValue} from "./duration";
 import {normalizeEntityValue} from "./entity";
 import {isFilePersisted, normalizeFileValue} from "./file";
 import {normalizeHotkey} from "./hotkey";
 import {normalizeIconValue} from "./icon";
+import {
+    normalizeCheckboxGroupValue,
+    normalizeObjectListValue,
+    normalizeSortableListValue,
+} from "./list-controls";
 import {createPanelLogger} from "./logger";
 import {normalizeRangeValue} from "./range";
+import {normalizeScheduleValue} from "./schedule";
+import {normalizeSpacingValue} from "./spacing";
 import {
     CONFIG_IO_CONCURRENCY,
     listStoredFiles,
@@ -496,6 +505,7 @@ export const normalizeConfig = (
         if (
             field.kind === "button" ||
             field.kind === "note" ||
+            field.kind === "alert" ||
             field.kind === "heading" ||
             field.kind === "divider" ||
             field.kind === "status"
@@ -579,6 +589,20 @@ export const normalizeConfig = (
                 result[field.key] = normalizeFileValue(field.default, field).value;
             } else if (field.kind === "range") {
                 result[field.key] = normalizeRangeValue(field.default, field).value;
+            } else if (field.kind === "checkbox-group") {
+                result[field.key] = normalizeCheckboxGroupValue(field.default, field).value;
+            } else if (field.kind === "sortable-list") {
+                result[field.key] = normalizeSortableListValue(field.default, field).value;
+            } else if (field.kind === "object-list") {
+                result[field.key] = normalizeObjectListValue(field.default, field).value;
+            } else if (field.kind === "duration") {
+                result[field.key] = normalizeDurationValue(field.default, field).value;
+            } else if (field.kind === "date-range") {
+                result[field.key] = normalizeDateRangeValue(field.default, field).value;
+            } else if (field.kind === "schedule") {
+                result[field.key] = normalizeScheduleValue(field.default, field).value;
+            } else if (field.kind === "spacing") {
+                result[field.key] = normalizeSpacingValue(field.default, field).value;
             } else if (field.kind === "color") {
                 const allowEmpty = isColorClearable(field);
                 result[field.key] = normalizeColorForField(field.default, field, allowEmpty) ??
@@ -793,6 +817,76 @@ export const normalizeConfig = (
                     const desc = isColorAlphaEnabled(field) ? "valid color with alpha" : "valid sRGB hex color";
                     warn?.(`"${field.key}" should be ${desc}, got ${JSON.stringify(value)}, falling back to default`);
                     result[field.key] = fallback;
+                }
+                break;
+            }
+            case "checkbox-group": {
+                const checked = normalizeCheckboxGroupValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" should be string[], got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "sortable-list": {
+                const checked = normalizeSortableListValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" has invalid sortable-list value ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "object-list": {
+                const checked = normalizeObjectListValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" should be ObjectListRecord[], got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "duration": {
+                const checked = normalizeDurationValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" should be non-negative duration number, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "date-range": {
+                const checked = normalizeDateRangeValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" should be valid DateRangeValue, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "schedule": {
+                const checked = normalizeScheduleValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" has invalid schedule value ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "spacing": {
+                const checked = normalizeSpacingValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" should be valid SpacingValue, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
                 }
                 break;
             }

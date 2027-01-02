@@ -9,6 +9,7 @@ import type {
     EntityLoaderContext,
     EntityOption,
     SettingField,
+    SiYuanBlockType,
     SiYuanEntityType,
 } from "../types";
 
@@ -218,8 +219,36 @@ interface RawSearchBlock {
     hPath?: string;
     content?: string;
     fContent?: string;
+    fcontent?: string;
+    markdown?: string;
     name?: string;
+    type?: string;
+    subType?: string;
     ial?: Record<string, string>;
+}
+
+interface RawSearchTemplate {
+    path?: string;
+    relativePath?: string;
+    content?: string;
+}
+
+interface RawDirEntry {
+    name?: string;
+    isDir?: boolean;
+    isSymlink?: boolean;
+    updated?: number;
+}
+
+interface RawAvSearchResult {
+    avID?: string;
+    avName?: string;
+    viewName?: string;
+    viewID?: string;
+    viewLayout?: string;
+    blockID?: string;
+    hPath?: string;
+    children?: RawAvSearchResult[];
 }
 
 interface RawTagNode {
@@ -431,6 +460,332 @@ export const fetchSiYuanTags = async (options: {sort?: number;} = {}): Promise<E
     return out;
 };
 
+const normalizeWorkspacePath = (raw: string, fallback = "/data"): string => {
+    const normalized = raw.trim().replace(/\\/g, "/").replace(/\/+/g, "/");
+    if (!normalized) {
+        return fallback;
+    }
+    const withLeading = normalized.startsWith("/") ? normalized : `/${normalized}`;
+    return withLeading.length > 1 ? withLeading.replace(/\/+$/, "") : withLeading;
+};
+
+const matchesExtensions = (fileName: string, extensions?: readonly string[]): boolean => {
+    if (!extensions || extensions.length === 0) {
+        return true;
+    }
+    const lower = fileName.toLowerCase();
+    return extensions.some((ext) => {
+        const clean = ext.trim().toLowerCase();
+        if (!clean) {
+            return false;
+        }
+        const suffix = clean.startsWith(".") ? clean : `.${clean}`;
+        return lower.endsWith(suffix);
+    });
+};
+
+/** 从思源内核检索工作空间模板（基于 `/api/search/searchTemplate`）。 */
+export const fetchSiYuanTemplates = async (options: {
+    query?: string;
+    extensions?: readonly string[];
+    pathFormat?: "relative" | "full";
+} = {}): Promise<EntityOption[]> => {
+    const query = (options.query ?? "").trim();
+    const res = await fetchSyncPost("/api/search/searchTemplate", {k: query});
+    if (!isSuccessResponse<{templates?: RawSearchTemplate[];}>(res)) {
+        throw new Error((res as ApiResponse<unknown> | null)?.msg || "Failed to load templates");
+    }
+    const templates = Array.isArray(res.data?.templates) ? res.data.templates : [];
+    const pathFormat = options.pathFormat ?? "relative";
+    const out: EntityOption[] = [];
+    const seen = new Set<string>();
+    for (const tpl of templates) {
+        const relRaw = (tpl.relativePath ?? "").trim().replace(/\\/g, "/");
+        const fullRaw = (tpl.path ?? "").trim().replace(/\\/g, "/");
+        const displayName = stripSearchHighlights(tpl.content || "") ||
+            (relRaw.split("/").filter(Boolean).pop() ?? fullRaw.split("/").filter(Boolean).pop() ?? "");
+        const id = pathFormat === "full" ? (fullRaw || relRaw) : (relRaw || fullRaw);
+        if (!id || seen.has(id)) {
+            continue;
+        }
+        if (!matchesExtensions(relRaw || fullRaw || displayName, options.extensions)) {
+            continue;
+        }
+        seen.add(id);
+        const dirParts = (relRaw || id).split("/").filter(Boolean);
+        dirParts.pop();
+        out.push({
+            id,
+            label: displayName || id,
+            description: dirParts.length > 0 ? dirParts.join("/") : (relRaw || fullRaw),
+            icon: "iconMarkdown",
+            path: relRaw || fullRaw,
+            hasChildren: false,
+        });
+    }
+    return out;
+};
+
+/** 通过思源内核 `/api/file/readDir` 浏览工作空间目录及文件。 */
+export const fetchSiYuanWorkspaceFiles = async (options: {
+    rootPath?: string;
+    path?: string;
+    extensions?: readonly string[];
+    allowDirectory?: boolean;
+    includeHidden?: boolean;
+} = {}): Promise<EntityOption[]> => {
+    const rootPath = normalizeWorkspacePath(options.rootPath ?? "/data", "/data");
+    const targetPath = options.path ? normalizeWorkspacePath(options.path, rootPath) : rootPath;
+    const res = await fetchSyncPost("/api/file/readDir", {path: targetPath});
+    if (!isSuccessResponse<RawDirEntry[]>(res)) {
+        throw new Error((res as ApiResponse<unknown> | null)?.msg || "Failed to read workspace directory");
+    }
+    const entries = Array.isArray(res.data) ? res.data : [];
+    const includeHidden = options.includeHidden === true;
+    const out: EntityOption[] = [];
+    for (const entry of entries) {
+        const name = (entry.name ?? "").trim();
+        if (!name || (!includeHidden && name.startsWith("."))) {
+            continue;
+        }
+        const isDir = entry.isDir === true;
+        if (!isDir && !matchesExtensions(name, options.extensions)) {
+            continue;
+        }
+        const fullPath = targetPath === "/" ? `/${name}` : `${targetPath}/${name}`;
+        const ext = !isDir && name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : undefined;
+        out.push({
+            id: fullPath,
+            label: name,
+            description: fullPath,
+            icon: isDir ? "iconFolder" : "iconFile",
+            badge: isDir ? undefined : ext,
+            path: fullPath,
+            hasChildren: isDir,
+            isDirectory: isDir,
+        });
+    }
+    out.sort((a, b) => {
+        const aDir = a.isDirectory ? 0 : 1;
+        const bDir = b.isDirectory ? 0 : 1;
+        if (aDir !== bDir) {
+            return aDir - bDir;
+        }
+        return a.label.localeCompare(b.label);
+    });
+    return out;
+};
+
+const ALL_SIYUAN_BLOCK_TYPE_KEYS: readonly SiYuanBlockType[] = [
+    "document",
+    "heading",
+    "list",
+    "listItem",
+    "codeBlock",
+    "htmlBlock",
+    "mathBlock",
+    "table",
+    "blockquote",
+    "superBlock",
+    "paragraph",
+    "embedBlock",
+    "databaseBlock",
+];
+
+const DEFAULT_BLOCK_TYPE_SELECTION: readonly SiYuanBlockType[] = [
+    "heading",
+    "paragraph",
+    "list",
+    "listItem",
+    "codeBlock",
+    "table",
+    "blockquote",
+    "superBlock",
+    "mathBlock",
+    "htmlBlock",
+    "embedBlock",
+    "databaseBlock",
+];
+
+const BLOCK_TYPE_ICON_MAP: Readonly<Record<string, string>> = {
+    d: "iconFile",
+    h: "iconHeadings",
+    p: "iconParagraph",
+    l: "iconList",
+    i: "iconListItem",
+    c: "iconCode",
+    t: "iconTable",
+    b: "iconQuote",
+    s: "iconSuper",
+    m: "iconMath",
+    html: "iconHTML5",
+    query_embed: "iconSQL",
+    av: "iconDatabase",
+    NodeDocument: "iconFile",
+    NodeHeading: "iconHeadings",
+    NodeParagraph: "iconParagraph",
+    NodeList: "iconList",
+    NodeListItem: "iconListItem",
+    NodeCodeBlock: "iconCode",
+    NodeTable: "iconTable",
+    NodeBlockquote: "iconQuote",
+    NodeSuperBlock: "iconSuper",
+    NodeMathBlock: "iconMath",
+    NodeHTMLBlock: "iconHTML5",
+    NodeBlockQueryEmbed: "iconSQL",
+    NodeAttributeView: "iconDatabase",
+};
+
+const BLOCK_TYPE_SHORT_LABEL: Readonly<Record<string, string>> = {
+    d: "doc",
+    h: "heading",
+    p: "paragraph",
+    l: "list",
+    i: "item",
+    c: "code",
+    t: "table",
+    b: "quote",
+    s: "super",
+    m: "math",
+    html: "html",
+    query_embed: "embed",
+    av: "av",
+    NodeDocument: "doc",
+    NodeHeading: "heading",
+    NodeParagraph: "paragraph",
+    NodeList: "list",
+    NodeListItem: "item",
+    NodeCodeBlock: "code",
+    NodeTable: "table",
+    NodeBlockquote: "quote",
+    NodeSuperBlock: "super",
+    NodeMathBlock: "math",
+    NodeHTMLBlock: "html",
+    NodeBlockQueryEmbed: "embed",
+    NodeAttributeView: "av",
+};
+
+/** 检索思源内容块（基于 `/api/search/fullTextSearchBlock`，支持块类型筛选与笔记本限定）。 */
+export const searchSiYuanBlocks = async (options: {
+    query?: string;
+    blockTypes?: readonly SiYuanBlockType[];
+    notebookIds?: readonly string[];
+    notebookNames?: ReadonlyMap<string, string>;
+    limit?: number;
+    method?: 0 | 1 | 2 | 3;
+    showBlockType?: boolean;
+} = {}): Promise<EntityOption[]> => {
+    const query = (options.query ?? "").trim();
+    const pageSize = typeof options.limit === "number" && Number.isFinite(options.limit) && options.limit > 0 ?
+        Math.floor(options.limit) :
+        30;
+    const enabledTypes = new Set(
+        options.blockTypes && options.blockTypes.length > 0 ? options.blockTypes : DEFAULT_BLOCK_TYPE_SELECTION,
+    );
+    const types: Record<string, boolean> = {};
+    for (const key of ALL_SIYUAN_BLOCK_TYPE_KEYS) {
+        types[key] = enabledTypes.has(key);
+    }
+    const payload: Record<string, unknown> = {
+        query,
+        method: options.method ?? 0,
+        types,
+        paths: options.notebookIds && options.notebookIds.length > 0 ? [...options.notebookIds] : [],
+        groupBy: 0,
+        orderBy: query ? 0 : 7,
+        page: 1,
+        pageSize,
+    };
+    const res = await fetchSyncPost("/api/search/fullTextSearchBlock", payload);
+    if (!isSuccessResponse<{blocks?: RawSearchBlock[];}>(res)) {
+        throw new Error((res as ApiResponse<unknown> | null)?.msg || "Failed to search blocks");
+    }
+    const blocks = Array.isArray(res.data?.blocks) ? res.data.blocks : [];
+    const seen = new Set<string>();
+    const results: EntityOption[] = [];
+    for (const block of blocks) {
+        const id = (block.id || "").trim();
+        if (!id || seen.has(id)) {
+            continue;
+        }
+        seen.add(id);
+        const rawText = stripSearchHighlights(block.fContent || block.fcontent || block.content || block.markdown || "");
+        const label = rawText.length > 96 ? `${rawText.slice(0, 96)}…` : (rawText || block.name?.trim() || id);
+        const hPath = (block.hPath ?? "").trim();
+        const nbName = block.box ? options.notebookNames?.get(block.box) : undefined;
+        const descParts = [nbName, hPath].filter(Boolean);
+        const blockType = (block.type ?? "").trim();
+        results.push({
+            id,
+            label,
+            icon: BLOCK_TYPE_ICON_MAP[blockType] ?? "iconParagraph",
+            badge: options.showBlockType !== false ? (BLOCK_TYPE_SHORT_LABEL[blockType] || blockType || undefined) : undefined,
+            notebookId: block.box,
+            path: block.path,
+            description: descParts.join(" · ") || undefined,
+            blockType: blockType || undefined,
+            hasChildren: false,
+        });
+    }
+    return results;
+};
+
+/** 检索思源属性视图 / 数据库（基于 `/api/av/searchAttributeView`）。 */
+export const searchSiYuanAttributeViews = async (options: {
+    query?: string;
+    excludes?: readonly string[];
+    includeViewMatches?: boolean;
+    valueField?: "avID" | "blockID";
+} = {}): Promise<EntityOption[]> => {
+    const payload: {
+        keyword: string;
+        includeViewMatches: boolean;
+        excludes?: string[];
+    } = {
+        keyword: (options.query ?? "").trim(),
+        includeViewMatches: options.includeViewMatches === true,
+    };
+    if (options.excludes && options.excludes.length > 0) {
+        payload.excludes = [...options.excludes];
+    }
+    const res = await fetchSyncPost("/api/av/searchAttributeView", payload);
+    if (!isSuccessResponse<{results?: RawAvSearchResult[];}>(res)) {
+        throw new Error((res as ApiResponse<unknown> | null)?.msg || "Failed to search attribute views");
+    }
+    const rawResults = Array.isArray(res.data?.results) ? res.data.results : [];
+    const valueField = options.valueField ?? "avID";
+    const out: EntityOption[] = [];
+    const seen = new Set<string>();
+    const visit = (list: readonly RawAvSearchResult[]): void => {
+        for (const item of list) {
+            const rawId = valueField === "blockID" ?
+                (item.blockID || item.avID || "") :
+                (item.avID || item.blockID || "");
+            const id = rawId.trim();
+            if (id && !seen.has(id)) {
+                seen.add(id);
+                const avName = (item.avName ?? "").trim();
+                const viewName = (item.viewName ?? "").trim();
+                const label = avName || viewName || id;
+                const descParts = [item.hPath?.trim(), viewName && viewName !== label ? viewName : ""].filter(Boolean);
+                out.push({
+                    id,
+                    label,
+                    description: descParts.join(" · ") || undefined,
+                    badge: item.viewLayout?.trim() || undefined,
+                    icon: "iconDatabase",
+                    hasChildren: false,
+                });
+            }
+            if (Array.isArray(item.children) && item.children.length > 0) {
+                visit(item.children);
+            }
+        }
+    };
+    visit(rawResults);
+    return out;
+};
+
 /** 统一实体数据加载分发（支持开发者 `loader` 覆写与 `filter` 过滤）。 */
 export const loadEntityOptions = async (
     field: Pick<
@@ -442,6 +797,17 @@ export const loadEntityOptions = async (
         | "maxListCount"
         | "searchLimit"
         | "tagSort"
+        | "rootPath"
+        | "extensions"
+        | "allowDirectory"
+        | "includeHidden"
+        | "templatePathFormat"
+        | "blockTypes"
+        | "searchMethod"
+        | "showBlockType"
+        | "avValueField"
+        | "includeViewMatches"
+        | "excludeAvIds"
         | "loader"
         | "filter"
     >,
@@ -459,6 +825,37 @@ export const loadEntityOptions = async (
         });
     } else if (context.entityType === "tag") {
         raw = await fetchSiYuanTags({sort: field.tagSort});
+    } else if (context.entityType === "template") {
+        raw = await fetchSiYuanTemplates({
+            query: context.query,
+            extensions: field.extensions,
+            pathFormat: field.templatePathFormat,
+        });
+    } else if (context.entityType === "workspace-file") {
+        raw = await fetchSiYuanWorkspaceFiles({
+            rootPath: field.rootPath,
+            path: context.path,
+            extensions: field.extensions,
+            allowDirectory: field.allowDirectory,
+            includeHidden: field.includeHidden,
+        });
+    } else if (context.entityType === "block") {
+        raw = await searchSiYuanBlocks({
+            query: context.query,
+            blockTypes: field.blockTypes,
+            notebookIds: field.notebookIds,
+            notebookNames,
+            limit: field.searchLimit,
+            method: field.searchMethod,
+            showBlockType: field.showBlockType,
+        });
+    } else if (context.entityType === "av") {
+        raw = await searchSiYuanAttributeViews({
+            query: context.query,
+            excludes: field.excludeAvIds,
+            includeViewMatches: field.includeViewMatches,
+            valueField: field.avValueField,
+        });
     } else if (context.query && context.query.trim()) {
         raw = await searchSiYuanDocs({
             query: context.query,
@@ -573,6 +970,18 @@ export const defaultEntityIconName = (entityType: SiYuanEntityType): string => {
     }
     if (entityType === "document") {
         return "iconFile";
+    }
+    if (entityType === "template") {
+        return "iconMarkdown";
+    }
+    if (entityType === "workspace-file") {
+        return "iconFolder";
+    }
+    if (entityType === "block") {
+        return "iconParagraph";
+    }
+    if (entityType === "av") {
+        return "iconDatabase";
     }
     return "iconTags";
 };

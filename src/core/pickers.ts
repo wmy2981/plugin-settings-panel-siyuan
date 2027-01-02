@@ -94,6 +94,7 @@ export const openDatePickerBridge = (options: DatePickerBridgeOptions): IDatePic
     const dialog = openMobileSheetDialogInDocument(options.ownerElement, {
         title: options.title || options.labels.title,
         width: "360px",
+        mobileSheet: {initiallyExpanded: false},
         content: `<div class="b3-dialog__content">
     <input class="b3-text-field fn__block" type="${escapeHtml(options.type)}" data-psp-date-fallback="1" value="${
             escapeHtml(initial)
@@ -331,6 +332,7 @@ export const openColorPickerBridge = (options: ColorPickerBridgeOptions): ColorP
     const dialog = openMobileSheetDialogInDocument(options.ownerElement, {
         title: options.title || options.labels.title,
         width: "380px",
+        mobileSheet: {initiallyExpanded: false},
         content: `<div class="b3-dialog__content color-picker">
     <div class="color-picker__preview" style="display:flex;align-items:center;gap:8px;">
         <input type="color" data-psp-color-fb-picker="1" value="${escapeHtml(initial.hex)}" aria-label="${

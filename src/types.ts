@@ -61,28 +61,57 @@ export interface KeyValueEntry {
 }
 
 /** 思源生态实体选择器支持的目标实体类型。 */
-export type SiYuanEntityType = "notebook" | "document" | "tag";
+export type SiYuanEntityType =
+    | "notebook"
+    | "document"
+    | "tag"
+    | "template"
+    | "workspace-file"
+    | "block"
+    | "av";
+
+/** 思源全文块检索支持过滤的块类型键名（与 `/api/search/fullTextSearchBlock` 的 `types` 字段对齐）。 */
+export type SiYuanBlockType =
+    | "document"
+    | "heading"
+    | "list"
+    | "listItem"
+    | "codeBlock"
+    | "htmlBlock"
+    | "mathBlock"
+    | "table"
+    | "blockquote"
+    | "superBlock"
+    | "paragraph"
+    | "embedBlock"
+    | "databaseBlock";
 
 /** 思源实体选项（用于内置 API 结果、自定义 `loader` 与选中回显）。 */
 export interface EntityOption {
-    /** 持久化标准值（笔记本 ID、文档块 ID 或标签名）。 */
+    /** 持久化标准值（笔记本 ID、文档/块 ID、属性视图 ID、标签名或工作空间路径）。 */
     id: string;
-    /** 展示名称（如笔记本名、文档标题或 `#标签`）。 */
+    /** 展示名称（如笔记本名、文档/块标题、模板名、文件名或 `#标签`）。 */
     label: string;
-    /** 可选副标题（如文档所属笔记本或完整路径 `hPath`）。 */
+    /** 可选副标题（如文档所属笔记本、完整路径 `hPath` 或工作空间相对路径）。 */
     description?: string;
     /** 可选图标（Unicode Emoji 或思源图标名）。 */
     icon?: string;
-    /** 文档所属笔记本 ID。 */
+    /** 可选右侧徽标文案（如块类型、数据库视图类型或扩展名）。 */
+    badge?: string;
+    /** 文档/块所属笔记本 ID。 */
     notebookId?: string;
-    /** 文档在笔记本内的存储路径（用于树形展开子文档）。 */
+    /** 文档在笔记本内的存储路径，或工作空间目录/文件相对路径（用于树形展开）。 */
     path?: string;
-    /** 是否包含子文档（决定文档树是否显示展开箭头）。 */
+    /** 是否包含子节点（决定文档树/目录树是否显示展开箭头）。 */
     hasChildren?: boolean;
+    /** 工作空间条目是否为目录（仅 `workspace-file` 使用）。 */
+    isDirectory?: boolean;
     /** 笔记本是否已关闭。 */
     closed?: boolean;
-    /** 标签出现次数（可选）。 */
+    /** 标签出现次数或统计值（可选）。 */
     count?: number;
+    /** 块类型标识（仅 `block` 使用，如 `"p"`、`"h"`、`"c"`）。 */
+    blockType?: string;
 }
 
 /** 实体选择器自定义 `loader` 回调参数。 */
@@ -93,7 +122,7 @@ export interface EntityLoaderContext {
     readonly query: string;
     /** 文档树展开时的目标笔记本 ID。 */
     readonly notebookId?: string;
-    /** 文档树展开时的父路径（根级为 `"/"`）。 */
+    /** 文档树或工作空间文件树展开时的父路径（文档根级为 `"/"`，工作空间默认 `"/data"`）。 */
     readonly path?: string;
 }
 
@@ -238,6 +267,335 @@ export type SliderAppearance = "smooth" | "native";
 
 /** 按钮配色：`primary`（默认主题色）、`pink`（思源捐赠粉，仅 `block` 生效）或 `danger`（思源原生危险红，`outline` 与 `block` 均生效）。 */
 export type ButtonTone = "primary" | "pink" | "danger";
+
+/** `text` / `textarea` 模板占位符快捷插入芯片选项（支持简写字符串或带说明对象）。 */
+export type TemplateVariableOption =
+    | string
+    | {
+        /** 点击后插入到输入框的占位符原文（如 `"{{title}}"`）。 */
+        token: string;
+        /** 可选芯片展示文案（纯文本或 i18n key，省略时直接显示 `token`）。 */
+        label?: string;
+        /** 可选悬浮说明文案（纯文本或 i18n key）。 */
+        description?: string;
+        /** 可选分组标识（纯文本或 i18n key）。 */
+        group?: string;
+    };
+
+/** 语义提示条外观变体。 */
+export type AlertVariant = "subtle" | "outlined" | "left-accent";
+
+/** 时长控件支持的单位标识。 */
+export type DurationUnit = "ms" | "s" | "min" | "h" | "d";
+
+/** 时长控件快捷预设项（传数字时按字段 `storageUnit` 解释）。 */
+export type DurationPreset =
+    | number
+    | {
+        /** 预设数值（省略 `unit` 时按字段 `storageUnit` 解释）。 */
+        value: number;
+        /** 预设数值单位（可选）。 */
+        unit?: DurationUnit;
+        /** 预设芯片文案（纯文本或 i18n key，省略时自动格式化）。 */
+        label?: string;
+    };
+
+/** 日期/时间区间控件持久化结构。 */
+export interface DateRangeValue {
+    /** 起始日期/时间（为空串表示未填）。 */
+    start: string;
+    /** 结束日期/时间（为空串表示未填）。 */
+    end: string;
+}
+
+/** 日期/时间区间快捷预设项。 */
+export type DateRangePreset =
+    | {
+        /** 预设芯片文案（纯文本或 i18n key）。 */
+        label: string;
+        start: string;
+        end: string;
+    }
+    | {
+        /** 预设芯片文案（纯文本或 i18n key）。 */
+        label: string;
+        /** 点击时动态计算区间的工厂函数（如「今天」「近 7 天」）。 */
+        resolve: () => DateRangeValue;
+    };
+
+/** 周期/定时选择器支持的调度模式。 */
+export type ScheduleMode = "interval" | "daily" | "weekly" | "monthly" | "cron";
+
+/** 周期/定时选择器固定间隔模式的单位。 */
+export type ScheduleIntervalUnit = "minute" | "hour";
+
+/** 周期/定时选择器结构化持久化值。 */
+export interface ScheduleValue {
+    /** 可选启用状态（仅当开启 `allowDisable: true` 时使用）。 */
+    enabled?: boolean;
+    /** 调度模式。 */
+    mode: ScheduleMode;
+    /** 间隔数值（`mode === "interval"` 时生效，正整数）。 */
+    interval?: number;
+    /** 间隔单位（`mode === "interval"` 时生效，默认 `"minute"`）。 */
+    intervalUnit?: ScheduleIntervalUnit;
+    /** 每日/每周/每月触发时刻（`HH:mm`，默认 `"09:00"`）。 */
+    time?: string;
+    /** 每周触发星期数组（`0` = 周日，`1..6` = 周一至周六）。 */
+    weekdays?: number[];
+    /** 每月触发日（`1..31`）。 */
+    monthDay?: number;
+    /** 自定义 5 段 Cron 表达式（`mode === "cron"` 时生效，或作为等价表达保存）。 */
+    cron?: string;
+}
+
+/** 周期/定时选择器快捷预设项。 */
+export interface SchedulePreset {
+    /** 预设芯片文案（纯文本或 i18n key）。 */
+    label: string;
+    /** 预设值（支持 `ScheduleValue` 对象或 5 段 Cron 字符串）。 */
+    value: ScheduleValue | string;
+}
+
+/** 四向间距边标识。 */
+export type SpacingSide = "top" | "right" | "bottom" | "left";
+
+/** 四向间距盒子持久化结构。 */
+export interface SpacingValue {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+    /** 可选单位（开启 `units` 或 `storeUnit: true` 时持久化）。 */
+    unit?: string;
+    /** 可选等比联动状态（开启 `storeLinked: true` 时持久化）。 */
+    linked?: boolean;
+}
+
+/** 四向间距快捷预设项。 */
+export interface SpacingPreset {
+    /** 预设芯片文案（纯文本或 i18n key）。 */
+    label: string;
+    /** 统一四边数值或部分边覆写。 */
+    value: number | Partial<SpacingValue>;
+}
+
+/** 多选框组与大列表开关筛选选项（`kind: "checkbox-group"`）。 */
+export interface CheckboxGroupOption extends RadioOption {
+    /** 行尾等宽标识（如 Iconify 集合 `prefix`、规则代号等，参与检索）。 */
+    code?: string;
+    /** 右对齐统计数值（如条目数/图标数）。 */
+    count?: number | string;
+}
+
+/** 可排序勾选列表（`kind: "sortable-list"`）候选项声明。 */
+export interface SortableListOption {
+    /** 唯一项标识。 */
+    id: string;
+    /** 主展示文案（纯文本或 i18n key）。 */
+    label: string;
+    /** 可选副标题说明（纯文本或 i18n key）。 */
+    description?: string;
+    /** 可选徽标文案（纯文本或 i18n key）。 */
+    badge?: string;
+    /** 可选等宽代号。 */
+    code?: string;
+    /** 思源内置 SVG symbol 名或 Emoji。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+    /** 未出现在已存列表时是否默认启用（默认 `true`）。 */
+    defaultEnabled?: boolean;
+    /** 是否锁定启用状态（不可取消勾选，仍可调整顺序，默认 `false`）。 */
+    locked?: boolean;
+    /** 是否禁用该项的勾选与排序交互（默认 `false`）。 */
+    disabled?: boolean;
+}
+
+/** 可排序勾选列表对象持久化条目（`valueFormat: "objects"`）。 */
+export interface SortableListEntry {
+    id: string;
+    enabled: boolean;
+}
+
+/** 结构化对象列表单条记录。 */
+export type ObjectListRecord = Record<string, unknown>;
+
+/** 结构化对象列表弹窗内的子字段 Schema 定义。 */
+export type ObjectListFieldSchema =
+    | {
+        kind: "text";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        placeholder?: string;
+        inputType?: "text" | "url" | "email" | "tel" | "search";
+        required?: boolean;
+        secret?: boolean;
+        monospace?: boolean;
+        trim?: boolean;
+        maxLength?: number;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: string, record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "password";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        placeholder?: string;
+        required?: boolean;
+        revealable?: boolean;
+        monospace?: boolean;
+        trim?: boolean;
+        maxLength?: number;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: string, record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "textarea";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        placeholder?: string;
+        rows?: number;
+        required?: boolean;
+        monospace?: boolean;
+        maxLength?: number;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: string, record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "number";
+        key: string;
+        label: string;
+        description?: string;
+        default?: number;
+        placeholder?: string;
+        min?: number;
+        max?: number;
+        step?: number;
+        unit?: string;
+        required?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: number, record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "slider";
+        key: string;
+        label: string;
+        description?: string;
+        default?: number;
+        min?: number;
+        max?: number;
+        step?: number;
+        unit?: string;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: number, record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "switch";
+        key: string;
+        label: string;
+        description?: string;
+        default?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+    }
+    | {
+        kind: "select";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        options: readonly SettingOption[];
+        required?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: string, record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "radio";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        options: readonly SettingOption[];
+        width?: "full" | "half";
+        disabled?: boolean;
+    }
+    | {
+        kind: "checkbox-group";
+        key: string;
+        label: string;
+        description?: string;
+        default?: readonly string[];
+        options: readonly SettingOption[];
+        min?: number;
+        max?: number;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: string[], record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "tags";
+        key: string;
+        label: string;
+        description?: string;
+        default?: readonly string[];
+        placeholder?: string;
+        maxItems?: number;
+        allowDuplicates?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: string[], record: ObjectListRecord) => string | null | undefined;
+    }
+    | {
+        kind: "color";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        alpha?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+    }
+    | {
+        kind: "date";
+        key: string;
+        label: string;
+        description?: string;
+        default?: string;
+        mode?: DatePickerMode;
+        min?: string;
+        max?: string;
+        required?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+    }
+    | {
+        kind: "duration";
+        key: string;
+        label: string;
+        description?: string;
+        default?: number;
+        storageUnit?: DurationUnit;
+        units?: readonly DurationUnit[];
+        min?: number;
+        max?: number;
+        allowDecimal?: boolean;
+        width?: "full" | "half";
+        disabled?: boolean;
+        validate?: (value: number, record: ObjectListRecord) => string | null | undefined;
+    };
 
 /** `textarea` 字段可选的宿主 `window.hljs` 代码高亮配置。 */
 export interface TextareaHighlightOptions {
@@ -663,6 +1021,198 @@ export interface PanelClasses {
     readonly statusToneSuccess: string;
     readonly statusToneWarning: string;
     readonly statusToneDanger: string;
+    readonly variablesBar: string;
+    readonly variablesLabel: string;
+    readonly variablesList: string;
+    readonly variableChip: string;
+    readonly variablesMore: string;
+    readonly alertRow: string;
+    readonly alert: string;
+    readonly alertSubtle: string;
+    readonly alertOutlined: string;
+    readonly alertLeftAccent: string;
+    readonly alertCompact: string;
+    readonly alertIcon: string;
+    readonly alertBody: string;
+    readonly alertTitle: string;
+    readonly alertText: string;
+    readonly alertActions: string;
+    readonly alertActionsRow: string;
+    readonly alertClose: string;
+    readonly alertToneNeutral: string;
+    readonly alertToneInfo: string;
+    readonly alertToneSuccess: string;
+    readonly alertToneWarning: string;
+    readonly alertToneDanger: string;
+    readonly noteToned: string;
+    readonly noteOutlined: string;
+    readonly noteLeftAccent: string;
+    readonly noteToneNeutral: string;
+    readonly noteToneInfo: string;
+    readonly noteToneSuccess: string;
+    readonly noteToneWarning: string;
+    readonly noteToneDanger: string;
+    readonly durationRow: string;
+    readonly durationBlock: string;
+    readonly duration: string;
+    readonly durationControl: string;
+    readonly durationInput: string;
+    readonly durationUnit: string;
+    readonly durationClear: string;
+    readonly durationHint: string;
+    readonly durationPresets: string;
+    readonly durationPreset: string;
+    readonly durationPresetActive: string;
+    readonly dateRangeRow: string;
+    readonly dateRangeBlock: string;
+    readonly dateRange: string;
+    readonly dateRangeMain: string;
+    readonly dateRangeInputs: string;
+    readonly dateRangeTrigger: string;
+    readonly dateRangeSep: string;
+    readonly dateRangeClear: string;
+    readonly dateRangePresets: string;
+    readonly dateRangePreset: string;
+    readonly dateRangePresetActive: string;
+    readonly scheduleRow: string;
+    readonly schedule: string;
+    readonly scheduleTop: string;
+    readonly scheduleEnable: string;
+    readonly scheduleMode: string;
+    readonly scheduleBody: string;
+    readonly scheduleField: string;
+    readonly scheduleLabel: string;
+    readonly scheduleIntervalInput: string;
+    readonly scheduleIntervalUnit: string;
+    readonly scheduleTimeTrigger: string;
+    readonly scheduleWeekdays: string;
+    readonly scheduleWeekday: string;
+    readonly scheduleWeekdayActive: string;
+    readonly scheduleMonthDay: string;
+    readonly scheduleCronInput: string;
+    readonly schedulePresets: string;
+    readonly schedulePreset: string;
+    readonly schedulePresetActive: string;
+    readonly schedulePreview: string;
+    readonly scheduleCronCode: string;
+    readonly scheduleNextRuns: string;
+    readonly scheduleNextRun: string;
+    readonly spacingRow: string;
+    readonly spacing: string;
+    readonly spacingInline: string;
+    readonly spacingBox: string;
+    readonly spacingGrid: string;
+    readonly spacingCell: string;
+    readonly spacingCellTop: string;
+    readonly spacingCellRight: string;
+    readonly spacingCellBottom: string;
+    readonly spacingCellLeft: string;
+    readonly spacingCellCenter: string;
+    readonly spacingSideLabel: string;
+    readonly spacingInput: string;
+    readonly spacingLinkBtn: string;
+    readonly spacingLinkBtnActive: string;
+    readonly spacingUnit: string;
+    readonly spacingFooter: string;
+    readonly spacingPresets: string;
+    readonly spacingPreset: string;
+    readonly spacingPresetActive: string;
+    readonly spacingReset: string;
+    readonly checkboxGroupRow: string;
+    readonly checkboxGroupBlock: string;
+    readonly checkboxGroup: string;
+    readonly checkboxGroupCard: string;
+    readonly checkboxGroupList: string;
+    readonly checkboxGroupHorizontal: string;
+    readonly checkboxGroupGrid: string;
+    readonly checkboxGroupToolbar: string;
+    readonly checkboxGroupSearch: string;
+    readonly checkboxGroupSearchInput: string;
+    readonly checkboxGroupSearchClear: string;
+    readonly checkboxGroupActions: string;
+    readonly checkboxGroupActionBtn: string;
+    readonly checkboxGroupActionBtnActive: string;
+    readonly checkboxGroupMeta: string;
+    readonly checkboxGroupCount: string;
+    readonly checkboxGroupScroll: string;
+    readonly checkboxGroupItems: string;
+    readonly checkboxGroupOption: string;
+    readonly checkboxGroupOptionActive: string;
+    readonly checkboxGroupOptionDisabled: string;
+    readonly checkboxGroupIndicator: string;
+    readonly checkboxGroupSwitch: string;
+    readonly checkboxGroupBody: string;
+    readonly checkboxGroupHeader: string;
+    readonly checkboxGroupIcon: string;
+    readonly checkboxGroupLabel: string;
+    readonly checkboxGroupBadge: string;
+    readonly checkboxGroupDesc: string;
+    readonly checkboxGroupTrailing: string;
+    readonly checkboxGroupCode: string;
+    readonly checkboxGroupItemCount: string;
+    readonly checkboxGroupEmpty: string;
+    readonly sortableListRow: string;
+    readonly sortableList: string;
+    readonly sortableListCompact: string;
+    readonly sortableListToolbar: string;
+    readonly sortableListSearch: string;
+    readonly sortableListSearchInput: string;
+    readonly sortableListSearchClear: string;
+    readonly sortableListActions: string;
+    readonly sortableListCount: string;
+    readonly sortableListScroll: string;
+    readonly sortableListItems: string;
+    readonly sortableListItem: string;
+    readonly sortableListItemDisabled: string;
+    readonly sortableListItemLocked: string;
+    readonly sortableListItemDragging: string;
+    readonly sortableListItemDragOver: string;
+    readonly sortableListHandle: string;
+    readonly sortableListToggle: string;
+    readonly sortableListCheck: string;
+    readonly sortableListIcon: string;
+    readonly sortableListMain: string;
+    readonly sortableListHeader: string;
+    readonly sortableListLabel: string;
+    readonly sortableListBadge: string;
+    readonly sortableListCode: string;
+    readonly sortableListDesc: string;
+    readonly sortableListControls: string;
+    readonly sortableListBtn: string;
+    readonly sortableListEmpty: string;
+    readonly objectListRow: string;
+    readonly objectList: string;
+    readonly objectListToolbar: string;
+    readonly objectListSearch: string;
+    readonly objectListSearchInput: string;
+    readonly objectListSearchClear: string;
+    readonly objectListCount: string;
+    readonly objectListScroll: string;
+    readonly objectListItems: string;
+    readonly objectListItem: string;
+    readonly objectListItemDisabled: string;
+    readonly objectListItemDragging: string;
+    readonly objectListItemDragOver: string;
+    readonly objectListHandle: string;
+    readonly objectListToggle: string;
+    readonly objectListIcon: string;
+    readonly objectListMain: string;
+    readonly objectListHeader: string;
+    readonly objectListTitle: string;
+    readonly objectListBadge: string;
+    readonly objectListSubtitle: string;
+    readonly objectListItemActions: string;
+    readonly objectListBtn: string;
+    readonly objectListEmpty: string;
+    readonly objectListFooter: string;
+    readonly objectModalForm: string;
+    readonly objectModalGrid: string;
+    readonly objectModalField: string;
+    readonly objectModalFieldHalf: string;
+    readonly objectModalLabel: string;
+    readonly objectModalReq: string;
+    readonly objectModalDesc: string;
+    readonly objectModalError: string;
 }
 
 /** 页签分类声明。 */
@@ -813,7 +1363,7 @@ export interface ButtonConfirmOptions {
     cancelLabel?: string;
 }
 
-/** 面板支持的 29 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
+/** 面板支持的 37 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -854,6 +1404,16 @@ export type SettingField =
         spellcheck?: boolean;
         /** 提交落盘时是否自动裁剪首尾空白（默认 `false`）。 */
         trim?: boolean;
+        /** 可选模板占位符快捷插入芯片列表（点击将 `token` 插入到光标位置）。 */
+        variables?: readonly TemplateVariableOption[];
+        /** 模板变量栏前缀提示文案（纯文本或 i18n key）。 */
+        variablesLabel?: string;
+        /** 模板变量栏位置：`"below"`（默认，输入框下方）或 `"above"`（输入框上方）。 */
+        variablesPosition?: "below" | "above";
+        /** 点击变量芯片时的插入模式：`"cursor"`（默认，插入到光标/替换选区）、`"append"` 或 `"replace"`。 */
+        variablesInsertMode?: "cursor" | "append" | "replace";
+        /** 模板变量栏默认最多展示的芯片数量（超出时显示展开按钮）。 */
+        variablesMaxVisible?: number;
         /** 行内格式校验钩子：返回非空错误文案（纯文本或 i18n key）时显示行内提示并阻止落盘，返回 `null`/`undefined` 表示通过。 */
         validate?: (value: string) => string | null | undefined;
         /** 是否禁用该字段控件（默认 `false`）。 */
@@ -911,6 +1471,16 @@ export type SettingField =
         clearable?: boolean;
         /** 是否使用等宽字体展示（未启用 `highlight` 时生效，默认 `false`）。 */
         monospace?: boolean;
+        /** 可选模板占位符快捷插入芯片列表（点击将 `token` 插入到光标位置，兼容语法高亮叠层）。 */
+        variables?: readonly TemplateVariableOption[];
+        /** 模板变量栏前缀提示文案（纯文本或 i18n key）。 */
+        variablesLabel?: string;
+        /** 模板变量栏位置：`"below"`（默认，输入区下方）或 `"above"`（输入区上方）。 */
+        variablesPosition?: "below" | "above";
+        /** 点击变量芯片时的插入模式：`"cursor"`（默认，插入到光标/替换选区）、`"append"` 或 `"replace"`。 */
+        variablesInsertMode?: "cursor" | "append" | "replace";
+        /** 模板变量栏默认最多展示的芯片数量（超出时显示展开按钮）。 */
+        variablesMaxVisible?: number;
         /** 行内格式校验钩子：返回非空错误文案（纯文本或 i18n key）时显示行内提示并阻止落盘。 */
         validate?: (value: string) => string | null | undefined;
         /**
@@ -1294,9 +1864,18 @@ export type SettingField =
         key: string;
         title: string;
         description?: string;
-        /** 目标思源实体类型：`"notebook"`（笔记本）、`"document"`（文档）或 `"tag"`（标签）。 */
+        /**
+         * 目标思源实体类型：
+         * - `"notebook"`（笔记本）
+         * - `"document"`（文档）
+         * - `"tag"`（标签）
+         * - `"template"`（工作空间模板，基于 `/api/search/searchTemplate`）
+         * - `"workspace-file"`（工作空间文件/目录，基于 `/api/file/readDir`）
+         * - `"block"`（特定内容块，基于 `/api/search/fullTextSearchBlock`）
+         * - `"av"`（思源属性视图/数据库，基于 `/api/av/searchAttributeView`）
+         */
         entityType: SiYuanEntityType;
-        /** 默认值：单选为标准 ID / 标签名 `string`，多选（`multiple: true`）为 `readonly string[]`。 */
+        /** 默认值：单选为标准 ID / 标签名 / 路径 `string`，多选（`multiple: true`）为 `readonly string[]`。 */
         default: string | readonly string[];
         /** 是否启用多选模式（默认 `false`；或当 `default` 为数组时自动启用）。 */
         multiple?: boolean;
@@ -1304,19 +1883,41 @@ export type SettingField =
         minItems?: number;
         /** 多选模式下最多允许选中的数量（省略或 `Infinity` 表示不限）。 */
         maxItems?: number;
-        /** 是否包含已关闭的笔记本（`notebook` / `document` 生效，默认 `false`）。 */
+        /** 是否包含已关闭的笔记本（`notebook` / `document` / `block` 生效，默认 `false`）。 */
         includeClosed?: boolean;
-        /** 仅限定在指定笔记本 ID 范围内选择或浏览文档（可选）。 */
+        /** 仅限定在指定笔记本 ID 范围内选择或浏览文档/块（可选）。 */
         notebookIds?: readonly string[];
         /** 需要排除的笔记本 ID 列表（可选）。 */
         excludeNotebooks?: readonly string[];
-        /** 文档选择器的浏览模式：`"both"`（默认，树形浏览 + 搜索）、`"tree"`（仅树形浏览）或 `"search"`（仅搜索）。 */
+        /** 文档或工作空间文件选择器的浏览模式：`"both"`（默认，树形浏览 + 搜索）、`"tree"`（仅树形浏览）或 `"search"`（仅搜索）。 */
         browseMode?: "both" | "tree" | "search";
+        /** 工作空间根目录路径（`workspace-file` 默认 `"/data"`，如 `"/data/assets"`、"`/data/snippets"`、`"/data/templates"`）。 */
+        rootPath?: string;
+        /** 允许的文件后缀白名单（`workspace-file` / `template` 生效，如 `[".md", ".css", ".js"]`，大小写不敏感）。 */
+        extensions?: readonly string[];
+        /** `workspace-file` 是否允许选中目录本身（默认 `false`，点击目录仅展开子级）。 */
+        allowDirectory?: boolean;
+        /** `workspace-file` 是否包含以 `.` 开头的隐藏文件/目录（默认 `false`）。 */
+        includeHidden?: boolean;
+        /** `template` 持久化路径格式：`"relative"`（默认相对 `/data/templates` 路径）或 `"full"`（完整路径）。 */
+        templatePathFormat?: "relative" | "full";
+        /** `block` 限定检索的思源块类型数组（省略时包含常用正文/标题/列表/代码/表格/引用/数据库块）。 */
+        blockTypes?: readonly SiYuanBlockType[];
+        /** `block` / `document` 全文检索模式（`0` 关键字、`1` 查询语法、`2` SQL、`3` 正则，默认 `0`）。 */
+        searchMethod?: 0 | 1 | 2 | 3;
+        /** `block` 是否在列表中显示块类型徽标（默认 `true`）。 */
+        showBlockType?: boolean;
+        /** `av` 持久化值字段：`"avID"`（默认属性视图 ID）或 `"blockID"`（数据库块 ID）。 */
+        avValueField?: "avID" | "blockID";
+        /** `av` 检索时是否同时匹配视图名（默认 `false`）。 */
+        includeViewMatches?: boolean;
+        /** `av` 需要排除的属性视图 ID 列表（可选）。 */
+        excludeAvIds?: readonly string[];
         /** 文档树单次展开拉取上限（透传 `/api/filetree/listDocsByPath`，默认 `128`）。 */
         maxListCount?: number;
-        /** 文档树最大可展开层级（省略表示不限）。 */
+        /** 文档树或工作空间目录树最大可展开层级（省略表示不限）。 */
         maxDepth?: number;
-        /** 文档搜索单次返回上限（默认 `30`）。 */
+        /** 文档/块搜索单次返回上限（默认 `30`）。 */
         searchLimit?: number;
         /** 搜索输入防抖时长（ms，默认 `220`）。 */
         searchDebounceMs?: number;
@@ -1814,9 +2415,432 @@ export type SettingField =
         labels?: Record<string, string>;
         /** 渲染模式：`"rich"`（默认，启用安全富文本排版）或 `"plain"`（仅纯文本与占位符链接）。 */
         format?: "rich" | "plain";
+        /** 可选语义提示色（传入后按思源语义提示条样式呈现）。 */
+        tone?: StatusTone;
+        /** 语义提示条外观变体（仅设置 `tone` 时生效，默认 `"subtle"`）。 */
+        variant?: AlertVariant;
+        /** 可选语义提示图标（思源 SVG symbol 名、Emoji，或 `false` 隐藏图标）。 */
+        icon?: string | false;
         actions?: NoteAction[];
         /** 动作按钮排列方式：`"column"`（默认右侧竖排）或 `"row"`（横向并排）。 */
         actionsLayout?: "column" | "row";
+        className?: string;
+    }
+    | {
+        kind: "alert";
+        key: string;
+        /** 提示条可选主标题（纯文本或 i18n key）。 */
+        title?: string;
+        /** 提示条正文文案（纯文本、i18n key 或富文本；兼容 `description` 别名）。 */
+        text?: string;
+        /** 提示条正文别名（优先读取 `text`，未传时回落 `description`）。 */
+        description?: string;
+        /** 占位符取值映射（同 `note`）。 */
+        values?: Record<string, string>;
+        /** 占位符链接显示文案映射（同 `note`）。 */
+        labels?: Record<string, string>;
+        /** 语义状态色：`"neutral"`、`"info"`（默认）、`"success"`、`"warning"` 或 `"danger"`。 */
+        tone?: StatusTone;
+        /** 外观变体：`"subtle"`（默认柔和底色）、`"outlined"`（细边框）或 `"left-accent"`（左侧色条）。 */
+        variant?: AlertVariant;
+        /** 图标配置：省略时自动匹配 `tone` 对应的思源图标；传字符串自定义 symbol/Emoji；传 `false` 隐藏图标。 */
+        icon?: string | false;
+        /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+        iconSvg?: string;
+        /** 是否显示可关闭/收起按钮（默认 `false`）。 */
+        closable?: boolean;
+        /** 用户点击关闭按钮后的回调。 */
+        onClose?: (context: PanelActionContext) => void;
+        /** 可选内联快捷操作按钮列表。 */
+        actions?: NoteAction[];
+        /** 动作按钮排列方式：`"row"`（默认横向）或 `"column"`（竖排）。 */
+        actionsLayout?: "row" | "column";
+        /** 是否使用紧凑内边距（默认 `false`）。 */
+        compact?: boolean;
+        /** 是否对正文启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "checkbox-group";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认选中的选项值数组。 */
+        default: readonly string[];
+        /** 静态选项列表（支持 `description`、`badge`、`icon`、`code`、`count`、`disabled`）。 */
+        options?: CheckboxGroupOption[];
+        /** 动态选项提供函数（同步数组或异步 `Promise`）。 */
+        optionsProvider?: () => CheckboxGroupOption[] | Promise<CheckboxGroupOption[]>;
+        /** 视觉外观：`"card"`（默认卡片式）或 `"list"`（紧凑单行/大列表开关模式）。 */
+        appearance?: "card" | "list";
+        /** 勾选指示器样式：`"checkbox"`（默认复选框）或 `"switch"`（思源原生 `.b3-switch` 开关）。 */
+        indicator?: "checkbox" | "switch";
+        /** 选项排列方向：`"vertical"`（默认纵向）、`"horizontal"`（水平换行）或 `"grid"`（多列网格）。 */
+        direction?: "vertical" | "horizontal" | "grid";
+        /** `direction: "grid"` 时的网格列数（`1..4`，默认 `2`；窄屏自动单列）。 */
+        columns?: number;
+        /** 渲染布局：`"block"`（默认）或 `"row"`。 */
+        layout?: "block" | "row";
+        /** 最少需保持选中的数量（默认 `0`）。 */
+        min?: number;
+        /** 最多允许同时选中的数量（省略表示不限）。 */
+        max?: number;
+        /** 是否在顶部展示实时检索框（实时匹配 `label`、`value`、`code` 与 `description`，默认 `false`）。 */
+        searchable?: boolean;
+        /** 顶部检索框占位文案（纯文本或 i18n key）。 */
+        searchPlaceholder?: string;
+        /** 顶部检索框是否显示清空叉号按钮（默认 `true`）。 */
+        searchClearable?: boolean;
+        /** 批量操作栏：`true` 启用全部（全选/清空/反选），或传入子集数组（过滤态下默认仅作用于当前可见项）。 */
+        batchActions?: boolean | readonly ("all" | "clear" | "invert")[];
+        /** 过滤态下批量操作的作用范围：`"visible"`（默认仅作用于当前筛选可见项）或 `"all"`（作用于全部非禁用项）。 */
+        batchScope?: "visible" | "all";
+        /** 是否展示「已选择 N 项」动态统计行（默认 `false`；传 `selectedCountTemplate` 时自动启用）。 */
+        showSelectedCount?: boolean;
+        /** 自定义已选计数文案模板（纯文本或 i18n key，支持 `{selected}`、`{total}`、`{visible}`）。 */
+        selectedCountTemplate?: string;
+        /** 是否在工具栏提供「仅看已选」过滤切换按钮（默认 `false`）。 */
+        showSelectedOnlyToggle?: boolean;
+        /** 列表容器最大高度（px，设置后自动在带边框限高区域内滚动并放行移动端纵向滚动）。 */
+        maxHeight?: number;
+        /** 是否展示选项说明文字（默认 `true`）。 */
+        showDescription?: boolean;
+        /** 是否展示选项行尾等宽 `code` 标识（默认 `true`）。 */
+        showCode?: boolean;
+        /** 是否展示选项右对齐 `count` 统计值（默认 `true`）。 */
+        showCount?: boolean;
+        /** 异步加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 无选项或搜索无匹配时的空态文案（纯文本或 i18n key）。 */
+        emptyText?: string;
+        /** 搜索无匹配项时的专用文案（纯文本或 i18n key）。 */
+        noMatchText?: string;
+        /** 异步加载失败时是否显示重试按钮（默认 `true`）。 */
+        retryable?: boolean;
+        /** 自定义提交前校验钩子：返回非空错误文案时阻止提交并展示行内错误。 */
+        validate?: (value: string[]) => string | null | undefined;
+        /** 是否禁用整个多选框组（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段与选项说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "sortable-list";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认持久化值：`valueFormat: "objects"` 为 `{ id, enabled }[]`，`"ids"` 为有序启用的 `string[]`。 */
+        default: readonly SortableListEntry[] | readonly string[];
+        /** 静态列表项定义（支持图标、说明、徽标、锁定与禁用）。 */
+        options?: SortableListOption[];
+        /** 动态列表项提供函数（同步或异步）。 */
+        optionsProvider?: () => SortableListOption[] | Promise<SortableListOption[]>;
+        /** 持久化格式：`"objects"`（默认，保留完整顺序与每项 `enabled`）或 `"ids"`（仅持久化有序启用的 `id[]`；省略时按 `default` 自动推断）。 */
+        valueFormat?: "objects" | "ids";
+        /** 是否支持勾选启用/禁用（默认 `true`；设为 `false` 时为纯排序列表）。 */
+        checkable?: boolean;
+        /** 启用指示器样式：`"checkbox"`（默认复选框）或 `"switch"`（思源原生 `.b3-switch`）。 */
+        indicator?: "checkbox" | "switch";
+        /** 是否支持拖拽排序（默认 `true`）。 */
+        draggable?: boolean;
+        /** 是否显示拖拽手柄图标（开启 `draggable` 时默认 `true`）。 */
+        showDragHandle?: boolean;
+        /** 是否显示上移/下移按钮（默认 `true`）。 */
+        showMoveButtons?: boolean;
+        /** 最少需保持启用的条目数（默认 `0`）。 */
+        minEnabled?: number;
+        /** 最多允许同时启用的条目数（省略表示不限）。 */
+        maxEnabled?: number;
+        /** 是否在顶部显示搜索过滤框（默认 `false`）。 */
+        searchable?: boolean;
+        /** 搜索框占位文案（纯文本或 i18n key）。 */
+        searchPlaceholder?: string;
+        /** 批量启用操作：`true` 启用全选/清空/反选，或传入子集数组。 */
+        batchActions?: boolean | readonly ("all" | "clear" | "invert")[];
+        /** 是否显示已启用数量统计（默认 `false`）。 */
+        showEnabledCount?: boolean;
+        /** 是否显示「重置默认顺序」按钮（默认 `false`）。 */
+        showReset?: boolean;
+        /** 列表容器最大高度（px，设置后自动限高滚动）。 */
+        maxHeight?: number;
+        /** 是否启用紧凑行高模式（默认 `false`）。 */
+        compact?: boolean;
+        /** 是否保留未出现在静态 `options` 中的已存 ID（默认 `false`）。 */
+        keepUnknown?: boolean;
+        /** 异步加载中文案 / 失败文案 / 空列表文案。 */
+        loadingText?: string;
+        errorText?: string;
+        emptyText?: string;
+        retryable?: boolean;
+        /** 自定义校验钩子。 */
+        validate?: (value: SortableListEntry[] | string[]) => string | null | undefined;
+        /** 是否禁用该控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "object-list";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认结构化记录列表。 */
+        default: readonly ObjectListRecord[];
+        /** 弹窗表单内的子字段 Schema 定义（复用思源原生基础控件）。 */
+        fields: readonly ObjectListFieldSchema[];
+        /** 作为列表行主标题展示的字段 key（省略时自动取首个文本类字段）。 */
+        titleField?: string;
+        /** 作为列表行副标题展示的字段 key。 */
+        subtitleField?: string;
+        /** 作为列表行徽标展示的字段 key。 */
+        badgeField?: string;
+        /** 作为列表行图标展示的字段 key（值支持思源 SVG symbol 名或 Emoji）。 */
+        iconField?: string;
+        /** 作为列表行内联启用开关的布尔字段 key（开启后直接在行首显示 `.b3-switch`）。 */
+        enabledField?: string;
+        /** 自定义行主标题格式化函数。 */
+        formatTitle?: (record: ObjectListRecord, index: number) => string;
+        /** 自定义行副标题格式化函数。 */
+        formatSubtitle?: (record: ObjectListRecord, index: number) => string;
+        /** 自定义行徽标格式化函数。 */
+        formatBadge?: (record: ObjectListRecord, index: number) => string;
+        /** 新增记录时的默认值工厂函数（优先级高于子字段 `default`）。 */
+        createDefault?: () => ObjectListRecord;
+        /** 唯一性校验字段 key（单个或组合，阻止跨条目重复）。 */
+        uniqueBy?: string | readonly string[];
+        /** 是否允许新增（默认 `true`）。 */
+        addable?: boolean;
+        /** 是否允许编辑（默认 `true`）。 */
+        editable?: boolean;
+        /** 是否允许删除（默认 `true`）。 */
+        deletable?: boolean;
+        /** 是否允许一键复制条目（默认 `false`）。 */
+        duplicatable?: boolean;
+        /** 是否允许排序（默认 `true`）。 */
+        sortable?: boolean;
+        /** 是否支持拖拽排序（开启 `sortable` 时默认 `true`）。 */
+        draggable?: boolean;
+        /** 删除前是否弹出二次确认（默认 `false`）。 */
+        confirmDelete?: boolean;
+        /** 自定义删除确认标题（纯文本或 i18n key）。 */
+        confirmDeleteTitle?: string;
+        /** 自定义删除确认正文（纯文本或 i18n key，支持 `{title}` 占位符）。 */
+        confirmDeleteText?: string;
+        /** 最少保留条目数（默认 `0`）。 */
+        minItems?: number;
+        /** 最多允许条目数（省略表示不限）。 */
+        maxItems?: number;
+        /** 是否在列表顶部显示实时搜索框（默认 `false`）。 */
+        searchable?: boolean;
+        /** 搜索框占位文案（纯文本或 i18n key）。 */
+        searchPlaceholder?: string;
+        /** 是否展示条目计数（默认 `false`）。 */
+        showCount?: boolean;
+        /** 列表容器最大高度（px，设置后限高滚动）。 */
+        maxHeight?: number;
+        /** 新增按钮文案 / 空态文案 / 弹窗标题与宽度配置。 */
+        addLabel?: string;
+        emptyText?: string;
+        modalTitleAdd?: string;
+        modalTitleEdit?: string;
+        modalWidth?: string;
+        /** 单条记录保存前校验钩子。 */
+        validateItem?: (record: ObjectListRecord, records: readonly ObjectListRecord[], index: number) => string | null | undefined;
+        /** 整个列表变动前校验钩子。 */
+        validate?: (records: readonly ObjectListRecord[]) => string | null | undefined;
+        /** 是否禁用该控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "duration";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认持久化时长数值（按 `storageUnit` 单位存储）。 */
+        default: number;
+        /** 内部持久化归一化单位（默认 `"ms"`，可选 `"ms" | "s" | "min" | "h" | "d"`）。 */
+        storageUnit?: DurationUnit;
+        /** 允许切换展示的单位集合（默认 `["ms", "s", "min", "h", "d"]`）。 */
+        units?: readonly DurationUnit[];
+        /** 初始展示单位（省略时开启 `autoUnit` 自动挑选最整洁的单位）。 */
+        defaultDisplayUnit?: DurationUnit;
+        /** 外部值同步或初次渲染时是否自动选择最整洁的展示单位（默认 `true`）。 */
+        autoUnit?: boolean;
+        /** 最小允许值（按 `storageUnit` 计，默认 `0`）。 */
+        min?: number;
+        /** 最大允许值（按 `storageUnit` 计，省略表示不限）。 */
+        max?: number;
+        /** 数值输入步长（省略时支持小数默认 `"any"`，否则 `1`）。 */
+        step?: number;
+        /** 是否允许输入小数（如 `1.5 h`，默认 `true`）。 */
+        allowDecimal?: boolean;
+        /** 是否允许 `0` 值（默认 `true`）。 */
+        allowZero?: boolean;
+        /** 是否在输入区显示一键清零/重置最小值按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 快捷预设时长芯片列表（如 `[5000, 30000, 300000]` 或带自定义文案对象）。 */
+        presets?: readonly DurationPreset[];
+        /** 是否在控件旁/下方展示换算后的标准持久化值提示（默认 `false`）。 */
+        showConvertedHint?: boolean;
+        /** 自定义单位显示文案覆写（支持纯文本或 i18n key）。 */
+        unitLabels?: Partial<Record<DurationUnit, string>>;
+        /** 数值输入框占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 渲染布局：默认无预设时为 `"row"`，有预设或换算提示时为 `"block"`。 */
+        layout?: "row" | "block";
+        /** 行内校验钩子（接收按 `storageUnit` 归一化后的数值）。 */
+        validate?: (value: number) => string | null | undefined;
+        /** 是否禁用该控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "date-range";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认起止区间 `{ start, end }`。 */
+        default: DateRangeValue;
+        /** 选择模式：`"date"`（默认）、`"datetime-local"` 或 `"time"`。 */
+        mode?: DatePickerMode;
+        /** 允许的最小时间点（与 `mode` 格式对齐）。 */
+        min?: string;
+        /** 允许的最大时间点（与 `mode` 格式对齐）。 */
+        max?: string;
+        /** 步长（透传思源 `openDatePicker`）。 */
+        step?: string;
+        /** 可选 BCP 47 语言标签。 */
+        locale?: string;
+        /** `time` 模式下是否允许跨午夜区间（如 `23:00–07:00`，默认 `false`）。 */
+        allowCrossMidnight?: boolean;
+        /** 是否允许起止时间相同（默认 `true`）。 */
+        allowSame?: boolean;
+        /** 是否允许整段为空（默认 `true`；`required: true` 时强制为 `false`）。 */
+        allowEmpty?: boolean;
+        /** 是否必填起止区间（默认 `false`）。 */
+        required?: boolean;
+        /** 是否允许只填写起点或只填写终点（默认 `false`）。 */
+        allowPartial?: boolean;
+        /** 是否显示一键清空按钮（非 `required` 时默认 `true`）。 */
+        clearable?: boolean;
+        /** 是否显示日历/时钟图标（默认 `true`）。 */
+        showIcon?: boolean;
+        /** 起止之间的连接符文案（默认 `"–"`）。 */
+        separator?: string;
+        /** 起点 / 终点占位文案（纯文本或 i18n key）。 */
+        startPlaceholder?: string;
+        endPlaceholder?: string;
+        /** 起点 / 终点弹窗标题（纯文本或 i18n key）。 */
+        startPickerTitle?: string;
+        endPickerTitle?: string;
+        /** 快捷预设区间芯片列表（如「今天」「近 7 天」「23:00–07:00」）。 */
+        presets?: readonly DateRangePreset[];
+        /** 自定义单端展示格式化函数。 */
+        formatValue?: (value: string, bound: "start" | "end") => string;
+        /** 自定义区间校验钩子。 */
+        validate?: (value: DateRangeValue) => string | null | undefined;
+        /** 渲染布局：`"block"`（含预设或 `datetime-local` 时默认）或 `"row"`。 */
+        layout?: "row" | "block";
+        /** 是否禁用该控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "schedule";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认周期配置（结构化 `ScheduleValue` 或 5 段 Cron 字符串）。 */
+        default: ScheduleValue | string;
+        /** 持久化格式：`"object"` 或 `"cron"`（省略时按 `default` 类型自动推断）。 */
+        valueFormat?: "object" | "cron";
+        /** 允许用户切换的调度模式集合（默认 `["interval", "daily", "weekly", "monthly", "cron"]`）。 */
+        modes?: readonly ScheduleMode[];
+        /** 固定间隔模式允许的单位集合（默认 `["minute", "hour"]`）。 */
+        intervalUnits?: readonly ScheduleIntervalUnit[];
+        /** 固定间隔最小数值（默认 `1`）。 */
+        minInterval?: number;
+        /** 固定间隔最大数值（默认 `1440`）。 */
+        maxInterval?: number;
+        /** 每周选择器首日：`1`（默认周一）或 `0`（周日）。 */
+        weekStart?: 0 | 1;
+        /** 每周模式是否允许多选星期（默认 `true`）。 */
+        allowMultipleWeekdays?: boolean;
+        /** 对象模式下是否内置启用/停用开关（默认 `false`）。 */
+        allowDisable?: boolean;
+        /** 是否在预览区展示等价的 5 段 Cron 表达式（默认 `true`）。 */
+        showCronPreview?: boolean;
+        /** 是否展示未来触发时间预览：传 `true` 默认 3 次，`false` 或 `0` 隐藏，传正整数展示 N 次（上限 10）。 */
+        showNextRuns?: boolean | number;
+        /** 自定义触发时间格式化函数。 */
+        formatNextRun?: (date: Date) => string;
+        /** 快捷预设周期芯片列表。 */
+        presets?: readonly SchedulePreset[];
+        /** 自定义校验钩子。 */
+        validate?: (value: ScheduleValue | string) => string | null | undefined;
+        /** 是否禁用该控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "spacing";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认四向间距对象 `{ top, right, bottom, left, unit?, linked? }`。 */
+        default: SpacingValue;
+        /** 最小值（未允许负值时默认 `0`）。 */
+        min?: number;
+        /** 最大值（省略表示不限）。 */
+        max?: number;
+        /** 数值步长（默认 `1`）。 */
+        step?: number;
+        /** 是否允许负值（如外边距 margin，默认 `false`）。 */
+        allowNegative?: boolean;
+        /** 是否允许小数（默认 `false`）。 */
+        allowDecimal?: boolean;
+        /** 静态单位后缀（如 `"px"`）。 */
+        unit?: string;
+        /** 可切换单位列表（如 `["px", "rem", "em", "%"]`）。 */
+        units?: readonly string[];
+        /** 是否在持久化对象中保存 `unit` 字段（传 `units` 时默认 `true`）。 */
+        storeUnit?: boolean;
+        /** 初始等比锁定状态（默认 `false`）。 */
+        defaultLinked?: boolean;
+        /** 是否显示等比锁定切换按钮（默认 `true`）。 */
+        allowLinkToggle?: boolean;
+        /** 锁定联动策略：`"all"`（默认四向同步）或 `"axis"`（上下同步、左右同步）。 */
+        linkMode?: "all" | "axis";
+        /** 是否将 `linked` 状态写入持久化对象（默认仅当 `default.linked !== undefined` 时为 `true`）。 */
+        storeLinked?: boolean;
+        /** 视觉布局：`"inline"`（默认紧凑四格一行）或 `"box"`（视觉盒模型十字排布）。 */
+        layout?: "inline" | "box";
+        /** 四边标签自定义文案覆写（支持纯文本或 i18n key）。 */
+        labels?: Partial<Record<SpacingSide, string>>;
+        /** 快捷预设间距芯片列表。 */
+        presets?: readonly SpacingPreset[];
+        /** 是否显示一键重置为默认间距按钮（默认 `false`）。 */
+        showReset?: boolean;
+        /** 自定义校验钩子。 */
+        validate?: (value: SpacingValue) => string | null | undefined;
+        /** 是否禁用该控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -2196,7 +3220,7 @@ export const normalizeItem = (input: SettingsItemInput): NormalizedSettingsItem 
             title,
             description: input.field.kind === "note" || input.field.kind === "divider" ?
                 undefined :
-                input.field.description,
+                (input.field.kind === "alert" ? (input.field.text ?? input.field.description) : input.field.description),
             enabled,
             frontends: input.frontends,
             minAppVersion: input.minAppVersion,
