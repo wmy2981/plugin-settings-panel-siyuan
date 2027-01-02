@@ -351,19 +351,29 @@ describe("Issue #2 P0 panel controls", () => {
         await flushMicrotasks();
         expect(writeText).toHaveBeenCalledWith("sk-initial-123");
 
-        // Validation blocks invalid write on password
+        // Typing does NOT eagerly trigger validation error; validation runs on blur / change
         pwdInput.value = "bad-key";
         pwdInput.dispatchEvent(new Event("input", {bubbles: true}));
-        pwdInput.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        const pwdErr = root.querySelector<HTMLElement>('[data-psp-field-error="auth::apiKey"]')!;
+        expect(pwdErr.classList.contains("fn__none")).toBe(true);
+        expect(store.get("auth").apiKey).toBe("sk-initial-123");
+
+        // Blurring (focusout) triggers validation and blocks invalid write
+        pwdInput.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
         await flushMicrotasks();
         expect(store.get("auth").apiKey).toBe("sk-initial-123");
-        const pwdErr = root.querySelector<HTMLElement>('[data-psp-field-error="auth::apiKey"]')!;
         expect(pwdErr.classList.contains("fn__none")).toBe(false);
         expect(pwdErr.textContent).toBe("Must start with sk-");
+        expect(pwdErr.title).toBe("Must start with sk-");
 
-        // Valid write succeeds and clears error
+        // Re-typing clears stale error immediately before next blur
         pwdInput.value = "sk-valid-999";
-        pwdInput.dispatchEvent(new Event("change", {bubbles: true}));
+        pwdInput.dispatchEvent(new Event("input", {bubbles: true}));
+        expect(pwdErr.classList.contains("fn__none")).toBe(true);
+
+        // Blur commits valid value cleanly
+        pwdInput.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
         await flushMicrotasks();
         expect(store.get("auth").apiKey).toBe("sk-valid-999");
         expect(pwdErr.classList.contains("fn__none")).toBe(true);
@@ -377,19 +387,21 @@ describe("Issue #2 P0 panel controls", () => {
         expect(pwdInput.value).toBe("");
         expect(store.get("auth").apiKey).toBe("");
 
-        // Textarea validation blocks invalid JSON even when initial value was valid
+        // Textarea validation does not fire mid-typing, and blocks invalid JSON on blur
         const ta = root.querySelector<HTMLTextAreaElement>('[data-psp-textarea="auth::jsonCfg"]')!;
         ta.value = "{broken";
         ta.dispatchEvent(new Event("input", {bubbles: true}));
-        ta.dispatchEvent(new Event("change", {bubbles: true}));
+        await flushMicrotasks();
+        const taErr = root.querySelector<HTMLElement>('[data-psp-field-error="auth::jsonCfg"]')!;
+        expect(taErr.classList.contains("fn__none")).toBe(true);
+        ta.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
         await flushMicrotasks();
         expect(store.get("auth").jsonCfg).toBe("{\"ok\":true}");
-        const taErr = root.querySelector<HTMLElement>('[data-psp-field-error="auth::jsonCfg"]')!;
         expect(taErr.classList.contains("fn__none")).toBe(false);
         expect(taErr.textContent).toBe("Invalid JSON");
 
         ta.value = "{\"ok\":false}";
-        ta.dispatchEvent(new Event("change", {bubbles: true}));
+        ta.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
         await flushMicrotasks();
         expect(store.get("auth").jsonCfg).toBe("{\"ok\":false}");
         expect(taErr.classList.contains("fn__none")).toBe(true);
@@ -816,10 +828,16 @@ describe("Issue #2 P0 panel controls", () => {
         expect(root.querySelector('[data-psp-hotkey-trigger="config-all::hk"]')?.classList.contains("b3-text-field")).toBe(true);
         expect(root.querySelector('[data-psp-combobox-trigger="config-all::cb"]')?.classList.contains("b3-text-field")).toBe(true);
 
-        // Square tags add button with zero-margin centered svg
+        // Square tags add button with zero-margin centered svg, native combobox select arrow,
+        // non-overlapping comboboxClear, right-aligned controls, and zero-shift absolute error positioning
         const css = document.getElementById(`${panel.classes.root}-css-${panel.scopeId}`)?.textContent ?? "";
         expect(css).toContain(`.${panel.classes.tagsAddBtn} {\n    flex: 0 0 28px;\n    width: 28px;`);
         expect(css).toContain(`.${panel.classes.tagsAddBtn} svg {\n    width: 14px;\n    height: 14px;\n    margin: 0;`);
+        expect(css).toContain(`background: var(--b3-select-background,`);
+        expect(css).toContain(`.${panel.classes.comboboxClear} {\n    inset-inline-end: 26px;`);
+        expect(css).toContain(`.${panel.classes.fieldError} {\n    position: absolute;\n    top: calc(100% + 2px);`);
+        expect(css).toContain(`margin-inline-start: auto;`);
+        expect(root.querySelector(`.${panel.classes.comboboxChevron}`)).toBeNull();
 
         // Default-off clear buttons
         expect(root.querySelector('[data-psp-input-clear="config-all::plain"]')).toBeNull();
@@ -832,8 +850,12 @@ describe("Issue #2 P0 panel controls", () => {
         const numClear = root.querySelector<HTMLButtonElement>('[data-psp-input-clear="config-all::port"]')!;
         expect(numClear.closest(`.${panel.classes.inputInner}`)).not.toBeNull();
         const portInput = root.querySelector<HTMLInputElement>('[data-psp-number="config-all::port"]')!;
+        // Typing an invalid number does not show error until blur
         portInput.value = "80";
-        portInput.dispatchEvent(new Event("change", {bubbles: true}));
+        portInput.dispatchEvent(new Event("input", {bubbles: true}));
+        await flushMicrotasks();
+        expect(root.querySelector('[data-psp-field-error="config-all::port"]')?.classList.contains("fn__none")).toBe(true);
+        portInput.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
         await flushMicrotasks();
         expect(store.get("config-all").port).toBe(8080); // blocked by validate
         expect(root.querySelector('[data-psp-field-error="config-all::port"]')?.textContent).toBe("Port too low");
@@ -943,5 +965,56 @@ describe("Issue #2 P0 panel controls", () => {
         const fbConfirm = confirmInDocument(document, {title: "FB Confirm", text: "ok"});
         expect(fbConfirm.element.querySelector("#confirmDialogConfirmBtn")).not.toBeNull();
         fbConfirm.destroy();
+    });
+
+    it("supports custom search placeholder and concise built-in placeholders without initial validation noise", async () => {
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "init-invalid",
+                title: "Init",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "text",
+                        key: "token",
+                        title: "Token",
+                        default: "bad",
+                        validate: (v) => (v.startsWith("ok-") ? null : "Must start with ok-"),
+                    },
+                    {kind: "hotkey", key: "hk", title: "Hotkey", default: ""},
+                ],
+            }),
+        ];
+        const {plugin} = createMemoryPlugin({name: "placeholder-plugin"});
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+        const panel = new SettingsPanel({
+            plugin: plugin as never,
+            store,
+            items,
+            search: {enabled: true, placeholder: "Find setting..."},
+        });
+        panel.open();
+
+        const root = panel.root!;
+        const searchInput = root.querySelector<HTMLInputElement>("[data-psp-search]")!;
+        expect(searchInput.placeholder).toBe("Find setting...");
+
+        // Initial render does NOT eagerly flash validation error
+        const errEl = root.querySelector<HTMLElement>('[data-psp-field-error="init-invalid::token"]')!;
+        expect(errEl.classList.contains("fn__none")).toBe(true);
+
+        // Concise default hotkey placeholder (test mock locale defaults to zh_CN)
+        const hkText = root.querySelector<HTMLElement>('[data-psp-hotkey-trigger="init-invalid::hk"] [data-psp-hotkey-text]')!;
+        expect(hkText.textContent).toBe("点击录制");
+
+        // Blur triggers validation on untouched invalid input
+        const tokenInput = root.querySelector<HTMLInputElement>('[data-psp-text="init-invalid::token"]')!;
+        tokenInput.dispatchEvent(new FocusEvent("focusout", {bubbles: true}));
+        await flushMicrotasks();
+        expect(errEl.classList.contains("fn__none")).toBe(false);
+        expect(errEl.textContent).toBe("Must start with ok-");
+
+        panel.dispose();
     });
 });
