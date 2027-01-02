@@ -16,14 +16,19 @@
     "zh-CN": "设置面板示例"
   },
   "description": {
-    "default": "Example plugin demonstrating all 21 settings controls (incl. password, tags, hotkey, combobox, kv-list, async grouped select, inline validation, smooth & native sliders), search, collapsible groups, separate settings window, and config import/export.",
-    "zh-CN": "思源笔记设置面板控件示例插件，集中展示 21 种设置控件（含密钥、自由标签、快捷键录制、可搜索组合框、动态键值对、异步分组下拉、行内校验与丝滑/原生滑块）、跨语搜索、分组折叠、独立设置窗口与配置导入导出效果。"
+    "default": "Developer example plugin for @wmy2981/plugin-settings-panel-siyuan, showcasing all 24 native-style settings controls, cross-language search, collapsible groups, separate settings window, and config import/export.",
+    "zh-CN": "@wmy2981/plugin-settings-panel-siyuan 的开发者示例插件，演示全部 24 种原生风格设置控件、跨语搜索、分组折叠、独立设置窗口与配置导入导出。"
   },
   "readme": {
     "default": "README.md",
     "zh-CN": "README.zh-CN.md"
   },
   "icon": "icon.png",
+  "funding": {
+    "custom": [
+      "https://afdian.com/a/wmy2981"
+    ]
+  },
   "keywords": [
     "settings",
     "settings-panel",
