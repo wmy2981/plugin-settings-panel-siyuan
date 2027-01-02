@@ -320,7 +320,8 @@ ${R} .${c.searchField} .b3-text-field {
 }
 ${R} .${c.searchField}:has(> .${c.searchClear}:not(.fn__none)) .b3-text-field.${c.inputHasClear},
 ${R} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none), > .${c.entityClear}:not(.fn__none), > .${c.iconClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}),
-${M} .${c.comboboxSearchField}:has(> .${c.inputClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear} {
+${M} .${c.comboboxSearchField}:has(> .${c.inputClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear},
+${P} .${c.comboboxSearchField}:has(> .${c.inputClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear} {
     padding-inline-end: 28px;
 }
 ${R} .${c.searchClear},
@@ -331,7 +332,8 @@ ${R} .${c.hotkeyClear},
 ${R} .${c.comboboxClear},
 ${R} .${c.entityClear},
 ${R} .${c.iconClear},
-${M} .${c.inputClear} {
+${M} .${c.inputClear},
+${P} .${c.inputClear} {
     position: absolute;
     top: 50%;
     inset-inline-end: 4px;
@@ -382,7 +384,8 @@ ${R} .${c.textareaClear} {
     ${R} .${c.entityClear}:hover:not(:disabled),
     ${R} .${c.iconClear}:hover:not(:disabled),
     ${R} .${c.textareaClear}:hover:not(:disabled),
-    ${M} .${c.inputClear}:hover:not(:disabled) {
+    ${M} .${c.inputClear}:hover:not(:disabled),
+    ${P} .${c.inputClear}:hover:not(:disabled) {
         color: var(--b3-theme-on-background);
         background-color: var(--b3-list-hover);
     }
@@ -396,7 +399,8 @@ ${R} .${c.comboboxClear}:focus-visible,
 ${R} .${c.entityClear}:focus-visible,
 ${R} .${c.iconClear}:focus-visible,
 ${R} .${c.textareaClear}:focus-visible,
-${M} .${c.inputClear}:focus-visible {
+${M} .${c.inputClear}:focus-visible,
+${P} .${c.inputClear}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
     outline-offset: -2px;
 }
@@ -409,7 +413,8 @@ ${R} .${c.comboboxClear}:disabled,
 ${R} .${c.entityClear}:disabled,
 ${R} .${c.iconClear}:disabled,
 ${R} .${c.textareaClear}:disabled,
-${M} .${c.inputClear}:disabled {
+${M} .${c.inputClear}:disabled,
+${P} .${c.inputClear}:disabled {
     cursor: default;
     opacity: .5;
 }
@@ -422,7 +427,8 @@ ${R} .${c.comboboxClear} svg,
 ${R} .${c.entityClear} svg,
 ${R} .${c.iconClear} svg,
 ${R} .${c.textareaClear} svg,
-${M} .${c.inputClear} svg {
+${M} .${c.inputClear} svg,
+${P} .${c.inputClear} svg {
     width: 11px;
     height: 11px;
     fill: currentColor;
@@ -2801,11 +2807,13 @@ ${M} {
 ${M}.fn__none {
     display: none;
 }
-${M} .${c.comboboxSearchField} {
+${M} .${c.comboboxSearchField},
+${P} .${c.comboboxSearchField} {
     position: relative;
     flex: 0 0 auto;
 }
-${M} .${c.comboboxSearch} {
+${M} .${c.comboboxSearch},
+${P} .${c.comboboxSearch} {
     width: 100%;
     box-sizing: border-box;
 }
@@ -2816,14 +2824,21 @@ ${M} .${c.comboboxList} {
     flex-direction: column;
     gap: 2px;
 }
-${M} .${c.comboboxGroup} {
+${P} .${c.comboboxList} {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+${M} .${c.comboboxGroup},
+${P} .${c.comboboxGroup} {
     padding: 6px 8px 2px;
     font-size: 12px;
     font-weight: 600;
     color: var(--b3-theme-on-surface-light);
     user-select: none;
 }
-${M} .${c.comboboxOption} {
+${M} .${c.comboboxOption},
+${P} .${c.comboboxOption} {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -2843,14 +2858,17 @@ ${M} .${c.comboboxOption} {
     transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
-    ${M} .${c.comboboxOption}:hover {
+    ${M} .${c.comboboxOption}:hover:not(:disabled),
+    ${P} .${c.comboboxOption}:hover:not(:disabled) {
         background-color: var(--b3-list-hover);
     }
 }
-${M} .${c.comboboxOptionActive} {
+${M} .${c.comboboxOptionActive},
+${P} .${c.comboboxOptionActive} {
     background-color: var(--b3-list-hover);
 }
-${M} .${c.comboboxOptionSelected} {
+${M} .${c.comboboxOptionSelected},
+${P} .${c.comboboxOptionSelected} {
     color: var(--b3-theme-primary);
     font-weight: 500;
 }
@@ -2870,25 +2888,29 @@ ${P} .${c.comboboxOptionCheck} svg {
     height: 13px;
     fill: currentColor;
 }
-${M} .${c.comboboxOptionIcon} {
+${M} .${c.comboboxOptionIcon},
+${P} .${c.comboboxOptionIcon} {
     width: 14px;
     height: 14px;
     flex: 0 0 14px;
     fill: currentColor;
     color: var(--b3-theme-on-surface-light);
 }
-${M} .${c.comboboxOptionText} {
+${M} .${c.comboboxOptionText},
+${P} .${c.comboboxOptionText} {
     display: flex;
     flex-direction: column;
     min-width: 0;
     flex: 1 1 auto;
 }
-${M} .${c.comboboxOptionLabel} {
+${M} .${c.comboboxOptionLabel},
+${P} .${c.comboboxOptionLabel} {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-${M} .${c.comboboxOptionDesc} {
+${M} .${c.comboboxOptionDesc},
+${P} .${c.comboboxOptionDesc} {
     font-size: 12px;
     line-height: 1.4;
     color: var(--b3-theme-on-surface-light);
@@ -2896,16 +2918,19 @@ ${M} .${c.comboboxOptionDesc} {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-${M} .${c.comboboxCustomOption} {
+${M} .${c.comboboxCustomOption},
+${P} .${c.comboboxCustomOption} {
     color: var(--b3-theme-primary);
 }
-${M} .${c.comboboxEmpty} {
+${M} .${c.comboboxEmpty},
+${P} .${c.comboboxEmpty} {
     padding: 12px 8px;
     text-align: center;
     font-size: 12px;
     color: var(--b3-theme-on-surface-light);
 }
-${M} .${c.optionsStatus} {
+${M} .${c.optionsStatus},
+${P} .${c.optionsStatus} {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -2914,7 +2939,8 @@ ${M} .${c.optionsStatus} {
     line-height: 1.5;
     color: var(--b3-theme-on-surface-light);
 }
-${M} .${c.optionsRetry} {
+${M} .${c.optionsRetry},
+${P} .${c.optionsRetry} {
     padding: 2px 8px;
     font-size: 12px;
     line-height: 18px;

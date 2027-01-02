@@ -661,6 +661,59 @@ describe("Issue #2 P0 panel controls", () => {
         expect(document.body.querySelector('[data-psp-combobox-menu="ai-models::fallbacks"]')).toBeNull();
     });
 
+    it("opens mobile combobox in native half-screen bottom sheet without auto-focusing search input", async () => {
+        mockState.frontend = "mobile";
+        const items: SettingsItemInput[] = [
+            defineGroupItem({
+                id: "mobile-combo",
+                title: "Mobile Combobox",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "combobox",
+                        key: "model",
+                        title: "Model",
+                        default: "gpt-4o",
+                        options: [
+                            {value: "gpt-4o", label: "GPT-4o"},
+                            {value: "claude-3.7", label: "Claude 3.7"},
+                        ],
+                    },
+                ],
+            }),
+        ];
+        const {plugin} = createMemoryPlugin();
+        const store = new SingleFileConfigStore(plugin as never);
+        await store.load(items);
+        const panel = new SettingsPanel({plugin: plugin as never, store, items});
+        panel.show();
+        await flushMicrotasks();
+
+        const prevSheets = mockState.mobileSheetCalls.length;
+        const trigger = panel.root!.querySelector<HTMLButtonElement>('[data-psp-combobox-trigger="mobile-combo::model"]')!;
+        trigger.click();
+        await flushMicrotasks();
+
+        expect(mockState.mobileSheetCalls.length).toBe(prevSheets + 1);
+        const sheetOpts = mockState.mobileSheetCalls[mockState.mobileSheetCalls.length - 1] as {initiallyExpanded?: boolean;};
+        expect(sheetOpts.initiallyExpanded).toBeUndefined();
+
+        const sheetEl = document.querySelector<HTMLElement>('[data-psp-combobox-modal="mobile-combo::model"]')!;
+        expect(sheetEl).not.toBeNull();
+        const searchInput = sheetEl.querySelector<HTMLInputElement>("[data-psp-combobox-search]")!;
+        expect(document.activeElement).not.toBe(searchInput);
+
+        // Filter and select option
+        searchInput.value = "Claude";
+        searchInput.dispatchEvent(new Event("input", {bubbles: true}));
+        sheetEl.querySelector<HTMLButtonElement>('[data-psp-combobox-option="claude-3.7"]')!.click();
+        await flushMicrotasks();
+        expect(store.get("mobile-combo").model).toBe("claude-3.7");
+        expect(document.querySelector('[data-psp-combobox-modal="mobile-combo::model"]')).toBeNull();
+
+        panel.dispose();
+    });
+
     it("supports kv-list CRUD, validation, toggle, reorder, secret masking, and delete via cross-window modal", async () => {
         const items: SettingsItemInput[] = [
             defineFieldItem({
