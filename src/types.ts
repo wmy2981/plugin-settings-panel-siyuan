@@ -150,6 +150,59 @@ export interface ChipOption extends SettingOption {
     iconSvg?: string;
 }
 
+/** 带选项说明的单选组（`kind: "radio"`）选项。 */
+export interface RadioOption extends SettingOption {
+    /** 选项说明文案（纯文本或 i18n key，支持展示型富文本）。 */
+    description?: string;
+    /** 可选状态/特性徽标文案（纯文本或 i18n key，如 `"推荐"` / `"Beta"`）。 */
+    badge?: string;
+    /** 思源内置 SVG symbol 名（如 `iconSparkles`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+    /** 是否单独禁用该选项（默认 `false`）。 */
+    disabled?: boolean;
+}
+
+/** 双端区间滑块（`kind: "range"`）持久化元组 `[start, end]`。 */
+export type RangeValue = readonly [number, number];
+
+/** 双端区间滑块的自定义刻度点。 */
+export interface RangeTick {
+    /** 刻度对应数值（必须在 `[min, max]` 范围内）。 */
+    value: number;
+    /** 可选刻度展示文案（纯文本或 i18n key；省略时显示格式化数值）。 */
+    label?: string;
+}
+
+/** 颜色控件输出与持久化格式。 */
+export type ColorFormat = "hex" | "hexa" | "rgba" | "hsla";
+
+/** 状态行与分区标题徽章的语义配色。 */
+export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+/** 只读状态行（`kind: "status"`）的动态/异步快照结构。 */
+export interface StatusSnapshot {
+    /** 主状态展示文本（纯文本或 i18n key）。 */
+    value?: string;
+    /** 补充详情或副标题文本（纯文本或 i18n key）。 */
+    detail?: string;
+    /** 语义状态色。 */
+    tone?: StatusTone;
+    /** 状态徽章文案（纯文本或 i18n key）。 */
+    badge?: string;
+    /** 进度数值（`0..progressMax`，传入有限数字时展示进度条）。 */
+    progress?: number;
+    /** 进度条最大值（默认 `100`）。 */
+    progressMax?: number;
+    /** 自定义进度文案（省略时自动按百分比格式化，如 `"68%"`）。 */
+    progressText?: string;
+    /** 是否展示不确定进度动画（默认 `false`）。 */
+    indeterminate?: boolean;
+    /** 点击复制按钮时实际复制的文本（省略时默认复制当前 `value`）。 */
+    copyText?: string;
+}
+
 /** 轮播卡片项声明。标题、徽标与正文支持纯文本或 i18n key，正文支持展示型富文本。 */
 export interface CarouselSlide {
     /** 卡片唯一标识（选择模式下同时作为持久化存储值）。 */
@@ -341,6 +394,15 @@ export interface PanelClasses {
     readonly colorSwatchEmpty: string;
     readonly colorCode: string;
     readonly colorClear: string;
+    readonly colorCopy: string;
+    readonly colorAlpha: string;
+    readonly colorAlphaControl: string;
+    readonly colorAlphaTrack: string;
+    readonly colorAlphaThumbRail: string;
+    readonly colorAlphaThumbPos: string;
+    readonly colorAlphaThumb: string;
+    readonly colorAlphaInput: string;
+    readonly colorAlphaValue: string;
     readonly colorPresets: string;
     readonly colorPreset: string;
     readonly colorPresetActive: string;
@@ -512,6 +574,93 @@ export interface PanelClasses {
     readonly iconTileGlyph: string;
     readonly iconTileLabel: string;
     readonly iconGroupTitle: string;
+    readonly radioRow: string;
+    readonly radioBlock: string;
+    readonly radio: string;
+    readonly radioCard: string;
+    readonly radioList: string;
+    readonly radioHorizontal: string;
+    readonly radioGrid: string;
+    readonly radioOption: string;
+    readonly radioOptionActive: string;
+    readonly radioOptionDisabled: string;
+    readonly radioIndicator: string;
+    readonly radioOptionBody: string;
+    readonly radioOptionHeader: string;
+    readonly radioIcon: string;
+    readonly radioLabel: string;
+    readonly radioBadge: string;
+    readonly radioDesc: string;
+    readonly rangeRow: string;
+    readonly rangeBlock: string;
+    readonly range: string;
+    readonly rangeMain: string;
+    readonly rangeTrackArea: string;
+    readonly rangeControl: string;
+    readonly rangeTrack: string;
+    readonly rangeFill: string;
+    readonly rangeFillDraggable: string;
+    readonly rangeThumbRail: string;
+    readonly rangeThumbPos: string;
+    readonly rangeThumb: string;
+    readonly rangeThumbActive: string;
+    readonly rangeThumbTooltip: string;
+    readonly rangeValue: string;
+    readonly rangeShowValue: string;
+    readonly rangeHideValue: string;
+    readonly rangeTicks: string;
+    readonly rangeTick: string;
+    readonly rangeTickMark: string;
+    readonly rangeTickLabel: string;
+    readonly rangeInputs: string;
+    readonly rangeInputField: string;
+    readonly rangeInputSep: string;
+    readonly headingRow: string;
+    readonly headingCompact: string;
+    readonly heading: string;
+    readonly headingLevel1: string;
+    readonly headingLevel2: string;
+    readonly headingLevel3: string;
+    readonly headingAlignCenter: string;
+    readonly headingAlignRight: string;
+    readonly headingHeader: string;
+    readonly headingTitleWrap: string;
+    readonly headingIcon: string;
+    readonly headingTitle: string;
+    readonly headingBadge: string;
+    readonly headingActions: string;
+    readonly headingDesc: string;
+    readonly headingDivider: string;
+    readonly dividerRow: string;
+    readonly dividerCompact: string;
+    readonly dividerRelaxed: string;
+    readonly dividerInset: string;
+    readonly divider: string;
+    readonly dividerLine: string;
+    readonly dividerDashed: string;
+    readonly dividerDotted: string;
+    readonly dividerLabel: string;
+    readonly statusRow: string;
+    readonly statusBlock: string;
+    readonly status: string;
+    readonly statusHeader: string;
+    readonly statusDot: string;
+    readonly statusDotPulse: string;
+    readonly statusValue: string;
+    readonly statusBadge: string;
+    readonly statusDetail: string;
+    readonly statusProgressWrap: string;
+    readonly statusProgressBar: string;
+    readonly statusProgressFill: string;
+    readonly statusProgressIndeterminate: string;
+    readonly statusProgressText: string;
+    readonly statusActions: string;
+    readonly statusActionBtn: string;
+    readonly statusToneNeutral: string;
+    readonly statusToneInfo: string;
+    readonly statusToneSuccess: string;
+    readonly statusToneWarning: string;
+    readonly statusToneDanger: string;
 }
 
 /** 页签分类声明。 */
@@ -662,7 +811,7 @@ export interface ButtonConfirmOptions {
     cancelLabel?: string;
 }
 
-/** 面板支持的 24 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
+/** 面板支持的 29 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -1388,27 +1537,230 @@ export type SettingField =
         key: string;
         title: string;
         description?: string;
-        /** 默认值（3/6 位 HEX，如 `"#3575f0"`；当 `clearable`/`allowClear` 为 `true` 或默认空串时允许 `""`）。 */
+        /** 默认值（3/6 位 HEX，如 `"#3575f0"`；开启 `alpha` 或非 `hex` 格式时支持 8 位 HEX / `rgba()` / `hsla()`；允许清空时可为 `""`）。 */
         default: string;
+        /** 是否启用 Alpha 透明度支持（默认 `false`；设置 `format` 为 `"hexa"`/`"rgba"`/`"hsla"` 时自动启用）。 */
+        alpha?: boolean;
+        /** 颜色持久化与展示格式：`"hex"`（默认）、`"hexa"`（`alpha: true` 时默认）、`"rgba"` 或 `"hsla"`。 */
+        format?: ColorFormat;
+        /** 透明度滑块步长（`0.001..1`，默认 `0.01`）。 */
+        alphaStep?: number;
+        /** 不透明（`alpha === 1`）时是否省略透明通道输出（如 `#3575f0` / `rgb(...)`，默认 `false`）。 */
+        omitOpaqueAlpha?: boolean;
+        /** 开启 `alpha` 时是否在面板行内直接展示透明度滑块（默认 `true`）。 */
+        showAlphaSlider?: boolean;
+        /** 开启 `alpha` 时是否在透明度滑块旁显示百分比读数（默认 `true`）。 */
+        showAlphaPercent?: boolean;
+        /** 是否优先调用思源原生 `openColorPicker` 弹窗（默认 `true`；设为 `false` 时始终使用支持内嵌透明度编辑的内置弹窗）。 */
+        useNativePicker?: boolean;
         /** 是否在颜色输入框内显示一键清空叉号按钮（默认 `false`）。 */
         clearable?: boolean;
         /** @deprecated 请优先使用 `clearable`；显式设为 `true` 时允许清空并显示内嵌清空叉号按钮（默认 `false`）。 */
         allowClear?: boolean;
-        /** 是否在色块旁显示 HEX 色值文案（默认 `true`）。 */
+        /** 是否显示一键复制当前色值按钮（默认 `false`）。 */
+        copyable?: boolean;
+        /** 是否在色块旁显示色值文案（默认 `true`）。 */
         showCode?: boolean;
         /** 空值打开取色器时的初始参考色（默认 `"#3575f0"`）。 */
         fallbackColor?: string;
-        /** 可选快捷预设色板（HEX 列表）。 */
+        /** 可选快捷预设色板（开启 `alpha` 时支持 8 位 HEX / `rgba()` / `hsla()`）。 */
         presets?: readonly string[];
         /** 弹窗标题（纯文本或 i18n key）。 */
         pickerTitle?: string;
         /** 空值时的展示文案（纯文本或 i18n key，默认内置「默认」/「Default」）。 */
         placeholder?: string;
-        /** 颜色编辑器草稿实时预览回调（不代表已落盘）。 */
-        onPreview?: (hex: string) => void;
+        /** 颜色编辑器草稿实时预览回调（不代表已落盘；按当前 `format` 传出）。 */
+        onPreview?: (color: string) => void;
         /** 预览结束清理回调（确认、取消或销毁时触发一次）。 */
         onPreviewEnd?: () => void;
         /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "radio";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认选中的选项值（开启 `allowDeselect: true` 时可为 `""`）。 */
+        default: string;
+        /** 静态选项列表（支持每项独立 `description`、`badge`、图标与禁用状态；同时作为异步回退）。 */
+        options?: RadioOption[];
+        /** 动态选项提供函数，支持同步数组或异步 `Promise`（内置加载态、错误回退与重试）。 */
+        optionsProvider?: () => RadioOption[] | Promise<RadioOption[]>;
+        /** 异步选项加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步选项加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 异步加载失败时是否显示重试按钮（默认 `true`）。 */
+        retryable?: boolean;
+        /** 视觉外观：`"card"`（默认卡片式）或 `"list"`（紧凑单选列表）。 */
+        appearance?: "card" | "list";
+        /** 选项排列方向：`"vertical"`（默认纵向堆叠）、`"horizontal"`（水平换行）或 `"grid"`（网格多列）。 */
+        direction?: "vertical" | "horizontal" | "grid";
+        /** `direction: "grid"` 时的网格列数（范围 `1..4`，默认 `2`；窄屏自动单列）。 */
+        columns?: number;
+        /** 渲染布局：`"block"`（默认标题与说明下方整行铺开）或 `"row"`（标题右侧行内展示）。 */
+        layout?: "block" | "row";
+        /** 是否显示圆点单选指示器（默认 `true`）。 */
+        showIndicator?: boolean;
+        /** 是否展示选项说明文字（默认 `true`）。 */
+        showDescription?: boolean;
+        /** 是否允许再次点击已选项取消选中为空串 `""`（默认 `false`）。 */
+        allowDeselect?: boolean;
+        /** 是否禁用整个单选组（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段与选项说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "range";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认双端区间元组 `[start, end]`。 */
+        default: RangeValue;
+        /** 最小值（默认 `0`）。 */
+        min?: number;
+        /** 最大值（默认 `100`）。 */
+        max?: number;
+        /** 步长（默认 `1`，必须大于 `0`）。 */
+        step?: number;
+        /** 两端最小间距（默认 `0`，允许重合；如 `10` 表示始终满足 `end - start >= 10`）。 */
+        minGap?: number;
+        /** 两端最大间距（省略表示不限）。 */
+        maxGap?: number;
+        /** 拖动一端触及 `minGap`/`maxGap` 边界时是否自动推动另一端（默认 `false`）。 */
+        pushable?: boolean;
+        /** `minGap` 为 `0` 时，拖动一端越过另一端是否自动交换起止端（默认 `false`）。 */
+        allowCross?: boolean;
+        /** 数值单位后缀（支持纯文本或 i18n key，如 `"%"`、`"px"`、`"字"`）。 */
+        unit?: string;
+        /** 区间读数分隔符（默认 `" – "`）。 */
+        separator?: string;
+        /** 单端数值展示格式化函数（优先级高于 `unit`）。 */
+        formatValue?: (value: number, thumb: "start" | "end") => string;
+        /** 整体区间读数格式化函数（优先级高于 `formatValue` 与 `separator`）。 */
+        formatRange?: (range: [number, number]) => string;
+        /** 是否在滑块旁常驻显示区间读数（省略默认桌面悬停气泡 + 窄屏/移动端常驻；`true` 始终显示；`false` 隐藏）。 */
+        showValue?: boolean;
+        /** 是否在手柄悬停/聚焦/拖动时显示提示气泡（默认 `true`）。 */
+        showTooltip?: boolean;
+        /** 是否展示双数值输入框以便直接键入起止值（默认 `false`）。 */
+        showInputs?: boolean;
+        /** 是否展示轨道刻度标尺（默认 `false`）。 */
+        showTicks?: boolean;
+        /** `showTicks: true` 时均匀生成的刻度数量（范围 `2..11`，默认 `5`）。 */
+        tickCount?: number;
+        /** 自定义刻度点与文案（提供时优先于 `tickCount` 并自动展示刻度）。 */
+        ticks?: readonly RangeTick[];
+        /** 是否允许拖动高亮选中区间段整体平移 `[start, end]`（默认 `false`）。 */
+        draggableTrack?: boolean;
+        /** 渲染布局：默认无输入框且无刻度时为 `"row"`，开启 `showInputs` 或刻度时默认 `"block"`。 */
+        layout?: "row" | "block";
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "heading";
+        key: string;
+        /** 分区标题文案（纯文本或 i18n key）。 */
+        title: string;
+        /** 可选副标题/补充说明（纯文本或 i18n key，支持展示型富文本）。 */
+        description?: string;
+        /** 视觉层级：`1`（大节标题）、`2`（默认标准分区标题）或 `3`（轻量小节标题）。 */
+        level?: 1 | 2 | 3;
+        /** 思源内置 SVG symbol 名（如 `iconSparkles`）。 */
+        icon?: string;
+        /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+        iconSvg?: string;
+        /** 标题旁状态/标签徽章文案（纯文本或 i18n key）。 */
+        badge?: string;
+        /** 徽章配色语义（默认 `"neutral"`）。 */
+        badgeTone?: StatusTone;
+        /** 标题对齐方式：`"left"`（默认）、`"center"` 或 `"right"`。 */
+        align?: "left" | "center" | "right";
+        /** 是否在标题下方显示细分割线（默认 `true`）。 */
+        divider?: boolean;
+        /** 是否采用紧凑上下留白（默认 `false`）。 */
+        compact?: boolean;
+        /** 可选右侧配套快捷动作按钮。 */
+        actions?: NoteAction[];
+        /** 是否对说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "divider";
+        key: string;
+        /** 可选分割线内嵌文案（纯文本或 i18n key）。 */
+        label?: string;
+        /** 内嵌文案对齐方式：`"left"`、`"center"`（默认）或 `"right"`。 */
+        labelAlign?: "left" | "center" | "right";
+        /** 线条样式：`"solid"`（默认）、`"dashed"` 或 `"dotted"`。 */
+        variant?: "solid" | "dashed" | "dotted";
+        /** 上下留白密度：`"compact"`、`"normal"`（默认）或 `"relaxed"`。 */
+        spacing?: "compact" | "normal" | "relaxed";
+        /** 是否两端微缩进（默认 `false`）。 */
+        inset?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "status";
+        key: string;
+        /** 状态行标题（纯文本或 i18n key）。 */
+        title: string;
+        /** 可选标题下方说明（纯文本或 i18n key，支持富文本）。 */
+        description?: string;
+        /** 静态状态文本，或每次渲染/刷新时同步求值返回文本或 `StatusSnapshot`。 */
+        value?: string | ((context: PanelActionContext) => string | StatusSnapshot);
+        /** 异步状态提供函数（内置加载态、错误回退与一键刷新，适合连通性检测/缓存统计/索引进度）。 */
+        statusProvider?: (context: PanelActionContext) => StatusSnapshot | Promise<StatusSnapshot>;
+        /** 默认语义状态色：`"neutral"`（默认）、`"info"`、`"success"`、`"warning"` 或 `"danger"`。 */
+        tone?: StatusTone;
+        /** 默认状态徽章文案（纯文本或 i18n key）。 */
+        badge?: string;
+        /** 默认补充详情文案（纯文本或 i18n key）。 */
+        detail?: string;
+        /** 是否显示状态指示圆点（默认 `true`）。 */
+        showDot?: boolean;
+        /** 状态指示圆点是否启用呼吸脉冲动效（遵守减少动态效果设置，默认 `false`）。 */
+        pulse?: boolean;
+        /** 静态进度数值（传入有限数字时展示进度条）。 */
+        progress?: number;
+        /** 进度条最大值（默认 `100`）。 */
+        progressMax?: number;
+        /** 自定义静态进度文案（省略时自动按百分比展示）。 */
+        progressText?: string;
+        /** 是否在进度条旁展示百分比文案（默认 `true`）。 */
+        showProgressText?: boolean;
+        /** 是否展示不确定进度动画（默认 `false`）。 */
+        indeterminate?: boolean;
+        /** 状态值是否使用等宽字体（默认 `false`）。 */
+        monospace?: boolean;
+        /** 是否显示一键复制状态值按钮（默认 `false`）。 */
+        copyable?: boolean;
+        /** 自定义复制文本或求值函数（省略时复制当前状态值）。 */
+        copyText?: string | ((context: PanelActionContext) => string);
+        /** 是否显示一键刷新按钮（提供 `statusProvider` 或动态 `value` 函数时默认 `true`，否则 `false`）。 */
+        refreshable?: boolean;
+        /** 自定义刷新按钮提示文案（纯文本或 i18n key）。 */
+        refreshLabel?: string;
+        /** 异步加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 可选配套快捷动作按钮列表。 */
+        actions?: NoteAction[];
+        /** 渲染布局：`"row"`（单行右侧展示）或 `"block"`（整行状态卡片；存在进度条/详情/动作按钮时默认 `"block"`）。 */
+        layout?: "row" | "block";
+        /** 是否禁用该状态行的交互按钮（默认 `false`）。 */
         disabled?: boolean;
         /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
         richText?: boolean;
@@ -1823,13 +2175,19 @@ export const normalizeItem = (input: SettingsItemInput): NormalizedSettingsItem 
         [...new Set(typeof rawCat === "string" ? [rawCat] : rawCat)];
     const enabled = input.enabled !== false;
     if (input.kind === "field") {
-        const title = input.field.kind === "note" ? input.id : (input.field.title ?? input.id);
+        const title = input.field.kind === "note" ?
+            input.id :
+            (input.field.kind === "divider" ?
+                (input.field.label || input.id) :
+                (input.field.title ?? input.id));
         return {
             id: input.id,
             kind: "field",
             category,
             title,
-            description: input.field.kind === "note" ? undefined : input.field.description,
+            description: input.field.kind === "note" || input.field.kind === "divider" ?
+                undefined :
+                input.field.description,
             enabled,
             frontends: input.frontends,
             minAppVersion: input.minAppVersion,

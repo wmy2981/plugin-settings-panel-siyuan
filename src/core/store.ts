@@ -14,11 +14,16 @@ import {
     type SettingsStoreAdapter,
     type SingleFileStoreOptions,
 } from "../types";
+import {
+    isColorAlphaEnabled,
+    normalizeColorForField,
+} from "./color";
 import {normalizeEntityValue} from "./entity";
 import {isFilePersisted, normalizeFileValue} from "./file";
 import {normalizeHotkey} from "./hotkey";
 import {normalizeIconValue} from "./icon";
 import {createPanelLogger} from "./logger";
+import {normalizeRangeValue} from "./range";
 import {
     CONFIG_IO_CONCURRENCY,
     listStoredFiles,
@@ -322,6 +327,14 @@ export const isColorClearable = (
     return explicit === true || (explicit !== false && field.default.trim() === "");
 };
 
+/** 解析单选组网格列数（`1..4`，默认 `2`）。 */
+export const resolveRadioColumns = (raw?: number): number => {
+    if (typeof raw !== "number" || !Number.isFinite(raw)) {
+        return 2;
+    }
+    return Math.max(1, Math.min(4, Math.round(raw)));
+};
+
 /** 判定轮播字段是否处于选择持久化模式。 */
 export const isCarouselSelectable = (
     field: Pick<Extract<SettingField, {kind: "carousel";}>, "default" | "selectable">,
@@ -480,7 +493,13 @@ export const normalizeConfig = (
     const result: ItemConfig = {};
 
     for (const field of settings) {
-        if (field.kind === "button" || field.kind === "note") {
+        if (
+            field.kind === "button" ||
+            field.kind === "note" ||
+            field.kind === "heading" ||
+            field.kind === "divider" ||
+            field.kind === "status"
+        ) {
             continue;
         }
         if (field.kind === "carousel") {
@@ -558,6 +577,12 @@ export const normalizeConfig = (
                 result[field.key] = normalizeIconValue(field.default, field).value;
             } else if (field.kind === "file") {
                 result[field.key] = normalizeFileValue(field.default, field).value;
+            } else if (field.kind === "range") {
+                result[field.key] = normalizeRangeValue(field.default, field).value;
+            } else if (field.kind === "color") {
+                const allowEmpty = isColorClearable(field);
+                result[field.key] = normalizeColorForField(field.default, field, allowEmpty) ??
+                    (allowEmpty ? "" : normalizeColorForField("#3575f0", field, false) ?? "#3575f0");
             } else {
                 result[field.key] = field.default;
             }
@@ -623,6 +648,38 @@ export const normalizeConfig = (
                     result[field.key] = field.default;
                 }
                 break;
+            case "radio": {
+                const allowDeselect = field.allowDeselect === true;
+                if (
+                    typeof value === "string" &&
+                    (
+                        (allowDeselect && value === "") ||
+                        !field.options ||
+                        field.optionsProvider ||
+                        field.options.some((option) => option.value === value)
+                    )
+                ) {
+                    result[field.key] = value;
+                } else {
+                    warn?.(
+                        `"${field.key}" should be one of ${(field.options ?? []).map((o) => o.value).join("/")}, got ${
+                            JSON.stringify(value)
+                        }, falling back to default`,
+                    );
+                    result[field.key] = field.default;
+                }
+                break;
+            }
+            case "range": {
+                const checked = normalizeRangeValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" should be [number, number], got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
             case "chips":
                 if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) {
                     result[field.key] = normalizeChipsValue(value, field);
@@ -727,13 +784,14 @@ export const normalizeConfig = (
             }
             case "color": {
                 const allowEmpty = isColorClearable(field);
-                const normalized = normalizeColorValue(value, allowEmpty);
-                const fallback = normalizeColorValue(field.default, allowEmpty) ??
-                    (allowEmpty ? "" : "#3575f0");
+                const normalized = normalizeColorForField(value, field, allowEmpty);
+                const fallback = normalizeColorForField(field.default, field, allowEmpty) ??
+                    (allowEmpty ? "" : normalizeColorForField("#3575f0", field, false) ?? "#3575f0");
                 if (normalized !== undefined) {
                     result[field.key] = normalized;
                 } else {
-                    warn?.(`"${field.key}" should be valid sRGB hex color, got ${JSON.stringify(value)}, falling back to default`);
+                    const desc = isColorAlphaEnabled(field) ? "valid color with alpha" : "valid sRGB hex color";
+                    warn?.(`"${field.key}" should be ${desc}, got ${JSON.stringify(value)}, falling back to default`);
                     result[field.key] = fallback;
                 }
                 break;
