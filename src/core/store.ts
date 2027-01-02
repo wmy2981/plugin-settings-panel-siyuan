@@ -14,7 +14,10 @@ import {
     type SettingsStoreAdapter,
     type SingleFileStoreOptions,
 } from "../types";
+import {normalizeEntityValue} from "./entity";
+import {isFilePersisted, normalizeFileValue} from "./file";
 import {normalizeHotkey} from "./hotkey";
+import {normalizeIconValue} from "./icon";
 import {createPanelLogger} from "./logger";
 import {
     CONFIG_IO_CONCURRENCY,
@@ -534,6 +537,9 @@ export const normalizeConfig = (
             }
             continue;
         }
+        if (field.kind === "file" && !isFilePersisted(field)) {
+            continue;
+        }
         const value = hasOwn(source, field.key) ? source[field.key] : undefined;
         if (typeof value === "undefined") {
             if (field.kind === "chips") {
@@ -546,6 +552,12 @@ export const normalizeConfig = (
                 result[field.key] = normalizeComboboxValue(field.default, field).value;
             } else if (field.kind === "kv-list") {
                 result[field.key] = normalizeKeyValueList(field.default, field);
+            } else if (field.kind === "entity") {
+                result[field.key] = normalizeEntityValue(field.default, field).value;
+            } else if (field.kind === "icon") {
+                result[field.key] = normalizeIconValue(field.default, field).value;
+            } else if (field.kind === "file") {
+                result[field.key] = normalizeFileValue(field.default, field).value;
             } else {
                 result[field.key] = field.default;
             }
@@ -671,6 +683,36 @@ export const normalizeConfig = (
                     result[field.key] = normalizeKeyValueList(field.default, field);
                 }
                 break;
+            case "entity": {
+                const checked = normalizeEntityValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" has invalid entity value ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "icon": {
+                const checked = normalizeIconValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" has invalid icon value ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "file": {
+                const checked = normalizeFileValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" has invalid file value ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
             case "date": {
                 const mode = field.mode ?? "date";
                 const normalized = normalizeDateValue(value, mode);

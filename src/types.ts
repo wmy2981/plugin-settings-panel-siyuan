@@ -59,6 +59,81 @@ export interface KeyValueEntry {
     enabled?: boolean;
 }
 
+/** 思源生态实体选择器支持的目标实体类型。 */
+export type SiYuanEntityType = "notebook" | "document" | "tag";
+
+/** 思源实体选项（用于内置 API 结果、自定义 `loader` 与选中回显）。 */
+export interface EntityOption {
+    /** 持久化标准值（笔记本 ID、文档块 ID 或标签名）。 */
+    id: string;
+    /** 展示名称（如笔记本名、文档标题或 `#标签`）。 */
+    label: string;
+    /** 可选副标题（如文档所属笔记本或完整路径 `hPath`）。 */
+    description?: string;
+    /** 可选图标（Unicode Emoji 或思源图标名）。 */
+    icon?: string;
+    /** 文档所属笔记本 ID。 */
+    notebookId?: string;
+    /** 文档在笔记本内的存储路径（用于树形展开子文档）。 */
+    path?: string;
+    /** 是否包含子文档（决定文档树是否显示展开箭头）。 */
+    hasChildren?: boolean;
+    /** 笔记本是否已关闭。 */
+    closed?: boolean;
+    /** 标签出现次数（可选）。 */
+    count?: number;
+}
+
+/** 实体选择器自定义 `loader` 回调参数。 */
+export interface EntityLoaderContext {
+    /** 当前实体类型。 */
+    readonly entityType: SiYuanEntityType;
+    /** 搜索关键字（为空表示拉取列表或展开树节点）。 */
+    readonly query: string;
+    /** 文档树展开时的目标笔记本 ID。 */
+    readonly notebookId?: string;
+    /** 文档树展开时的父路径（根级为 `"/"`）。 */
+    readonly path?: string;
+}
+
+/** 图标选择器可选来源模式。 */
+export type IconPickerMode = "both" | "siyuan" | "emoji";
+
+/** 图标选择器内置/自定义 Emoji 选项。 */
+export interface IconEmojiOption {
+    /** Unicode Emoji 字符（或自定义符号文本）。 */
+    value: string;
+    /** 可选展示标签（参与搜索过滤与悬浮提示）。 */
+    label?: string;
+    /** 附加检索关键词。 */
+    keywords?: readonly string[];
+    /** 可选分组标识。 */
+    group?: string;
+}
+
+/** 本地文件控件读取模式。 */
+export type FileReadMode = "text" | "dataURL" | "base64" | "json" | "none";
+
+/** 本地文件控件结构化持久化对象（`valueFormat: "object"`）。 */
+export interface FileFieldValue {
+    /** 原始文件名。 */
+    name: string;
+    /** 浏览器识别的 MIME 类型（如 `"text/css"`、`"image/png"`）。 */
+    type: string;
+    /** 文件字节大小。 */
+    size: number;
+    /** 文件最后修改时间戳（ms）。 */
+    lastModified?: number;
+    /** 按 `readAs` 读取出的内容（`text`/`dataURL`/`base64` 为 `string`，`json` 为解析值，`none` 时省略）。 */
+    content?: unknown;
+}
+
+/** 本地文件控件选择后的运行时回调负载（附带浏览器原生 `File` 对象）。 */
+export interface ReadFilePayload extends FileFieldValue {
+    /** 浏览器原生 `File` 实例（仅回调期可用，不写入配置）。 */
+    readonly file: File;
+}
+
 /** 分段滑块选项。label 支持纯文本或 i18n key，可选附带图标。 */
 export interface SegmentedOption extends SettingOption {
     /** 思源内置 SVG symbol 名（如 `iconSettings`）。 */
@@ -368,6 +443,75 @@ export interface PanelClasses {
     readonly kvListBtn: string;
     readonly kvListEmpty: string;
     readonly kvListFooter: string;
+    readonly entityRow: string;
+    readonly entityBlock: string;
+    readonly entity: string;
+    readonly entityTrigger: string;
+    readonly entityIcon: string;
+    readonly entityValue: string;
+    readonly entityPlaceholder: string;
+    readonly entityClear: string;
+    readonly entityTags: string;
+    readonly entityTag: string;
+    readonly entityTagRemove: string;
+    readonly entityActions: string;
+    readonly iconRow: string;
+    readonly icon: string;
+    readonly iconTrigger: string;
+    readonly iconPreview: string;
+    readonly iconPreviewEmpty: string;
+    readonly iconCode: string;
+    readonly iconClear: string;
+    readonly iconPresets: string;
+    readonly iconPreset: string;
+    readonly iconPresetActive: string;
+    readonly fileRow: string;
+    readonly fileBlock: string;
+    readonly file: string;
+    readonly fileTriggerRow: string;
+    readonly fileTrigger: string;
+    readonly fileSummary: string;
+    readonly filePlaceholder: string;
+    readonly fileDropzone: string;
+    readonly fileDropzoneActive: string;
+    readonly fileList: string;
+    readonly fileItem: string;
+    readonly fileItemThumb: string;
+    readonly fileItemMeta: string;
+    readonly fileItemName: string;
+    readonly fileItemSize: string;
+    readonly fileItemPreview: string;
+    readonly fileItemActions: string;
+    readonly fileClear: string;
+    readonly pickerModal: string;
+    readonly pickerHeader: string;
+    readonly pickerTabs: string;
+    readonly pickerTab: string;
+    readonly pickerTabActive: string;
+    readonly pickerSearchRow: string;
+    readonly pickerSearch: string;
+    readonly pickerBody: string;
+    readonly pickerList: string;
+    readonly pickerItem: string;
+    readonly pickerItemSelected: string;
+    readonly pickerItemExpand: string;
+    readonly pickerItemIcon: string;
+    readonly pickerItemMain: string;
+    readonly pickerItemLabel: string;
+    readonly pickerItemDesc: string;
+    readonly pickerItemBadge: string;
+    readonly pickerManualRow: string;
+    readonly pickerStatus: string;
+    readonly pickerEmpty: string;
+    readonly pickerPreviewBar: string;
+    readonly pickerPreviewGlyph: string;
+    readonly pickerPreviewText: string;
+    readonly iconGrid: string;
+    readonly iconTile: string;
+    readonly iconTileActive: string;
+    readonly iconTileGlyph: string;
+    readonly iconTileLabel: string;
+    readonly iconGroupTitle: string;
 }
 
 /** 页签分类声明。 */
@@ -518,7 +662,7 @@ export interface ButtonConfirmOptions {
     cancelLabel?: string;
 }
 
-/** 面板支持的 21 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
+/** 面板支持的 24 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -984,6 +1128,216 @@ export type SettingField =
         maxItems?: number;
         /** 单条记录保存前校验钩子：返回非空错误文案（纯文本或 i18n key）阻止保存并在弹窗内提示。 */
         validate?: (entry: KeyValueEntry, entries: readonly KeyValueEntry[], index: number) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "entity";
+        key: string;
+        title: string;
+        description?: string;
+        /** 目标思源实体类型：`"notebook"`（笔记本）、`"document"`（文档）或 `"tag"`（标签）。 */
+        entityType: SiYuanEntityType;
+        /** 默认值：单选为标准 ID / 标签名 `string`，多选（`multiple: true`）为 `readonly string[]`。 */
+        default: string | readonly string[];
+        /** 是否启用多选模式（默认 `false`；或当 `default` 为数组时自动启用）。 */
+        multiple?: boolean;
+        /** 多选模式下最少需保持选中的数量（默认 `0`）。 */
+        minItems?: number;
+        /** 多选模式下最多允许选中的数量（省略或 `Infinity` 表示不限）。 */
+        maxItems?: number;
+        /** 是否包含已关闭的笔记本（`notebook` / `document` 生效，默认 `false`）。 */
+        includeClosed?: boolean;
+        /** 仅限定在指定笔记本 ID 范围内选择或浏览文档（可选）。 */
+        notebookIds?: readonly string[];
+        /** 需要排除的笔记本 ID 列表（可选）。 */
+        excludeNotebooks?: readonly string[];
+        /** 文档选择器的浏览模式：`"both"`（默认，树形浏览 + 搜索）、`"tree"`（仅树形浏览）或 `"search"`（仅搜索）。 */
+        browseMode?: "both" | "tree" | "search";
+        /** 文档树单次展开拉取上限（透传 `/api/filetree/listDocsByPath`，默认 `128`）。 */
+        maxListCount?: number;
+        /** 文档树最大可展开层级（省略表示不限）。 */
+        maxDepth?: number;
+        /** 文档搜索单次返回上限（默认 `30`）。 */
+        searchLimit?: number;
+        /** 搜索输入防抖时长（ms，默认 `220`）。 */
+        searchDebounceMs?: number;
+        /** 标签排序方式（透传 `/api/tag/getTag` 的 `sort` 参数，默认 `0`）。 */
+        tagSort?: number;
+        /** 是否在标签列表中展示标签引用计数（默认 `true`）。 */
+        showTagCount?: boolean;
+        /** 是否在文档条目副标题展示所属笔记本或完整路径（默认 `true`）。 */
+        showPath?: boolean;
+        /** 是否在条目中展示原始实体 ID（默认 `false`）。 */
+        showId?: boolean;
+        /** 是否展示实体图标（默认 `true`）。 */
+        showIcon?: boolean;
+        /** 是否在选择器顶部显示搜索框（默认 `true`）。 */
+        searchable?: boolean;
+        /** 搜索框占位提示文案（纯文本或 i18n key）。 */
+        searchPlaceholder?: string;
+        /** 是否在选择器中显示刷新按钮（默认 `true`）。 */
+        showRefresh?: boolean;
+        /** 是否允许在选择器中手动输入/粘贴实体 ID 或新标签（默认 `false`）。 */
+        allowManualInput?: boolean;
+        /** 是否需要点击确定按钮才提交选择（单选默认 `false` 即点即选，多选默认 `true`）。 */
+        confirmOnSelect?: boolean;
+        /** 是否在触发器内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 未选择时的占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 列表为空时的占位文案（纯文本或 i18n key）。 */
+        emptyText?: string;
+        /** 弹窗标题（纯文本或 i18n key，省略时复用字段标题）。 */
+        pickerTitle?: string;
+        /** 弹窗宽度（桌面端，默认 `"520px"`）。 */
+        modalWidth?: string;
+        /** 弹窗列表区最大高度（px，默认 `380`）。 */
+        maxModalHeight?: number;
+        /** 自定义数据加载器（覆盖内置思源内核 HTTP API 请求）。 */
+        loader?: (context: EntityLoaderContext) => EntityOption[] | Promise<EntityOption[]>;
+        /** 自定义实体过滤断言。 */
+        filter?: (entity: EntityOption) => boolean;
+        /** 自定义已选 ID 回显名称解析函数（覆盖默认 ID 名称回查）。 */
+        resolveLabel?: (id: string) => string | Promise<string>;
+        /** 自定义触发器与标签的展示文本格式化函数。 */
+        formatDisplay?: (entity: EntityOption) => string;
+        /** 确认选择前的校验钩子：返回非空错误文案（纯文本或 i18n key）阻止提交。 */
+        validate?: (value: string | string[]) => string | null | undefined;
+        /** 渲染布局：单选默认 `"row"`，多选默认 `"block"`。 */
+        layout?: "row" | "block";
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "icon";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认图标值（思源 SVG symbol 名如 `"iconSparkles"`、Unicode Emoji 如 `"🚀"` 或空串 `""`）。 */
+        default: string;
+        /** 图标来源模式：`"both"`（默认，思源内置图标 + Emoji）、`"siyuan"` 或 `"emoji"`。 */
+        mode?: IconPickerMode;
+        /** `mode: "both"` 时默认激活的分页（省略时按当前值自动识别）。 */
+        defaultTab?: "siyuan" | "emoji";
+        /** 扫描 `ownerDocument` 中 `<symbol id>` 的前缀过滤（默认 `"icon"`）。 */
+        symbolPrefix?: string;
+        /** 额外提供的思源 SVG symbol 名列表（默认与扫描结果去重合并）。 */
+        symbols?: readonly string[];
+        /** 当提供 `symbols` 时是否完全替代 DOM 扫描结果（默认 `false`）。 */
+        replaceScannedSymbols?: boolean;
+        /** 需要排除的思源 symbol 名列表。 */
+        excludeSymbols?: readonly string[];
+        /** 当独立设置窗口未挂载 `<symbol>` sprite 时是否允许回退扫描主文档（默认 `true`）。 */
+        fallbackMainDocument?: boolean;
+        /** 额外提供的自定义 Emoji 列表（纯字符或带关键词对象）。 */
+        emojis?: readonly (string | IconEmojiOption)[];
+        /** 当提供 `emojis` 时是否完全替代内置 Emoji 集合（默认 `false`）。 */
+        replaceBuiltinEmojis?: boolean;
+        /** 快捷预设图标/Emoji 列表（展示在触发器旁或弹窗顶部一键切换）。 */
+        presets?: readonly string[];
+        /** 是否在设置行触发器旁直接显示 `presets` 快捷按钮（默认 `true`）。 */
+        showPresetsInline?: boolean;
+        /** 是否允许在弹窗中输入自定义 symbol 名或任意 Emoji/字符（默认 `false`）。 */
+        allowCustom?: boolean;
+        /** 是否在弹窗中显示搜索框（默认 `true`）。 */
+        searchable?: boolean;
+        /** 搜索框占位文案（纯文本或 i18n key）。 */
+        searchPlaceholder?: string;
+        /** 是否在触发器内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 是否在触发器预览图标旁显示图标代码/名称文案（默认 `true`）。 */
+        showCode?: boolean;
+        /** 是否在网格每一格下方显示图标名称文字（默认 `false`）。 */
+        showLabelInGrid?: boolean;
+        /** 点击网格项后是否需点击确认按钮提交（默认 `false`，即点即选）。 */
+        confirmOnSelect?: boolean;
+        /** 网格列数（范围 `3`..`12`，默认 `8`）。 */
+        columns?: number;
+        /** 网格内图标像素尺寸（范围 `14`..`36`，默认 `18`）。 */
+        previewSize?: number;
+        /** 网格滚动区域最大高度（px，默认 `300`）。 */
+        maxGridHeight?: number;
+        /** 弹窗宽度（桌面端，默认 `"480px"`）。 */
+        modalWidth?: string;
+        /** 空值时的占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 弹窗标题（纯文本或 i18n key，省略时复用字段标题）。 */
+        pickerTitle?: string;
+        /** 搜索无结果时的占位文案（纯文本或 i18n key）。 */
+        emptyText?: string;
+        /** 值校验钩子：返回非空错误文案（纯文本或 i18n key）阻止提交。 */
+        validate?: (value: string) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "file";
+        key: string;
+        title: string;
+        description?: string;
+        /**
+         * 默认值：
+         * - 省略且 `persist: false`（或 `readAs: "none"`）时为纯动作导入控件，不写入存储；
+         * - `valueFormat: "content"` 时为 `string`（或 `readAs: "json"` 对应 JSON 值 / 多选数组）；
+         * - `valueFormat: "object"` 时为 `FileFieldValue | null` 或 `readonly FileFieldValue[]`。
+         */
+        default?: string | FileFieldValue | null | readonly (string | FileFieldValue)[] | unknown;
+        /** 是否持久化到配置存储（省略时：有 `default` 为 `true`，无 `default` 且 `readAs: "none"` 为 `false`）。 */
+        persist?: boolean;
+        /** 文件内容读取模式：`"text"`（默认）、`"dataURL"`、`"base64"`、`"json"` 或 `"none"`。 */
+        readAs?: FileReadMode;
+        /** 持久化格式：`"content"`（仅存内容字符串/JSON）或 `"object"`（存 `{ name, type, size, content }`；省略时按 `default` 自动推断）。 */
+        valueFormat?: "content" | "object";
+        /** `readAs: "text"` / `"json"` 时使用的字符编码（默认 `"utf-8"`）。 */
+        encoding?: string;
+        /** 允许的文件后缀或 MIME 类型（透传 `<input accept>` 并执行运行期校验，如 `".json,.yaml"` 或 `["image/png", ".webp"]`）。 */
+        accept?: string | readonly string[];
+        /** 是否允许一次选择多个文件（默认 `false`；或当 `default` 为数组时自动启用）。 */
+        multiple?: boolean;
+        /** 单个文件最大字节数限制（超出时展示行内错误并阻止读取）。 */
+        maxSizeBytes?: number;
+        /** 多文件模式下的总字节数上限。 */
+        maxTotalSizeBytes?: number;
+        /** 多文件模式下最多保留的文件数量。 */
+        maxFiles?: number;
+        /** 是否启用拖拽文件放置区（`"block"` 布局默认 `true`，`"row"` 布局默认 `false`）。 */
+        dragDrop?: boolean;
+        /** 是否展示已选文件预览（光栅图 Data URL 显示缩略图，文本/JSON 显示截断摘要；默认 `true`）。 */
+        showPreview?: boolean;
+        /** 文本摘要预览最大字符数（默认 `160`）。 */
+        previewMaxLength?: number;
+        /** 是否展示文件大小（默认 `true`）。 */
+        showFileSize?: boolean;
+        /** 是否显示一键复制已存内容按钮（默认 `false`）。 */
+        copyable?: boolean;
+        /** 是否显示一键导出/下载已存内容按钮（默认 `false`）。 */
+        downloadable?: boolean;
+        /** 是否显示一键清空已选文件按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 再次选择文件时是否替换已有列表（单选恒为 `true`，多选默认 `false` 即追加）。 */
+        replaceOnSelect?: boolean;
+        /** 选择文件按钮文案（纯文本或 i18n key）。 */
+        buttonLabel?: string;
+        /** 拖拽放置区引导文案（纯文本或 i18n key）。 */
+        dropHint?: string;
+        /** 未选择文件时的占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 读取完成后的同步或异步校验钩子：返回非空错误文案（纯文本或 i18n key）阻止提交并展示行内提示。 */
+        validate?: (payload: ReadFilePayload, existing: unknown) => string | null | undefined | Promise<string | null | undefined>;
+        /** 文件读取并通过校验后的回调（持久化和纯导入模式均触发）。 */
+        onSelect?: (files: readonly ReadFilePayload[], context: PanelActionContext) => void | Promise<void>;
+        /** 渲染布局：默认单选无拖拽为 `"row"`，多选或启用 `dragDrop` 为 `"block"`。 */
+        layout?: "row" | "block";
         /** 是否禁用该字段控件（默认 `false`）。 */
         disabled?: boolean;
         /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */

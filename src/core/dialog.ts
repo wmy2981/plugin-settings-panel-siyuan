@@ -372,6 +372,20 @@ const openRawDialogInTarget = (
     options: DialogOptions,
 ): Dialog => {
     const targetWin = targetWindowOf(targetDoc);
+    const mobile = isMobileFrontend();
+    if (mobile) {
+        const bridgedSheet = targetWin?.[DIALOG_BRIDGE]?.openMobileSheetDialog;
+        if (typeof bridgedSheet === "function") {
+            try {
+                return bridgedSheet(options);
+            } catch {
+                // 桥接不支持时继续尝试原生抽屉或回退 Dialog
+            }
+        }
+        if (isMainDocument(targetDoc)) {
+            return openMainMobileSheetOrDialog(options);
+        }
+    }
     const bridged = targetWin?.[DIALOG_BRIDGE]?.openDialog;
     if (typeof bridged === "function") {
         return bridged(options);
@@ -381,7 +395,7 @@ const openRawDialogInTarget = (
         return new TargetDialog(options);
     }
     if (isMainDocument(targetDoc)) {
-        return isMobileFrontend() ?
+        return mobile ?
             openMainMobileSheetOrDialog(options) :
             new siyuanApi.Dialog(options);
     }

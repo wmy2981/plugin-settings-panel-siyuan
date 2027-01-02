@@ -13,6 +13,7 @@ import type {
     openInputDialog,
     openMobileSheetDialog,
 } from "siyuan";
+import {isMobileFrontend} from "./frontend";
 
 export type {MobileSheetOptions};
 
@@ -100,7 +101,19 @@ export const registerWindowDialogBridge = (): void => {
     if (!registeredDialogBridge) {
         const bridge: WindowDialogBridge = {};
         if (typeof siyuanApi.Dialog === "function") {
-            bridge.openDialog = (options) => new siyuanApi.Dialog(options);
+            bridge.openDialog = (options) => {
+                if (isMobileFrontend()) {
+                    const sheetFn = (siyuanApi as {openMobileSheetDialog?: typeof openMobileSheetDialog;}).openMobileSheetDialog;
+                    if (typeof sheetFn === "function") {
+                        try {
+                            return sheetFn(options);
+                        } catch {
+                            // 宿主抽屉 API 不支持或异常时回退 Dialog
+                        }
+                    }
+                }
+                return new siyuanApi.Dialog(options);
+            };
         }
         if (typeof (siyuanApi as {openMobileSheetDialog?: unknown;}).openMobileSheetDialog === "function") {
             bridge.openMobileSheetDialog = (options) => siyuanApi.openMobileSheetDialog(options);
