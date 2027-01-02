@@ -54,6 +54,7 @@ For quick-start guides, full integration examples, and development workflows, se
 - [Development Workflow](./docs/development.md)
 - [Architecture & Internals](./docs/architecture.md)
 - [Example SiYuan Plugin](./example/README.md)
+- [Changelog](./CHANGELOG.md)
 
 ## License
 

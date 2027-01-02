@@ -33,6 +33,8 @@ pnpm install
 | `pnpm test` | Run the full Vitest test suite once |
 | `pnpm run test:watch` | Run Vitest in watch mode for active development |
 | `pnpm run build` | Run `vite build` (ESM + CJS + sourcemaps) and `vite build --mode dts` (bundled `.d.ts` + `.d.cts`) |
+| `pnpm run check:changelog` | Validate bilingual `CHANGELOG.md` structure, anchors, and language jump links |
+| `pnpm run release:notes` | Extract bilingual GitHub Release notes for a version (`--version <x.y.z>`) |
 | `pnpm run check:pkg` | Validate package exports and multi-resolution TypeScript types via `publint --strict` and `attw` |
 | `pnpm pack --dry-run` | Preview the exact file list included in the published npm tarball |
 
@@ -232,7 +234,7 @@ Verification checklist:
 Automated publishing is handled by [`.github/workflows/release.yml`](../.github/workflows/release.yml) using **npm Trusted Publishing (OIDC)** with automatic Sigstore provenance attestations (no long-lived `NPM_TOKEN` secret required).
 
 1. Complete all changes on `dev`, pass every check in Section 7.1, and verify a clean `git status`.
-2. Update `README.md`, `README.zh-CN.md`, and relevant documents under `docs/`.
+2. Update `CHANGELOG.md` (move changes from `[Unreleased]` into a new bilingual `## [<version>] - YYYY-MM-DD` section with both `### English` and `### 简体中文` subsections, version-scoped `<a id="v..."></a>` anchors, language jump links, and bottom comparison links), and update `README.md`, `README.zh-CN.md`, and relevant documents under `docs/`.
 3. Bump `version` in `package.json` following SemVer (major for breaking changes, minor for backward-compatible features, patch for bug fixes).
 4. Merge `dev` into `main` and push `main`.
 5. Tag the release commit on `main` as `v<version>` and push the tag:
@@ -240,4 +242,4 @@ Automated publishing is handled by [`.github/workflows/release.yml`](../.github/
    git tag v<version>
    git push origin v<version>
    ```
-6. GitHub Actions automatically verifies that the tag matches `package.json`, runs typecheck, unit tests, build, `publint --strict`, and `attw`, publishes to npm via OIDC (`--provenance --access public`, mapping prerelease versions to matching dist-tags), and creates the GitHub Release with generated release notes.
+6. GitHub Actions automatically verifies that the tag matches `package.json`, validates the matching bilingual entry in `CHANGELOG.md` via `scripts/release-notes.mjs`, runs typecheck, unit tests, build, `publint --strict`, and `attw`, publishes to npm via OIDC (`--provenance --access public`, mapping prerelease versions to matching dist-tags), and creates the GitHub Release with bilingual release notes and in-notes language jump links.
