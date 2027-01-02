@@ -5,6 +5,7 @@ import {unavailableReasons} from "../core/availability";
 import {resolveInlineField} from "../core/collapse-store";
 import type {ErrorReporter} from "../core/error";
 import {isMobileFrontend} from "../core/frontend";
+import {normalizeTextareaHighlight} from "../core/highlight";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
@@ -876,6 +877,7 @@ export class PanelRender {
                     isChild,
                     className: field.className,
                     richText,
+                    ownerDocument: this.host.root?.ownerDocument,
                 });
             }
             case "note": {
@@ -883,7 +885,14 @@ export class PanelRender {
                 return noteRowHtml(
                     c,
                     bindKey(item.id, field.key),
-                    noteBodyHtml(c, this.host.t(field.text), field.values, field.labels, noteFormat),
+                    noteBodyHtml(
+                        c,
+                        this.host.t(field.text),
+                        field.values,
+                        field.labels,
+                        noteFormat,
+                        this.host.root?.ownerDocument,
+                    ),
                     (field.actions ?? [])
                         .map((action) =>
                             actionButtonHtml(
@@ -1014,6 +1023,8 @@ export class PanelRender {
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         rows: field.rows,
+                        highlight: normalizeTextareaHighlight(field.highlight),
+                        ownerDocument: this.host.root?.ownerDocument,
                         isChild,
                         className: field.className,
                         richText,

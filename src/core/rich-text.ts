@@ -9,6 +9,8 @@
  * - 搜索配合：提供 `stripRichText()` 提取纯文本用于全局搜索索引
  */
 
+import {highlightCodeHtml} from "./highlight";
+
 const HTML_ESCAPES: Record<string, string> = {
     "&": "&amp;",
     "<": "&lt;",
@@ -33,6 +35,10 @@ export interface RichTextOptions {
     format?: "rich" | "plain";
     /** 表格外层容器类名（用于面板内横向滚动与样式隔离）。 */
     tableWrapperClass?: string;
+    /** 是否尝试复用宿主 `window.hljs` 对围栏代码块进行语法高亮（默认 `true`；宿主未就绪时自动降级纯文本）。 */
+    highlight?: boolean;
+    /** 目标文档（用于独立设置窗口优先查找当前窗口或主窗口的 `hljs`）。 */
+    ownerDocument?: Document;
 }
 
 const SAFE_LINK_SCHEME = /^(?:https?:|mailto:|siyuan:)/i;
@@ -348,12 +354,17 @@ const renderBlocks = (lines: readonly string[], options: RichTextOptions): strin
                 codeLines.push(lines[i]);
                 i++;
             }
+            const rawCode = codeLines.join("\n");
             const langAttr = lang ? ` data-lang="${escapeHtml(lang)}"` : "";
             const langBadge = lang ? `<span class="psp-rich-code-lang">${escapeHtml(lang)}</span>` : "";
+            const highlighted = lang && options.highlight !== false ?
+                highlightCodeHtml(rawCode, lang, {ownerDocument: options.ownerDocument}) :
+                undefined;
+            const codeHtml = highlighted?.highlighted ? highlighted.html : escapeHtml(rawCode);
+            const preClass = highlighted?.highlighted ? "code-block hljs" : "code-block";
+            const renderedAttr = highlighted?.highlighted ? ' data-psp-hljs-rendered="1"' : "";
             blocks.push(
-                `<pre class="code-block"${langAttr}>${langBadge}<code class="hljs">${
-                    escapeHtml(codeLines.join("\n"))
-                }</code></pre>`,
+                `<pre class="${preClass}"${langAttr}>${langBadge}<code class="hljs"${renderedAttr}>${codeHtml}</code></pre>`,
             );
             continue;
         }

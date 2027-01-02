@@ -131,7 +131,7 @@ flowchart LR
 ### 5.1 全局搜索
 
 - **就地过滤不重建 DOM**：搜索仅切换行与页签的 `fn__none` 类并按 `TextResolver.variantsOf()` 构造当前语种 + `plugin.i18n` + 内置 `en`/`zh-CN`/`zh-TW` + 开发者 `search.locales` 的同字段多语匹配域。
-- **防 XSS 高亮**：通过 `TreeWalker` 遍历可见文本节点（跳过 `<select>` 与 `<textarea>`），按 `highlightSegments()` 切分并以 `createTextNode` + `<mark>` 替换，清空时还原并 `normalize()`。
+- **防 XSS 高亮**：通过 `TreeWalker` 遍历可见文本节点（跳过 `<select>`、`<textarea>` 与代码高亮叠层 `[data-psp-code-backdrop]`），按 `highlightSegments()` 切分并以 `createTextNode` + `<mark>` 替换，清空时还原并 `normalize()`。
 - **滚动与导航恢复**：进入搜索时记录桌面各页与移动端滚动容器位置，锁定移动端页签栏实测高度到 `--psp-tabbar-height` 实现平滑收起；退出搜索后恢复导航、激活页签、不可用显隐、持久化折叠态与原始滚动位置。
 
 ### 5.2 设置项折叠
@@ -145,6 +145,6 @@ flowchart LR
 
 - 开启 `mobile.newTabBar` 后，移动端页签栏切换为内容自适应宽度、加宽边缘渐隐净空区并显示左右快捷滚动箭头。
 - 同时开启 `mobile.swipeToSwitch`（默认 `true`）且处于多页签非搜索态时，`PanelSwipe` 监听 `.b3-dialog__content` 触摸事件：
-  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
+  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、聚焦态或横向可滚动代码高亮编辑器（`[data-psp-code-editor]`）、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
   2. 进入双页舞台（`.__panes--swiping`）同步平推当前页与相邻页，并按两页最大高度临时撑开 `minHeight` 避免短页滑向长页被裁断；首尾边界施加橡皮筋阻尼。
   3. 依据距离比例或轻拂速度判定提交切页或回弹，完成后关闭舞台并按顶部搜索框吸顶阈值对齐滚动位置，防止搜索框跳动。

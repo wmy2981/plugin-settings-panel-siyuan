@@ -2,6 +2,10 @@
  * 思源原生风格的面板 HTML 基元构造器（支持分组主行/缩进子行与独立顶层行）。
  */
 import {
+    highlightCodeHtml,
+    type NormalizedTextareaHighlight,
+} from "../core/highlight";
+import {
     escapeHtml,
     isSafeImageSrc,
     renderRichBlock,
@@ -665,6 +669,7 @@ export interface CarouselControlOptions {
     nextLabel: string;
     disabled?: boolean;
     richText?: boolean;
+    ownerDocument?: Document;
 }
 
 const DEFAULT_CAROUSEL_AUTOPLAY_MS = 5000;
@@ -726,6 +731,7 @@ export const carouselControlHtml = (
                 renderRichBlock(slide.description, {
                     format: richText ? "rich" : "plain",
                     tableWrapperClass: c.richTable,
+                    ownerDocument: options.ownerDocument,
                 })
             }</div>` :
             "";
@@ -1045,20 +1051,57 @@ export const textareaRowHtml = (
         description?: string;
         disabled?: boolean;
         rows?: number;
+        highlight?: NormalizedTextareaHighlight;
+        ownerDocument?: Document;
         isChild?: boolean;
         className?: string;
         richText?: boolean;
     } = {},
-): string =>
-    `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${
-        escapeHtml(key)
-    }">
+): string => {
+    const escapedKey = escapeHtml(key);
+    const rows = options.rows ?? 6;
+    const placeholderAttr = options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : "";
+    const disabledAttr = options.disabled ? " disabled" : "";
+    const hl = options.highlight;
+
+    if (!hl) {
+        return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
-    <textarea class="b3-text-field fn__block ${c.textarea}" data-psp-textarea="${escapeHtml(key)}"
-    rows="${options.rows ?? 6}" spellcheck="false"${
-        options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
-    }${options.disabled ? " disabled" : ""}>${escapeHtml(value)}</textarea>
+    <textarea class="b3-text-field fn__block ${c.textarea}" data-psp-textarea="${escapedKey}"
+    rows="${rows}" spellcheck="false"${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>
 </div>`;
+    }
+
+    const normalizedValue = value.replace(/\r\n?/g, "\n");
+    const initial = highlightCodeHtml(normalizedValue, hl.language, {
+        ownerDocument: options.ownerDocument,
+        maxLength: hl.maxLength,
+    });
+    const codeHtml = initial.highlighted ?
+        (normalizedValue.endsWith("\n") ? `${initial.html}\u200b` : initial.html) :
+        "";
+    const editorClasses = [
+        c.codeEditor,
+        initial.highlighted ? "hljs" : c.codeEditorPlain,
+        hl.wrap ? c.codeEditorWrap : "",
+        options.disabled ? c.codeEditorDisabled : "",
+    ].filter(Boolean).join(" ");
+
+    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <div class="${editorClasses}" data-psp-code-editor="${escapedKey}" data-psp-code-lang="${
+        escapeHtml(hl.language)
+    }" data-psp-code-wrap="${hl.wrap ? "1" : "0"}" data-psp-code-max-length="${hl.maxLength}" data-psp-code-tab-size="${
+        hl.tabSize
+    }" style="--psp-code-tab-size:${hl.tabSize};"${options.disabled ? ' aria-disabled="true"' : ""}>
+        <pre class="${c.codeBackdrop}" data-psp-code-backdrop="1" aria-hidden="true"><code class="hljs ${c.codeContent}">${codeHtml}</code></pre>
+        <textarea class="b3-text-field fn__block ${c.textarea} ${c.codeInput}" data-psp-textarea="${escapedKey}"
+        rows="${rows}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${
+            hl.wrap ? "soft" : "off"
+        }"${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>
+    </div>
+</div>`;
+};
 
 export const actionButtonHtml = (
     key: string,
@@ -1115,12 +1158,14 @@ export const noteBodyHtml = (
     values: Record<string, string> = {},
     labels: Record<string, string> = {},
     format: "rich" | "plain" = "rich",
+    ownerDocument?: Document,
 ): string =>
     renderRichBlock(text, {
         values,
         labels,
         format,
         tableWrapperClass: c.richTable,
+        ownerDocument,
     });
 
 export const noteRowHtml = (

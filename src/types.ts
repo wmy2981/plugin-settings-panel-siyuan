@@ -87,6 +87,27 @@ export type SliderAppearance = "smooth" | "native";
 /** 按钮配色：`primary`（默认主题色）、`pink`（思源捐赠粉，仅 `block` 生效）或 `danger`（思源原生危险红，`outline` 与 `block` 均生效）。 */
 export type ButtonTone = "primary" | "pink" | "danger";
 
+/** `textarea` 字段可选的宿主 `window.hljs` 代码高亮配置。 */
+export interface TextareaHighlightOptions {
+    /**
+     * 高亮语言标识（对应 `hljs.getLanguage(language)`，如 `"css"`、`"json"`、`"javascript"`、`"sql"`、`"markdown"`）。
+     * 为空或未知语言时自动静默降级为纯文本。
+     */
+    language: string;
+    /**
+     * 是否开启软换行（默认 `false`，横向滚动 `white-space: pre`，彻底规避 Windows 经典滚动条导致的软换行错位）。
+     * 开启后通过 `ResizeObserver` 同步底层预览与 `<textarea>` 可视内容区尺寸。
+     */
+    wrap?: boolean;
+    /**
+     * 触发语法高亮的最大字符数上限（默认 `32768`，即 32 KB）。
+     * 文本长度超过上限时自动回退为纯文本 `<textarea>` 以保障长文本编辑性能。
+     */
+    maxLength?: number;
+    /** 制表符显示宽度（CSS `tab-size`，默认 `4`）。 */
+    tabSize?: number;
+}
+
 /** 分级日志器接口。 */
 export interface PanelLogger {
     info(message: string, detail?: unknown): void;
@@ -155,6 +176,13 @@ export interface PanelClasses {
     readonly richTable: string;
     readonly textareaRow: string;
     readonly textarea: string;
+    readonly codeEditor: string;
+    readonly codeEditorWrap: string;
+    readonly codeEditorPlain: string;
+    readonly codeEditorDisabled: string;
+    readonly codeBackdrop: string;
+    readonly codeContent: string;
+    readonly codeInput: string;
     readonly segmentedRow: string;
     readonly segmentedBlock: string;
     readonly segmented: string;
@@ -403,6 +431,13 @@ export type SettingField =
         default: string;
         placeholder?: string;
         rows?: number;
+        /**
+         * 可选代码语法高亮配置（零外部依赖，按需复用思源宿主 `window.hljs` 并自动跟随思源亮/暗代码块高亮主题）。
+         * - 传字符串：等价于 `{language}`（如 `"css"`、`"json"`、`"javascript"`）；
+         * - 传对象：可额外配置软换行 `wrap`、大文本降级上限 `maxLength` 与制表符宽度 `tabSize`；
+         * - 省略或语言为空：渲染原有裸 `<textarea>`，零额外 DOM 与运行期开销。
+         */
+        highlight?: string | TextareaHighlightOptions;
         className?: string;
     }
     | {

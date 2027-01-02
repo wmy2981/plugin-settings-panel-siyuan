@@ -50,6 +50,7 @@ beforeEach(() => {
         document.documentElement.removeAttribute("dir");
     }
     window.siyuan = baseSiyuan() as unknown as typeof window.siyuan;
+    delete (window as unknown as {hljs?: unknown;}).hljs;
     window.open = vi.fn() as unknown as typeof window.open;
     resetMockState();
     vi.spyOn(console, "log").mockImplementation(() => undefined);

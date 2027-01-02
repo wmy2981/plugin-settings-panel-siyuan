@@ -187,8 +187,19 @@ const allFields: SettingField[] = [
     {kind: "switch", key: "enabled", title: "启用", description: "功能总开关", default: false},
     // 2. 单行文本
     {kind: "text", key: "prefix", title: "前缀", placeholder: "例如：demo-", default: ""},
-    // 3. 多行文本（整行铺开）
-    {kind: "textarea", key: "rules", title: "规则列表", rows: 5, placeholder: "一行一条", default: ""},
+    // 3. 多行文本（整行铺开；支持可选零依赖宿主 `window.hljs` 代码高亮）
+    {
+        kind: "textarea",
+        key: "rules",
+        title: "规则列表",
+        rows: 5,
+        placeholder: "一行一条",
+        default: "",
+        // 可选：传语言名字符串（如 "css" / "json"）或 { language, wrap?, maxLength?, tabSize? }
+        // 按需复用思源宿主 window.hljs 并自动跟随思源当前亮/暗代码块高亮主题；省略时渲染原生裸 <textarea> 零额外开销；
+        // 可通过 CSS 变量 `--psp-code-bg` 覆写高亮区背景色。
+        highlight: {language: "css", wrap: false, maxLength: 32768, tabSize: 4},
+    },
     // 4. 数字（支持 min/max/step 与单位）
     {kind: "number", key: "timeout", title: "超时时间", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
     // 5. 数值滑块（默认 appearance: "smooth" 丝滑优化版，亦可选 "native" 思源原生 .b3-slider；均内置防纵向滚动误触与禁用点击跳值的纯滑动手势）

@@ -386,7 +386,7 @@ export class PanelSearch {
         const nodes: Text[] = [];
         while (walker.nextNode()) {
             const node = walker.currentNode as Text;
-            if (!node.parentElement?.closest("select, textarea")) {
+            if (!node.parentElement?.closest("select, textarea, [data-psp-code-backdrop]")) {
                 nodes.push(node);
             }
         }

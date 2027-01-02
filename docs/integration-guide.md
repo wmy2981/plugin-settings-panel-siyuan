@@ -187,8 +187,19 @@ const allFields: SettingField[] = [
     {kind: "switch", key: "enabled", title: "Enabled", description: "Master feature toggle", default: false},
     // 2. Single-line text
     {kind: "text", key: "prefix", title: "Prefix", placeholder: "e.g. demo-", default: ""},
-    // 3. Multi-line textarea (full-width block)
-    {kind: "textarea", key: "rules", title: "Rules", rows: 5, placeholder: "One rule per line", default: ""},
+    // 3. Multi-line textarea (full-width block; optional zero-dependency host `window.hljs` syntax highlight)
+    {
+        kind: "textarea",
+        key: "rules",
+        title: "Rules",
+        rows: 5,
+        placeholder: "One rule per line",
+        default: "",
+        // Optional: pass a language string (e.g. "css" / "json") or { language, wrap?, maxLength?, tabSize? }
+        // Reuses SiYuan host window.hljs on demand and follows SiYuan's active light/dark code block theme;
+        // omit for a bare native <textarea> with zero extra overhead. Override background via CSS var `--psp-code-bg`.
+        highlight: {language: "css", wrap: false, maxLength: 32768, tabSize: 4},
+    },
     // 4. Number (with min/max/step and unit suffix)
     {kind: "number", key: "timeout", title: "Timeout", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
     // 5. Numeric slider (default appearance: "smooth" GPU-composited silky track/thumb with continuous drag & snap settle; set appearance: "native" for SiYuan native .b3-slider; both enforce scroll-safe slide-only gestures)

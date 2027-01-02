@@ -126,4 +126,28 @@ describe("rich-text display renderer", () => {
         expect(stripped).not.toContain("**");
         expect(stripped).not.toContain("[!NOTE]");
     });
+
+    it("highlights fenced code blocks synchronously when window.hljs is ready and honors highlight: false", () => {
+        const win = window as unknown as {
+            hljs?: {
+                getLanguage: (lang: string) => unknown;
+                highlight: (code: string, options: {language: string;}) => {value: string;};
+            };
+        };
+        win.hljs = {
+            getLanguage: (lang: string) => (lang === "ts" ? {name: "ts"} : undefined),
+            highlight: (code: string) => ({
+                value: `<span class="hljs-keyword">${code.replace(/</g, "&lt;")}</span>`,
+            }),
+        };
+
+        const highlighted = renderRichBlock("```ts\nconst n = 1;\n```");
+        expect(highlighted).toContain('<pre class="code-block hljs" data-lang="ts">');
+        expect(highlighted).toContain('<code class="hljs" data-psp-hljs-rendered="1"><span class="hljs-keyword">const n = 1;</span></code>');
+
+        const disabled = renderRichBlock("```ts\nconst n = 1;\n```", {highlight: false});
+        expect(disabled).toContain('<pre class="code-block" data-lang="ts">');
+        expect(disabled).not.toContain("hljs-keyword");
+        expect(disabled).not.toContain("data-psp-hljs-rendered");
+    });
 });

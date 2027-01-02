@@ -69,6 +69,7 @@ plugin-settings-panel-siyuan/
 │   │   ├── dialog.ts             # Cross-window modal routing (Dialog / confirm / input / mobile sheet)
 │   │   ├── error.ts              # Instance-scoped ErrorReporter
 │   │   ├── frontend.ts           # Frontend detection & mobile anti-autofocus guard
+│   │   ├── highlight.ts          # On-demand SiYuan host window.hljs loader, highlighting & theme stylesheet fallback
 │   │   ├── layer.ts              # Dialog entry GPU layer preheating
 │   │   ├── link.ts               # Safe external link opener (emits open-link first)
 │   │   ├── logger.ts             # Instance-scoped leveled logger
@@ -94,6 +95,7 @@ plugin-settings-panel-siyuan/
 │       ├── segmented.ts          # Segmented slider DOM controller, smooth thumb positioning & ResizeObserver
 │       ├── wheel.ts              # Scroll-snap wheel drum picker controller, mouse wheel & keyboard navigation
 │       ├── carousel.ts           # Carousel card controller, mobile touch swipe, indicators & display-mode reduced-motion-safe autoplay
+│       ├── code-editor.ts        # Textarea syntax-highlight overlay controller (rAF, IME, ResizeObserver, detached window & rich-text backfill)
 │       ├── actions.ts            # Control event delegation & PanelActionContext assembly
 │       ├── render.ts             # Tabs / flat / single-page layout and grouped / top-level row rendering
 │       ├── settings-panel.ts     # Main SettingsPanel orchestrator & live hot-update APIs

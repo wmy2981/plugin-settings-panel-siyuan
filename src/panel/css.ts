@@ -249,6 +249,7 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.carouselTrack},
     ${R} .${c.carouselNav},
     ${R} .${c.carouselDot},
+    ${R} .${c.codeEditor},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -886,12 +887,24 @@ ${R} .${c.richText} pre.code-block {
     font-size: 12px;
     line-height: 1.5;
     font-family: var(--b3-font-family-code);
-    background-color: var(--b3-theme-surface);
     border: 1px solid var(--b3-theme-surface-lighter);
     border-radius: var(--b3-border-radius, 6px);
 }
+${R} .${c.richText} pre.code-block:not(.hljs) {
+    background-color: var(--b3-theme-surface);
+}
+${R} .${c.richText} pre.code-block.hljs {
+    margin: 6px 0 !important;
+    padding: 8px 10px !important;
+    border: 1px solid var(--b3-theme-surface-lighter) !important;
+    border-radius: var(--b3-border-radius, 6px) !important;
+    background-image: linear-gradient(var(--psp-code-bg), var(--psp-code-bg));
+}
 ${R} .${c.richText} pre.code-block[data-lang] {
     padding-top: 22px;
+}
+${R} .${c.richText} pre.code-block.hljs[data-lang] {
+    padding-top: 22px !important;
 }
 ${R} .${c.richText} .psp-rich-code-lang {
     position: absolute;
@@ -903,13 +916,17 @@ ${R} .${c.richText} .psp-rich-code-lang {
 }
 ${R} .${c.richText} pre.code-block > code.hljs {
     display: block;
-    padding: 0;
-    background: transparent;
-    border: 0;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
     font-family: inherit;
     font-size: inherit;
     color: var(--b3-theme-on-background);
     white-space: pre;
+}
+${R} .${c.richText} pre.code-block.hljs > code.hljs {
+    color: inherit;
 }
 ${R} .${c.richTable} {
     overflow-x: auto;
@@ -1019,6 +1036,145 @@ ${R} .${c.textarea} {
     margin-top: 8px;
     resize: vertical;
     line-height: 1.6;
+}
+${R} .${c.codeEditor} {
+    position: relative;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 8px 0 0 !important;
+    padding: 0 !important;
+    border: 1px solid var(--b3-border-color) !important;
+    border-radius: var(--b3-border-radius, 6px) !important;
+    overflow: hidden;
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: var(--psp-code-font-size, 13px);
+    line-height: var(--psp-code-line-height, 1.6);
+    letter-spacing: 0;
+    word-spacing: 0;
+    tab-size: var(--psp-code-tab-size, 4);
+    -moz-tab-size: var(--psp-code-tab-size, 4);
+    font-variant-ligatures: none;
+    background-color: var(--psp-code-bg, var(--b3-theme-background)) !important;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.codeEditor}.${c.codeEditorPlain} {
+    color: var(--b3-theme-on-background);
+}
+@media (hover: hover) {
+    ${R} .${c.codeEditor}:hover:not(.${c.codeEditorDisabled}):not(:focus-within) {
+        border-color: var(--b3-field-hover-border-color, var(--b3-border-color)) !important;
+    }
+}
+${R} .${c.codeEditor}:focus-within:not(.${c.codeEditorDisabled}) {
+    border-color: var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight))) !important;
+    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
+}
+${R} .config-item:not(.${c.unavailable}) .${c.codeEditorDisabled} {
+    opacity: .6;
+}
+${R} .${c.codeBackdrop},
+${R} .${c.codeInput} {
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--psp-code-padding, 8px 10px);
+    border: 0;
+    border-radius: 0;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 400;
+    font-style: normal;
+    letter-spacing: inherit;
+    word-spacing: inherit;
+    tab-size: inherit;
+    -moz-tab-size: inherit;
+    font-variant-ligatures: inherit;
+    white-space: pre;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+${R} .${c.codeEditorWrap} > .${c.codeBackdrop},
+${R} .${c.codeEditorWrap} > .${c.codeInput} {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+${R} .${c.codeBackdrop} {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    background: transparent !important;
+    color: inherit;
+}
+${R} .${c.codeEditorPlain} > .${c.codeBackdrop} {
+    display: none;
+}
+${R} .${c.codeBackdrop},
+${R} .${c.codeContent},
+${R} .${c.codeContent} * {
+    font-family: inherit !important;
+    font-size: inherit !important;
+    line-height: inherit !important;
+    font-weight: inherit !important;
+    font-style: inherit !important;
+    letter-spacing: inherit !important;
+    word-spacing: inherit !important;
+    tab-size: inherit !important;
+    font-variant-ligatures: inherit !important;
+}
+${R} .${c.codeContent}.hljs {
+    display: block;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: inherit;
+    overflow: visible !important;
+    white-space: inherit;
+    word-break: inherit;
+    overflow-wrap: inherit;
+}
+${R} .${c.codeInput} {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    margin-top: 0;
+    resize: vertical;
+    overflow: auto;
+    outline: none;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: inherit;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--psp-code-caret, currentColor);
+}
+${R} .${c.codeEditorWrap} > .${c.codeInput} {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+${R} .${c.codeInput}:hover,
+${R} .${c.codeInput}:focus {
+    box-shadow: none !important;
+}
+${R} .${c.codeEditor}:not(.${c.codeEditorPlain}) > .${c.codeInput}::placeholder {
+    color: var(--b3-theme-on-surface-light);
+    -webkit-text-fill-color: var(--b3-theme-on-surface-light);
+    opacity: 1;
+}
+${R} .${c.codeEditor}:not(.${c.codeEditorPlain}) > .${c.codeInput}::selection {
+    background-color: var(--b3-theme-primary-lightest, rgba(66, 133, 244, 0.28));
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+${R} .${c.codeEditorPlain} > .${c.codeInput} {
+    color: var(--b3-theme-on-background);
+    -webkit-text-fill-color: currentColor;
+    caret-color: auto;
 }
 ${R} .config-items > .${c.textareaRow}::after {
     top: 26px;
@@ -2170,6 +2326,9 @@ ${R} .config-items > .${c.customBlock}::after {
         width: 100%;
         max-width: 100%;
         margin-top: 6px;
+    }
+    .b3-dialog__body ${R} .${c.codeEditor} {
+        margin-top: 6px !important;
     }
     .b3-dialog__body ${R} .${c.note} {
         display: block;

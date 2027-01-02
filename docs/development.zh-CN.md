@@ -69,6 +69,7 @@ plugin-settings-panel-siyuan/
 │   │   ├── dialog.ts             # 跨独立窗口弹窗路由（Dialog / confirm / input / mobile sheet）
 │   │   ├── error.ts              # 实例级 ErrorReporter
 │   │   ├── frontend.ts           # 前端判别与移动端防软键盘自动聚焦
+│   │   ├── highlight.ts          # 思源宿主 window.hljs 按需加载器、语法高亮与代码块主题样式兜底
 │   │   ├── layer.ts              # 弹窗入场图层预热
 │   │   ├── link.ts               # 外链安全打开（先派发 open-link）
 │   │   ├── logger.ts             # 实例级分级日志器
@@ -94,6 +95,7 @@ plugin-settings-panel-siyuan/
 │       ├── segmented.ts          # 分段滑块 DOM 控制器、平滑滑块定位动画与尺寸监听
 │       ├── wheel.ts              # 滚筒选择器 DOM 控制器、滚动吸附、鼠标滚轮与键盘导航
 │       ├── carousel.ts           # 轮播卡片控制器、移动端触摸滑动、指示器与展示型遵守减少动态效果的自动轮播
+│       ├── code-editor.ts        # textarea 语法高亮叠层控制器（rAF、IME、ResizeObserver、独立窗口与只读代码块补绘）
 │       ├── actions.ts            # 控件事件委托与 PanelActionContext 构造
 │       ├── render.ts             # 多页签/扁平化/无分类单页与分组/顶层行渲染
 │       ├── settings-panel.ts     # SettingsPanel 主编排类与热更新配置 API

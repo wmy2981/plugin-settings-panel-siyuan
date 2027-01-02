@@ -85,6 +85,26 @@ export {
     stripRichText,
     type RichTextOptions,
 } from "./core/rich-text";
+export {
+    DEFAULT_HIGHLIGHT_MAX_LENGTH,
+    DEFAULT_HIGHLIGHT_TAB_SIZE,
+    ensureHostHljs,
+    ensureHostHljsStyle,
+    FALLBACK_HLJS_STYLE_ID,
+    getHostHljs,
+    hasHljsLanguage,
+    highlightCodeHtml,
+    HOST_HLJS_BASE_PATH,
+    HOST_HLJS_SCRIPT_ID,
+    HOST_HLJS_STYLE_ID,
+    HOST_HLJS_THIRD_SCRIPT_ID,
+    normalizeTextareaHighlight,
+    resolveCodeBlockThemeHref,
+    type HighlightCodeResult,
+    type HostHljs,
+    type HostHljsResult,
+    type NormalizedTextareaHighlight,
+} from "./core/highlight";
 
 // 样式与国际化
 export {
@@ -178,4 +198,5 @@ export {
     type SettingsWindowMode,
     type SingleFileStoreOptions,
     type SliderAppearance,
+    type TextareaHighlightOptions,
 } from "./types";

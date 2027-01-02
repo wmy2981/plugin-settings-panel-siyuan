@@ -65,6 +65,7 @@ import {
 } from "../types";
 import {PanelActions} from "./actions";
 import {PanelCarousel} from "./carousel";
+import {PanelCodeEditor} from "./code-editor";
 import {
     createPanelClasses,
     DIALOG_SCOPE_ATTR,
@@ -261,6 +262,7 @@ export class SettingsPanel {
     private readonly segmented: PanelSegmented;
     private readonly wheel: PanelWheel;
     private readonly carousel: PanelCarousel;
+    private readonly codeEditor: PanelCodeEditor;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -302,6 +304,7 @@ export class SettingsPanel {
         this.segmented = new PanelSegmented(this);
         this.wheel = new PanelWheel(this);
         this.carousel = new PanelCarousel(this);
+        this.codeEditor = new PanelCodeEditor(this);
         this.renderer = new PanelRender(this, this.collapse);
         this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented, this.wheel, this.carousel);
     }
@@ -534,6 +537,11 @@ export class SettingsPanel {
     syncSegmentedLayout(): void {
         this.segmented.syncAll(false);
         this.wheel.syncAll(false);
+        this.codeEditor.syncAll();
+    }
+
+    syncCodeEditor(textarea: HTMLTextAreaElement): void {
+        this.codeEditor.syncTextarea(textarea);
     }
 
     formatSliderValue(itemId: string, key: string, value: number): string {
@@ -1034,6 +1042,7 @@ export class SettingsPanel {
         this.segmented.dispose();
         this.wheel.dispose();
         this.carousel.dispose();
+        this.codeEditor.dispose();
         this.pendingMessages = [];
 
         const setting = new Setting({
@@ -1057,6 +1066,7 @@ export class SettingsPanel {
                 this.segmented.dispose();
         this.wheel.dispose();
         this.carousel.dispose();
+                this.codeEditor.dispose();
                 this.collapseUnsubscribe?.();
                 this.collapseUnsubscribe = undefined;
                 this.collapseModeUnsubscribe?.();
@@ -1235,6 +1245,7 @@ export class SettingsPanel {
         this.segmented.dispose();
         this.wheel.dispose();
         this.carousel.dispose();
+        this.codeEditor.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1305,6 +1316,7 @@ export class SettingsPanel {
         }
         this.segmented.syncAll(false);
         this.wheel.syncAll(false);
+        this.codeEditor.syncAll();
     }
 
     private render(): void {
@@ -1323,6 +1335,7 @@ export class SettingsPanel {
         this.edits.invalidateControlIndex();
         this.search.invalidateIndex();
         this.actions.bindControls(panel);
+        this.codeEditor.bind(panel);
         if (!full) {
             return;
         }
@@ -1387,6 +1400,7 @@ export class SettingsPanel {
             this.segmented.dispose();
         this.wheel.dispose();
         this.carousel.dispose();
+            this.codeEditor.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();
@@ -1420,6 +1434,7 @@ export class SettingsPanel {
         });
         this.segmented.syncAll(false);
         this.wheel.syncAll(false);
+        this.codeEditor.syncAll();
     }
 
     private async loadUnavailableConfigs(generation: number): Promise<void> {

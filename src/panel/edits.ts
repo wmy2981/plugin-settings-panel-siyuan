@@ -44,6 +44,7 @@ export interface PanelEditsHost {
     formatStepperValue?(itemId: string, key: string, value: number): string;
     formatDateValue?(itemId: string, key: string, value: string): string;
     colorPlaceholderOf?(itemId: string, key: string): string;
+    syncCodeEditor?(textarea: HTMLTextAreaElement): void;
     syncCustomFields?(itemId: string, config: ItemConfig): void;
 }
 
@@ -753,6 +754,9 @@ export class PanelEdits {
                     const next = String(config[key] ?? "");
                     if (element.value !== next) {
                         element.value = next;
+                    }
+                    if (element.tagName === "TEXTAREA") {
+                        this.host.syncCodeEditor?.(element as HTMLTextAreaElement);
                     }
                 }
             }

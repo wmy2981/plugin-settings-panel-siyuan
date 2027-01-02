@@ -131,7 +131,7 @@ Key Edge Protections:
 ### 5.1 Global Search
 
 - **In-Place Filtering Without DOM Rebuilds**: Search only toggles `fn__none` on rows and panes, matching against per-field multi-locale variants built by `TextResolver.variantsOf()` (current locale + `plugin.i18n` + built-in `en`/`zh-CN`/`zh-TW` + developer `search.locales`).
-- **XSS-Safe Highlighting**: Walks visible text nodes via `TreeWalker` (skipping `<select>` and `<textarea>`), splits matches with `highlightSegments()`, and inserts `createTextNode` + `<mark>` nodes; clearing restores original text and calls `normalize()`.
+- **XSS-Safe Highlighting**: Walks visible text nodes via `TreeWalker` (skipping `<select>`, `<textarea>`, and code-editor `[data-psp-code-backdrop]` nodes), splits matches with `highlightSegments()`, and inserts `createTextNode` + `<mark>` nodes; clearing restores original text and calls `normalize()`.
 - **Scroll & Navigation Restoration**: Snapshots desktop pane scroll positions and mobile container scroll position upon entering search, locks the measured mobile tab bar height into `--psp-tabbar-height` for smooth collapse, and restores navigation, active tab, unavailable visibility, persisted collapse state, and scroll positions upon exit.
 
 ### 5.2 Collapsible Sections
@@ -145,6 +145,6 @@ Key Edge Protections:
 
 - Enabling `mobile.newTabBar` switches the mobile tab bar to content-sized tabs, wider edge-fade clearances, and left/right quick-scroll arrow buttons.
 - When `mobile.swipeToSwitch` is also enabled (default `true`) in tabs mode outside search, `PanelSwipe` listens to touch events on `.b3-dialog__content`:
-  1. Locks horizontal vs. vertical direction by displacement and slope, yielding naturally to vertical scrolling, focused text inputs, carousels (`[data-psp-carousel]`), and horizontally scrollable child containers.
+  1. Locks horizontal vs. vertical direction by displacement and slope, yielding naturally to vertical scrolling, focused text inputs, focused or horizontally scrollable code editors (`[data-psp-code-editor]`), carousels (`[data-psp-carousel]`), and horizontally scrollable child containers.
   2. Enters a dual-pane stage (`.__panes--swiping`) translating the current and adjacent panes in lockstep, temporarily setting `minHeight` to the taller pane so shorter panes do not clip mid-swipe, with rubber-band damping at the first/last tabs.
   3. Commits a tab switch or springs back based on distance ratio or flick velocity, then tears down the stage and aligns scroll position against the sticky search bar threshold to avoid jumpiness.
