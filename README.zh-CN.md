@@ -54,6 +54,7 @@ Peer 依赖：`siyuan >= 1.3.1`。
 - [开发全流程指南](./docs/development.zh-CN.md)
 - [架构与内部机制详解](./docs/architecture.zh-CN.md)
 - [示例思源插件](./example/README.zh-CN.md)
+- [更新日志](./CHANGELOG.md)
 
 ## 许可证
 

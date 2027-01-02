@@ -20,6 +20,7 @@ pnpm test                          # Run full Vitest suite once
 pnpm run test:watch                # Run Vitest in watch mode
 pnpm exec vitest run tests/store.test.ts  # Run a single test file
 pnpm run build                     # Build dist/index.{js,cjs,d.ts,d.cts}
+pnpm run check:changelog           # Validate bilingual CHANGELOG.md format & language jump links
 pnpm run check:pkg                 # publint --strict && attw --pack .
 pnpm pack --dry-run                # Preview published npm tarball contents
 pnpm run prepublishOnly            # Full CI & release verification gate
@@ -74,7 +75,7 @@ docs/                 # Bilingual docs (*.md & *.zh-CN.md): development, archite
 - **Branches**: Develop on `dev`; `main` is the release branch.
 - **Commits**: Imperative lowercase English Conventional Commits (e.g. `feat(panel): ...`, `fix(store): ...`, `docs: ...`). Never commit `dist/`, `node_modules/`, or `coverage/`.
 - **CI (`.github/workflows/ci.yml`)**: Runs `typecheck`, `typecheck:test`, `test`, `build`, and `check:pkg` on pushes/PRs to `main` and `dev`. Ensure all pass locally before finishing work.
-- **Release (`.github/workflows/release.yml`)**: Automated npm OIDC Trusted Publishing triggered by pushing a `v<version>` tag matching `package.json`. **Never** bump versions, create/push tags, or publish without explicit user approval.
+- **Release (`.github/workflows/release.yml`)**: Automated npm OIDC Trusted Publishing triggered by pushing a `v<version>` tag matching `package.json`. Validates the matching bilingual section in `CHANGELOG.md` and automatically generates GitHub Release notes with in-notes language jump links (`scripts/release-notes.mjs`). **Never** bump versions, create/push tags, or publish without explicit user approval.
 - **Live SiYuan verification**: If end-to-end testing against a live SiYuan kernel is ever required, always use an isolated temporary workspace directory and dedicated port—never touch a personal workspace.
 
 ## Further Reading

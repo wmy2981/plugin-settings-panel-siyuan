@@ -33,6 +33,8 @@ pnpm install
 | `pnpm test` | 运行全量 Vitest 单元测试（单次退出） |
 | `pnpm run test:watch` | 监听模式运行 Vitest，适合日常开发 |
 | `pnpm run build` | 执行 `vite build`（ESM + CJS + sourcemap）与 `vite build --mode dts`（单文件 `.d.ts` + `.d.cts`） |
+| `pnpm run check:changelog` | 校验双语 `CHANGELOG.md` 的格式规范、锚点与语言跳转链接 |
+| `pnpm run release:notes` | 按版本号提取双语 GitHub Release 发行说明（`--version <x.y.z>`） |
 | `pnpm run check:pkg` | 通过 `publint --strict` 与 `attw` 校验导出配置及多模式 TypeScript 类型解析 |
 | `pnpm pack --dry-run` | 预览 npm 发布包内实际包含的文件清单 |
 
@@ -232,7 +234,7 @@ pnpm pack --dry-run
 本仓库通过 [`.github/workflows/release.yml`](../.github/workflows/release.yml) 使用 **npm Trusted Publishing（OIDC）** 实现免长期 `NPM_TOKEN` 的自动发行，并自动附带 Sigstore Provenance 溯源证明。
 
 1. 在 `dev` 分支完成全部改动并通过第 7.1 节全部检查，确保 `git status` 工作树干净。
-2. 同步更新 `README.md`、`README.zh-CN.md` 及 `docs/` 中与本次变更相关的说明。
+2. 更新 `CHANGELOG.md`（将 `[Unreleased]` 下的变更归档至新的 `## [<version>] - YYYY-MM-DD` 双语版本节，确保包含 `### English` 与 `### 简体中文`、版本内语言跳转链接与锚点及底部对比链接），并同步更新 `README.md`、`README.zh-CN.md` 及 `docs/` 中与本次变更相关的说明。
 3. 按 SemVer 规范提升 `package.json` 的 `version`（破坏性变更升 major，向后兼容新功能升 minor，问题修复升 patch）。
 4. 合并 `dev` 到 `main` 并推送 `main`。
 5. 为 `main` 对应提交打 `v<version>` Git tag 并推送标签：
@@ -240,4 +242,4 @@ pnpm pack --dry-run
    git tag v<version>
    git push origin v<version>
    ```
-6. GitHub Actions 将自动校验 tag 与 `package.json` 版本一致，执行类型检查、单元测试、构建、`publint --strict` 与 `attw` 校验，通过 OIDC 自动发布到 npm（`--provenance --access public`，预发布版本自动匹配对应 dist-tag），并自动生成发行说明创建 GitHub Release。
+6. GitHub Actions 将自动校验 tag 与 `package.json` 版本一致，通过 `scripts/release-notes.mjs` 校验 `CHANGELOG.md` 中对应版本的双语发行说明，执行类型检查、单元测试、构建、`publint --strict` 与 `attw` 校验，通过 OIDC 自动发布到 npm（`--provenance --access public`，预发布版本自动匹配对应 dist-tag），并自动提取双语发行说明（含发行说明内语言跳转链接）创建 GitHub Release。

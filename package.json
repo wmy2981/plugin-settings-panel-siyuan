@@ -264,6 +264,7 @@
     "dist",
     "docs/integration-guide.md",
     "docs/integration-guide.zh-CN.md",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "README.zh-CN.md"
@@ -276,10 +277,12 @@
     "typecheck": "tsc --noEmit",
     "typecheck:test": "tsc -p tests/tsconfig.json --noEmit",
     "build": "vite build && vite build --mode dts",
+    "check:changelog": "node scripts/release-notes.mjs validate",
+    "release:notes": "node scripts/release-notes.mjs extract",
     "check:pkg": "publint --strict && attw --pack . --profile node16",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepublishOnly": "pnpm run typecheck && pnpm run typecheck:test && pnpm test && pnpm run build && pnpm run check:pkg"
+    "prepublishOnly": "pnpm run check:changelog && pnpm run typecheck && pnpm run typecheck:test && pnpm test && pnpm run build && pnpm run check:pkg"
   },
   "keywords": [
     "siyuan",
