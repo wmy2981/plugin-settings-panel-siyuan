@@ -2363,6 +2363,7 @@ ${P} .${c.inputActionBtn} {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    overflow-anchor: none;
     width: 26px;
     height: 26px;
     padding: 0;

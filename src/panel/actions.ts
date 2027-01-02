@@ -450,9 +450,24 @@ export class PanelActions {
         };
     }
 
-    /** 清除日期/颜色后保护移动端滚动容器 scrollTop，避免按钮隐藏触发的向上跳动。 */
+    /** 清除/恢复按钮触发隐藏后保护移动端滚动容器 scrollTop，避免焦点丢失或锚点变化引起的向上跳动。 */
+    private findScrollGuardContainer(wrap: HTMLElement): HTMLElement | null {
+        const dialogContent = wrap.closest<HTMLElement>(".b3-dialog__content");
+        if (dialogContent && dialogContent.scrollTop > 0) {
+            return dialogContent;
+        }
+        let cursor = wrap.parentElement;
+        while (cursor) {
+            if (cursor.scrollTop > 0) {
+                return cursor;
+            }
+            cursor = cursor.parentElement;
+        }
+        return dialogContent ?? wrap.closest<HTMLElement>(".b3-dialog__body");
+    }
+
     private runWithScrollGuard(wrap: HTMLElement, action: () => void): void {
-        const scrollContainer = wrap.closest<HTMLElement>(".b3-dialog__content");
+        const scrollContainer = this.findScrollGuardContainer(wrap);
         if (!scrollContainer) {
             action();
             return;
@@ -513,7 +528,7 @@ export class PanelActions {
                 return;
             }
             const clearBtn = target?.closest?.(
-                "[data-psp-date-clear], [data-psp-color-clear], [data-psp-input-clear], [data-psp-tags-clear], [data-psp-hotkey-clear], [data-psp-combobox-clear]",
+                "[data-psp-date-clear], [data-psp-color-clear], [data-psp-input-clear], [data-psp-tags-clear], [data-psp-hotkey-clear], [data-psp-hotkey-reset], [data-psp-combobox-clear], [data-psp-entity-clear], [data-psp-icon-clear], [data-psp-textarea-clear]",
             ) as HTMLButtonElement | null | undefined;
             if (clearBtn && scope.contains(clearBtn) && !clearBtn.disabled) {
                 if (event.type === "mousedown") {
@@ -1116,7 +1131,12 @@ export class PanelActions {
                 const wrap = hotkeyClear.closest<HTMLElement>("[data-psp-hotkey-wrap]");
                 const encoded = hotkeyClear.dataset.pspHotkeyClear;
                 if (wrap && encoded) {
-                    this.hotkey.clearHotkey(wrap, encoded);
+                    if (hotkeyClear.ownerDocument.activeElement === hotkeyClear) {
+                        hotkeyClear.blur();
+                    }
+                    this.runWithScrollGuard(wrap, () => {
+                        this.hotkey.clearHotkey(wrap, encoded);
+                    });
                 }
                 return;
             }
@@ -1125,7 +1145,12 @@ export class PanelActions {
                 const wrap = hotkeyReset.closest<HTMLElement>("[data-psp-hotkey-wrap]");
                 const encoded = hotkeyReset.dataset.pspHotkeyReset;
                 if (wrap && encoded) {
-                    this.hotkey.resetHotkey(wrap, encoded);
+                    if (hotkeyReset.ownerDocument.activeElement === hotkeyReset) {
+                        hotkeyReset.blur();
+                    }
+                    this.runWithScrollGuard(wrap, () => {
+                        this.hotkey.resetHotkey(wrap, encoded);
+                    });
                 }
                 return;
             }

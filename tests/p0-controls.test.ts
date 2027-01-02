@@ -517,12 +517,24 @@ describe("Issue #2 P0 panel controls", () => {
         expect(store.get("cmd-hotkey").shortcut).toBe("⌘F");
         expect(errEl.classList.contains("fn__none")).toBe(true);
 
-        // Reset button restores default ⌥⇧P
+        // Reset button restores default ⌥⇧P without jumping scroll or stealing focus on mousedown
         const resetBtn = root.querySelector<HTMLButtonElement>('[data-psp-hotkey-reset="cmd-hotkey::shortcut"]')!;
         expect(resetBtn.classList.contains("fn__none")).toBe(false);
+        const mousedownEvent = new MouseEvent("mousedown", {bubbles: true, cancelable: true});
+        resetBtn.dispatchEvent(mousedownEvent);
+        expect(mousedownEvent.defaultPrevented).toBe(true);
+        const scrollHost = root.closest<HTMLElement>(".b3-dialog__content");
+        if (scrollHost) {
+            scrollHost.scrollTop = 240;
+        }
+        resetBtn.focus();
         resetBtn.click();
         await flushMicrotasks();
         expect(store.get("cmd-hotkey").shortcut).toBe("⌥⇧P");
+        expect(document.activeElement).not.toBe(resetBtn);
+        if (scrollHost) {
+            expect(scrollHost.scrollTop).toBe(240);
+        }
 
         // Clear button sits inside inputInner wrapper and clears to ""
         const clearBtn = root.querySelector<HTMLButtonElement>('[data-psp-hotkey-clear="cmd-hotkey::shortcut"]')!;
