@@ -715,9 +715,7 @@ export class SettingsPanel {
     }
 
     async updateItemConfig(itemId: string, patch: ItemConfig): Promise<void> {
-        await this.store.patch(itemId, patch);
-        this.edits.syncControls(itemId);
-        this.notifyChange(itemId, {...this.store.get(itemId)});
+        await this.edits.commitPatch(itemId, patch);
     }
 
     syncCustomFields(itemId: string, config: ItemConfig): void {

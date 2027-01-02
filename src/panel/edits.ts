@@ -931,6 +931,10 @@ export class PanelEdits {
         return {itemId, key, numeric: field?.kind === "number" || autoExpand, autoExpand};
     }
 
+    commitPatch(itemId: string, patch: ItemConfig): Promise<void> {
+        return this.commit(itemId, patch);
+    }
+
     private commit(itemId: string, patch: ItemConfig): Promise<void> {
         if (this.isFrozen) {
             return Promise.resolve();
@@ -1428,6 +1432,16 @@ export class PanelEdits {
                 }
             }
         }
-        this.host.syncCustomFields?.(itemId, config);
+        const itemDirtyPrefix = `${itemId}::`;
+        let hasDirtyCustom = false;
+        for (const dirtyKey of this.dirtyControls.keys()) {
+            if (dirtyKey.startsWith(itemDirtyPrefix)) {
+                hasDirtyCustom = true;
+                break;
+            }
+        }
+        if (!hasDirtyCustom) {
+            this.host.syncCustomFields?.(itemId, config);
+        }
     }
 }

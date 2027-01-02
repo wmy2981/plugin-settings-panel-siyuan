@@ -20,6 +20,27 @@ import zhCNLocale from "./i18n/zh-CN.json";
 const PLUGIN_VERSION = __PLUGIN_VERSION__;
 const REPO_URL = "https://github.com/wmy2981/plugin-settings-panel-siyuan";
 
+const DEMO_PANEL_CUSTOM_CSS = `
+.demo-psp-custom-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.demo-psp-custom-counter > .b3-button {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    box-sizing: border-box;
+}
+.demo-psp-custom-count {
+    display: inline-block;
+    min-width: 32px;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+`;
+
 const CATEGORIES: PanelCategory[] = [
     {id: "basic", label: "catBasic", icon: "iconSettings"},
     {id: "controls", label: "catControls", icon: "iconTheme"},
@@ -95,6 +116,9 @@ export default class SettingsPanelDemoPlugin extends Plugin {
             items,
             layout: "tabs",
             windowMode: "follow",
+            style: {
+                customCss: DEMO_PANEL_CUSTOM_CSS,
+            },
             search: {
                 enabled: true,
                 locales: [enLocale, zhCNLocale],
@@ -802,8 +826,10 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         resetBtn.textContent = ctx.actionContext.i18n("customReset");
 
                         let current = Number(ctx.value) || 0;
+                        let isDisabled = ctx.disabled;
                         const sync = (nextVal: unknown, disabled: boolean) => {
                             current = Number(nextVal) || 0;
+                            isDisabled = disabled;
                             valueEl.textContent = String(current);
                             decBtn.disabled = disabled || current <= 0;
                             incBtn.disabled = disabled || current >= 999;
@@ -811,10 +837,23 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         };
                         sync(ctx.value, ctx.disabled);
 
-                        const onDec = () => void ctx.setValue(Math.max(0, current - 1));
-                        const onInc = () => void ctx.setValue(Math.min(999, current + 1));
-                        const onReset = () => void ctx.setValue(0);
+                        const applyNext = (next: number) => {
+                            if (isDisabled || next === current) {
+                                return;
+                            }
+                            sync(next, isDisabled);
+                            void ctx.setValue(next);
+                        };
+                        const preventFocusJump = (event: MouseEvent) => {
+                            event.preventDefault();
+                        };
+                        const onDec = () => applyNext(Math.max(0, current - 1));
+                        const onInc = () => applyNext(Math.min(999, current + 1));
+                        const onReset = () => applyNext(0);
 
+                        decBtn.addEventListener("mousedown", preventFocusJump);
+                        incBtn.addEventListener("mousedown", preventFocusJump);
+                        resetBtn.addEventListener("mousedown", preventFocusJump);
                         decBtn.addEventListener("click", onDec);
                         incBtn.addEventListener("click", onInc);
                         resetBtn.addEventListener("click", onReset);
@@ -825,6 +864,9 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         return {
                             update: (next) => sync(next.value, next.disabled),
                             destroy: () => {
+                                decBtn.removeEventListener("mousedown", preventFocusJump);
+                                incBtn.removeEventListener("mousedown", preventFocusJump);
+                                resetBtn.removeEventListener("mousedown", preventFocusJump);
                                 decBtn.removeEventListener("click", onDec);
                                 incBtn.removeEventListener("click", onInc);
                                 resetBtn.removeEventListener("click", onReset);
