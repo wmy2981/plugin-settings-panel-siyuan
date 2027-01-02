@@ -833,7 +833,7 @@ describe("Issue #2 P0 panel controls", () => {
         const css = document.getElementById(`${panel.classes.root}-css-${panel.scopeId}`)?.textContent ?? "";
         expect(css).toContain(`.${panel.classes.tagsAddBtn} {\n    flex: 0 0 28px;\n    width: 28px;`);
         expect(css).toContain(`.${panel.classes.tagsAddBtn} svg {\n    width: 14px;\n    height: 14px;\n    margin: 0;`);
-        expect(css).toContain(`background: var(--b3-select-background,`);
+        expect(css).toContain(`background: var(--b3-select-background);`);
         expect(css).toContain(`.${panel.classes.comboboxClear} {\n    inset-inline-end: 26px;`);
         expect(css).toContain(`.${panel.classes.fieldError} {\n    position: absolute;\n    top: calc(100% + 2px);`);
         expect(css).toContain(`margin-inline-start: auto;`);
