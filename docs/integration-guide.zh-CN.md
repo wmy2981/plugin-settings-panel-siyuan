@@ -316,7 +316,7 @@ const allFields: SettingField[] = [
         title: "触发快捷键",
         default: "⌥⇧P",
     },
-    // 14. 可搜索下拉/组合框（展开时传送挂载至 ownerDocument.body；支持关键词过滤、分组、副标题说明、同步/异步 optionsProvider、单选/多选、allowCustom 自由输入与内嵌 clearable）
+    // 14. 可搜索下拉/组合框（桌面端传送挂载至 ownerDocument.body，移动端采用思源原生半屏底部抽屉；支持关键词过滤、分组、副标题说明、同步/异步 optionsProvider、单选/多选及上限灰态、allowCustom 自由输入与内嵌 clearable）
     {
         kind: "combobox",
         key: "model",
@@ -330,7 +330,7 @@ const allFields: SettingField[] = [
             {value: "claude-3.7", label: "Claude 3.7", group: "Anthropic", description: "深度推理"},
         ],
     },
-    // 15. 动态键值对列表（复用跨窗口抽屉/弹窗增删改、就地更新保留原生开关动画，支持 enableToggle、sortable、secretValue、addable/editable/deletable 与 confirmDelete）
+    // 15. 动态键值对列表（复用跨窗口抽屉/弹窗增删改、就地更新保留原生开关动画，支持 enableToggle、sortable、secretValue、addable/editable/deletable 与 confirmDelete / confirmDeleteTitle / confirmDeleteText）
     {
         kind: "kv-list",
         key: "headers",
@@ -339,7 +339,7 @@ const allFields: SettingField[] = [
         sortable: true,
         default: [{key: "Accept", value: "application/json", enabled: true}],
     },
-    // 16. 思源实体选择器（支持 notebook / 层级与检索 document / 工作空间 tag；支持单/多选 minItems/maxItems、includeClosed、notebookIds/excludeNotebooks、browseMode、maxDepth/maxListCount/searchLimit/searchDebounceMs、allowManualInput、自定义 loader/filter/resolveLabel/formatDisplay、clearable 与 validate）
+    // 16. 思源实体选择器（支持 notebook / 层级与检索 document / 工作空间 tag；默认图标自动跟随思源「使用 SVG 图标」设置、无闪烁刷新，支持单/多选 minItems/maxItems 灰态约束、includeClosed、notebookIds/excludeNotebooks、browseMode、maxDepth/maxListCount/searchLimit/searchDebounceMs、allowManualInput、自定义 loader/filter/resolveLabel/formatDisplay、clearable 与 validate）
     {
         kind: "entity",
         key: "targetDoc",
@@ -353,7 +353,7 @@ const allFields: SettingField[] = [
         showPath: true,
         clearable: true,
     },
-    // 17. 思源图标 / Emoji 选择器（扫描 ownerDocument 中 <symbol id="icon..."> 并支持独立窗口回退 + 内置分组 Unicode Emoji；支持 mode、defaultTab、symbolPrefix、symbols/excludeSymbols、自定义 emojis、行内 presets、allowCustom、confirmOnSelect、columns/previewSize/maxGridHeight、showCode/showLabelInGrid、clearable 与 validate）
+    // 17. 思源图标 / Emoji 选择器（扫描 ownerDocument 中 <symbol id="icon..."> 并对齐思源宿主全量 window.siyuan.emojis 及自定义图片表情；去重展示标签、严格校验自定义输入，支持 mode、defaultTab、symbolPrefix、symbols/excludeSymbols、自定义 emojis、正方形行内 presets、allowCustom、confirmOnSelect、columns/previewSize/maxGridHeight、showCode/showLabelInGrid、clearable 与 validate）
     {
         kind: "icon",
         key: "dockIcon",

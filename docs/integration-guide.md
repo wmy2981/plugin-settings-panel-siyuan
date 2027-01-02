@@ -316,7 +316,7 @@ const allFields: SettingField[] = [
         title: "Trigger Shortcut",
         default: "⌥⇧P",
     },
-    // 14. Searchable combobox (portaled to ownerDocument.body; filterable dropdown with groups, subtitles, sync/async optionsProvider, single or multiple, optional allowCustom & inside-input clearable)
+    // 14. Searchable combobox (portaled to ownerDocument.body on desktop, SiYuan native half-screen bottom sheet on mobile; filterable dropdown with groups, subtitles, sync/async optionsProvider, single or multiple with maxItems disabled state, optional allowCustom & inside-input clearable)
     {
         kind: "combobox",
         key: "model",
@@ -330,7 +330,7 @@ const allFields: SettingField[] = [
             {value: "claude-3.7", label: "Claude 3.7", group: "Anthropic", description: "Reasoning"},
         ],
     },
-    // 15. Dynamic key-value list (structured entries edited via cross-window openMobileSheetDialog, in-place switch animation preservation, optional enableToggle, sortable, secretValue, addable/editable/deletable & confirmDelete)
+    // 15. Dynamic key-value list (structured entries edited via cross-window openMobileSheetDialog, in-place switch animation preservation, optional enableToggle, sortable, secretValue, addable/editable/deletable & confirmDelete/confirmDeleteTitle/confirmDeleteText)
     {
         kind: "kv-list",
         key: "headers",
@@ -339,7 +339,7 @@ const allFields: SettingField[] = [
         sortable: true,
         default: [{key: "Accept", value: "application/json", enabled: true}],
     },
-    // 16. SiYuan entity picker (notebook / hierarchical & searchable document / workspace tag; single or multiple with minItems/maxItems, includeClosed, notebookIds/excludeNotebooks, browseMode, maxDepth/maxListCount/searchLimit/searchDebounceMs, allowManualInput, custom loader/filter/resolveLabel/formatDisplay, clearable & validate)
+    // 16. SiYuan entity picker (notebook / hierarchical & searchable document / workspace tag; follows SiYuan useSVGDefaultIcon default icons, non-collapsing refresh, single or multiple with minItems/maxItems disabled states, includeClosed, notebookIds/excludeNotebooks, browseMode, maxDepth/maxListCount/searchLimit/searchDebounceMs, allowManualInput, custom loader/filter/resolveLabel/formatDisplay, clearable & validate)
     {
         kind: "entity",
         key: "targetDoc",
@@ -353,7 +353,7 @@ const allFields: SettingField[] = [
         showPath: true,
         clearable: true,
     },
-    // 17. SiYuan Icon / Emoji picker (scans ownerDocument <symbol id="icon..."> with detached-window fallback + grouped Unicode Emojis; supports mode, defaultTab, symbolPrefix, symbols/excludeSymbols, custom emojis, inline presets, allowCustom, confirmOnSelect, columns/previewSize/maxGridHeight, showCode/showLabelInGrid, clearable & validate)
+    // 17. SiYuan Icon / Emoji picker (scans ownerDocument <symbol id="icon..."> + loads full SiYuan host window.siyuan.emojis & custom image emojis with built-in fallback; deduplicated label display, strict custom input validation, mode, defaultTab, symbolPrefix, symbols/excludeSymbols, custom emojis, square inline presets, allowCustom, confirmOnSelect, columns/previewSize/maxGridHeight, showCode/showLabelInGrid, clearable & validate)
     {
         kind: "icon",
         key: "dockIcon",
