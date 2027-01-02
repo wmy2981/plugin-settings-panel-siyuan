@@ -20,6 +20,7 @@ export const buildPanelCss = (
 ): string => {
     const R = `.${c.root}[${SCOPE_ATTR}="${scopeId}"]`;
     const D = `[${DIALOG_SCOPE_ATTR}="${scopeId}"]`;
+    const M = `.${c.comboboxMenu}[${SCOPE_ATTR}="${scopeId}"]`;
     const animNext = `${c.root}-${scopeId}-view-enter-next`;
     const animPrev = `${c.root}-${scopeId}-view-enter-prev`;
 
@@ -250,6 +251,19 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.carouselNav},
     ${R} .${c.carouselDot},
     ${R} .${c.codeEditor},
+    ${R} .${c.inputClear},
+    ${R} .${c.textareaClear},
+    ${R} .${c.hotkeyClear},
+    ${R} .${c.inputActionBtn},
+    ${R} .${c.tagRemove},
+    ${R} .${c.hotkeyTrigger},
+    ${R} .${c.hotkeyBtn},
+    ${R} .${c.comboboxTrigger},
+    ${R} .${c.comboboxChevron},
+    ${R} .${c.comboboxClear},
+    ${M} .${c.comboboxOption},
+    ${M} .${c.inputClear},
+    ${R} .${c.kvListBtn},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -289,11 +303,19 @@ ${R}:not(.${c.mobile}) .${c.searchField} {
 ${R} .${c.searchField} .b3-text-field {
     width: 100%;
     box-sizing: border-box;
+}
+${R} .${c.searchField} .b3-text-field.${c.inputHasClear},
+${R} .${c.inputInner} > .b3-text-field.${c.inputHasClear},
+${M} .${c.comboboxSearchField} > .b3-text-field.${c.inputHasClear} {
     padding-inline-end: 28px;
 }
 ${R} .${c.searchClear},
 ${R} .${c.dateClear},
-${R} .${c.colorClear} {
+${R} .${c.colorClear},
+${R} .${c.inputClear},
+${R} .${c.hotkeyClear},
+${R} .${c.comboboxClear},
+${M} .${c.inputClear} {
     position: absolute;
     top: 50%;
     inset-inline-end: 4px;
@@ -311,48 +333,101 @@ ${R} .${c.colorClear} {
     background-color: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
-    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+    z-index: 2;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.comboboxClear} {
+    inset-inline-end: 24px;
+}
+${R} .${c.textareaClear} {
+    position: absolute;
+    top: 6px;
+    inset-inline-end: 6px;
+    overflow-anchor: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    z-index: 3;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
     ${R} .${c.searchClear}:hover:not(:disabled),
     ${R} .${c.dateClear}:hover:not(:disabled),
-    ${R} .${c.colorClear}:hover:not(:disabled) {
+    ${R} .${c.colorClear}:hover:not(:disabled),
+    ${R} .${c.inputClear}:hover:not(:disabled),
+    ${R} .${c.hotkeyClear}:hover:not(:disabled),
+    ${R} .${c.comboboxClear}:hover:not(:disabled),
+    ${R} .${c.textareaClear}:hover:not(:disabled),
+    ${M} .${c.inputClear}:hover:not(:disabled) {
         color: var(--b3-theme-on-background);
         background-color: var(--b3-list-hover);
     }
 }
 ${R} .${c.searchClear}:focus-visible,
 ${R} .${c.dateClear}:focus-visible,
-${R} .${c.colorClear}:focus-visible {
+${R} .${c.colorClear}:focus-visible,
+${R} .${c.inputClear}:focus-visible,
+${R} .${c.hotkeyClear}:focus-visible,
+${R} .${c.comboboxClear}:focus-visible,
+${R} .${c.textareaClear}:focus-visible,
+${M} .${c.inputClear}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
     outline-offset: -2px;
 }
 ${R} .${c.searchClear}:disabled,
 ${R} .${c.dateClear}:disabled,
-${R} .${c.colorClear}:disabled {
+${R} .${c.colorClear}:disabled,
+${R} .${c.inputClear}:disabled,
+${R} .${c.hotkeyClear}:disabled,
+${R} .${c.comboboxClear}:disabled,
+${R} .${c.textareaClear}:disabled,
+${M} .${c.inputClear}:disabled {
     cursor: default;
     opacity: .5;
 }
 ${R} .${c.searchClear} svg,
 ${R} .${c.dateClear} svg,
-${R} .${c.colorClear} svg {
+${R} .${c.colorClear} svg,
+${R} .${c.inputClear} svg,
+${R} .${c.hotkeyClear} svg,
+${R} .${c.comboboxClear} svg,
+${R} .${c.textareaClear} svg,
+${M} .${c.inputClear} svg {
     width: 11px;
     height: 11px;
     fill: currentColor;
 }
 ${R}.${c.mobile} .${c.searchClear},
 ${R}.${c.mobile} .${c.dateClear},
-${R}.${c.mobile} .${c.colorClear} {
+${R}.${c.mobile} .${c.colorClear},
+${R}.${c.mobile} .${c.inputClear},
+${R}.${c.mobile} .${c.hotkeyClear},
+${R}.${c.mobile} .${c.comboboxClear},
+${R}.${c.mobile} .${c.textareaClear} {
     width: 22px;
     height: 22px;
 }
 ${R}.${c.mobile} .${c.searchClear} svg,
 ${R}.${c.mobile} .${c.dateClear} svg,
-${R}.${c.mobile} .${c.colorClear} svg {
+${R}.${c.mobile} .${c.colorClear} svg,
+${R}.${c.mobile} .${c.inputClear} svg,
+${R}.${c.mobile} .${c.hotkeyClear} svg,
+${R}.${c.mobile} .${c.comboboxClear} svg,
+${R}.${c.mobile} .${c.textareaClear} svg {
     width: 13px;
     height: 13px;
 }
-${R}.${c.mobile} .${c.searchField} .b3-text-field {
+${R}.${c.mobile} .${c.searchField} .b3-text-field.${c.inputHasClear},
+${R}.${c.mobile} .${c.inputInner} > .b3-text-field.${c.inputHasClear} {
     padding-inline-end: 30px;
 }
 ${R}.${c.mobile} > .${c.search} {
@@ -683,9 +758,18 @@ ${R} .${c.noteActions} {
     flex-direction: column;
     gap: 8px;
 }
+${R} .${c.noteActions}.${c.noteActionsRow} {
+    flex: 0 1 auto;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
 ${R} .${c.noteActions} .b3-button {
     width: 100%;
     box-sizing: border-box;
+}
+${R} .${c.noteActions}.${c.noteActionsRow} .b3-button {
+    width: auto;
 }
 ${R} .${c.note} a,
 ${R} .${c.richText} a {
@@ -994,6 +1078,15 @@ ${R} .config-item input.b3-text-field[type="number"]::-webkit-outer-spin-button 
     transform: scale(0.7);
     transform-origin: center;
 }
+${R} .config-item input.b3-text-field[type="number"].${c.inputHasClear} {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+${R} .config-item input.b3-text-field[type="number"].${c.inputHasClear}::-webkit-inner-spin-button,
+${R} .config-item input.b3-text-field[type="number"].${c.inputHasClear}::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
 ${R} .config-item .b3-select:disabled,
 ${R} .config-item .b3-text-field:disabled,
 ${R} .config-item .b3-button:disabled,
@@ -1037,6 +1130,16 @@ ${R} .${c.textarea} {
     resize: vertical;
     line-height: 1.6;
 }
+${R} .${c.textarea}.${c.inputHasClear} {
+    padding-inline-end: 28px;
+}
+${R} .${c.textareaField} {
+    position: relative;
+    width: 100%;
+}
+${R} .${c.textareaField} > .${c.textarea} {
+    margin-top: 0;
+}
 ${R} .${c.codeEditor} {
     position: relative;
     display: block;
@@ -1044,8 +1147,6 @@ ${R} .${c.codeEditor} {
     box-sizing: border-box;
     margin: 8px 0 0 !important;
     padding: 0 !important;
-    border: 1px solid var(--b3-border-color) !important;
-    border-radius: var(--b3-border-radius, 6px) !important;
     overflow: hidden;
     font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
     font-size: var(--psp-code-font-size, 13px);
@@ -1056,19 +1157,17 @@ ${R} .${c.codeEditor} {
     -moz-tab-size: var(--psp-code-tab-size, 4);
     font-variant-ligatures: none;
     background-color: var(--psp-code-bg, var(--b3-theme-background)) !important;
-    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.codeEditor}.${c.codeEditorPlain} {
     color: var(--b3-theme-on-background);
 }
-@media (hover: hover) {
-    ${R} .${c.codeEditor}:hover:not(.${c.codeEditorDisabled}):not(:focus-within) {
-        border-color: var(--b3-field-hover-border-color, var(--b3-border-color)) !important;
-    }
-}
 ${R} .${c.codeEditor}:focus-within:not(.${c.codeEditorDisabled}) {
-    border-color: var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight))) !important;
-    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
+    outline-offset: -1px;
+}
+${R} .${c.codeEditor}.${c.inputHasClear} > .${c.codeBackdrop},
+${R} .${c.codeEditor}.${c.inputHasClear} > .${c.codeInput} {
+    padding-inline-end: 30px;
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.codeEditorDisabled} {
     opacity: .6;
@@ -1491,20 +1590,12 @@ ${R} .${c.stepper} {
     min-width: 0;
     max-width: 100%;
     height: 28px;
-    border: 1px solid var(--b3-border-color);
-    border-radius: var(--b3-border-radius, 6px);
-    background-color: var(--b3-theme-background);
+    padding: 0;
     overflow: hidden;
-    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
-}
-@media (hover: hover) {
-    ${R} .${c.stepper}:hover:not([aria-disabled="true"]):not(:focus-within) {
-        border-color: var(--b3-field-hover-border-color, var(--b3-border-color));
-    }
 }
 ${R} .${c.stepper}:focus-within:not([aria-disabled="true"]) {
-    border-color: var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
-    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
+    outline-offset: -1px;
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.stepper}[aria-disabled="true"] {
     opacity: .6;
@@ -1857,39 +1948,26 @@ ${R} .${c.colorTrigger} {
     box-sizing: border-box;
     margin: 0;
     padding-block: 4px;
-    padding-inline: 8px 28px;
-    border: 0;
-    border-radius: var(--b3-border-radius, 6px);
+    padding-inline: 8px;
     font-family: inherit;
     font-size: 14px;
     line-height: 20px;
-    color: var(--b3-theme-on-background);
-    background-color: var(--b3-menu-background, var(--b3-theme-background));
-    box-shadow: inset 0 0 0 1px var(--b3-border-color);
-    outline: none;
     text-align: start;
     cursor: pointer;
-    transition: box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), outline-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+    -webkit-appearance: none;
+    appearance: none;
 }
-${R}.${c.mobile} .${c.dateTrigger},
-${R}.${c.mobile} .${c.colorTrigger} {
+${R} .${c.dateTrigger}.${c.inputHasClear},
+${R} .${c.colorTrigger}.${c.inputHasClear} {
+    padding-inline-end: 28px;
+}
+${R}.${c.mobile} .${c.dateTrigger}.${c.inputHasClear},
+${R}.${c.mobile} .${c.colorTrigger}.${c.inputHasClear} {
     padding-inline-end: 30px;
-}
-@media (hover: hover) {
-    ${R} .${c.dateTrigger}:hover:not(:disabled),
-    ${R} .${c.colorTrigger}:hover:not(:disabled) {
-        box-shadow: inset 0 0 0 1px var(--b3-field-hover-border-color, var(--b3-border-color));
-    }
 }
 ${R} .${c.dateTrigger}:disabled,
 ${R} .${c.colorTrigger}:disabled {
     cursor: default;
-}
-${R} .${c.dateTrigger}:focus-visible,
-${R} .${c.colorTrigger}:focus-visible {
-    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary-light, var(--b3-theme-primary, Highlight)));
-    outline-offset: -1px;
-    box-shadow: 0 0 0 .6px var(--b3-focus-shadow-color, var(--b3-theme-primary-lighter, transparent));
 }
 ${R} .${c.dateTrigger} {
     gap: 6px;
@@ -2193,6 +2271,634 @@ ${R} .${c.customBlock} > .${c.customSlot} {
 ${R} .config-items > .${c.customBlock}::after {
     top: 26px;
 }
+${R} .${c.inputGroup} {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.inputControl} {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.inputInner} {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.inputControl} > .b3-text-field,
+${R} .${c.inputInner} > .b3-text-field {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+${R} .${c.inputMonospace} {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 12px;
+}
+${R} .${c.inputActions} {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+${R} .${c.inputActionBtn},
+${R} .${c.hotkeyBtn},
+${R} .${c.kvListBtn} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.inputActionBtn} svg,
+${R} .${c.hotkeyBtn} svg,
+${R} .${c.kvListBtn} svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+@media (hover: hover) {
+    ${R} .${c.inputActionBtn}:hover:not(:disabled),
+    ${R} .${c.hotkeyBtn}:hover:not(:disabled),
+    ${R} .${c.kvListBtn}:hover:not(:disabled) {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.inputActionBtn}:active:not(:disabled),
+${R} .${c.hotkeyBtn}:active:not(:disabled),
+${R} .${c.kvListBtn}:active:not(:disabled) {
+    background-color: var(--b3-theme-surface-lighter);
+    transform: scale(.92);
+}
+${R} .${c.inputActionBtn}:focus-visible,
+${R} .${c.hotkeyBtn}:focus-visible,
+${R} .${c.kvListBtn}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -1px;
+}
+${R} .${c.inputActionBtn}:disabled,
+${R} .${c.hotkeyBtn}:disabled,
+${R} .${c.kvListBtn}:disabled {
+    opacity: .4;
+    cursor: default;
+}
+${R} .${c.inputActionBtn}[data-psp-copied="1"] {
+    color: var(--b3-theme-primary);
+}
+${R} .${c.textareaWrap} {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.textareaWrap} > .${c.textarea},
+${R} .${c.textareaWrap} > .${c.codeEditor} {
+    margin-top: 0;
+}
+${R} .${c.textareaToolbar} {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+${R} .${c.inputGroupInvalid} .b3-text-field {
+    outline: 1px solid var(--b3-theme-error, #e05252);
+    outline-offset: -1px;
+}
+${R} .${c.fieldError} {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--b3-theme-error, #e05252);
+    word-break: break-word;
+}
+${R} .${c.optionsStatus} {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.optionsRetry} {
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 18px;
+    min-height: 22px;
+}
+${R} .${c.tagsBlock} {
+    display: block;
+}
+${R} .config-items > .${c.tagsBlock}::after,
+${R} .config-items > .${c.comboboxBlock}::after,
+${R} .config-items > .${c.kvListRow}::after {
+    top: 26px;
+}
+${R} .${c.tags} {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.tagsBlock} > .${c.tags} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.tagsRow}:not(.${c.tagsBlock}) > .${c.tags} {
+    flex: 0 1 280px;
+    width: 280px;
+    max-width: 100%;
+}
+${R} .${c.tagsList} {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+${R} .${c.tagsList}:empty {
+    display: none;
+}
+${R} .${c.tagItem} {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 2px 8px;
+    max-width: 100%;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    color: var(--b3-theme-on-background);
+    font-size: 12px;
+    line-height: 18px;
+}
+${R} .${c.tagLabel} {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.tagRemove},
+${R} .${c.comboboxTagRemove} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0 -2px 0 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.tagRemove} svg,
+${R} .${c.comboboxTagRemove} svg {
+    width: 10px;
+    height: 10px;
+    fill: currentColor;
+}
+@media (hover: hover) {
+    ${R} .${c.tagRemove}:hover,
+    ${R} .${c.comboboxTagRemove}:hover {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.tagRemove}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 0;
+}
+${R} .${c.tagsInputRow} {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+${R} .${c.tagsInput} {
+    min-width: 0;
+}
+${R} .${c.tagsAddBtn} {
+    flex: 0 0 28px;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+${R} .${c.tagsAddBtn} svg {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    display: block;
+    fill: currentColor;
+}
+${R} .${c.hotkey} {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+}
+${R} .${c.hotkeyTrigger} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 8px;
+    margin: 0;
+    cursor: pointer;
+    text-align: center;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+${R} .${c.hotkeyTrigger}:disabled {
+    opacity: .6;
+    cursor: default;
+}
+${R} .${c.hotkeyRecording} {
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary));
+    outline-offset: -1px;
+    background-color: color-mix(in srgb, var(--b3-theme-primary) 10%, var(--b3-theme-background));
+}
+${R} .${c.hotkeyValue} {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--b3-theme-on-background);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.hotkeyPlaceholder} {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.hotkeyActions} {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+${R} .${c.comboboxBlock} {
+    display: block;
+}
+${R} .${c.combobox} {
+    position: relative;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.comboboxBlock} > .${c.combobox} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.comboboxTrigger} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    height: auto;
+    padding: 4px 8px;
+    margin: 0;
+    text-align: start;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+${R} .${c.comboboxTrigger}.${c.inputHasClear} {
+    padding-inline-end: 8px;
+}
+${R} .${c.comboboxTrigger}.${c.inputHasClear} > [data-psp-combobox-display] {
+    padding-inline-end: 24px;
+}
+${R} .${c.comboboxTrigger}:disabled {
+    opacity: .6;
+    cursor: default;
+}
+${R} .${c.comboboxTriggerOpen} {
+    outline: 1px solid var(--b3-focus-color, var(--b3-theme-primary));
+    outline-offset: -1px;
+}
+${R} .${c.comboboxTrigger} > [data-psp-combobox-display] {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+}
+${R} .${c.comboboxValue} {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 20px;
+}
+${R} .${c.comboboxPlaceholder} {
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.comboboxTags} {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+}
+${R} .${c.comboboxTag} {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin: 0;
+    padding: 1px 6px;
+    max-width: 100%;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    font-size: 12px;
+    line-height: 18px;
+}
+${R} .${c.comboboxChevron} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    color: var(--b3-theme-on-surface-light);
+    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.comboboxTriggerOpen} .${c.comboboxChevron} {
+    transform: rotate(180deg);
+}
+${R} .${c.comboboxChevron} svg {
+    width: 14px;
+    height: 14px;
+}
+${M} {
+    position: fixed;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-menu-background, var(--b3-theme-background));
+    border: 1px solid var(--b3-border-color);
+    box-shadow: var(--b3-dialog-shadow, 0 8px 24px rgba(0, 0, 0, .2));
+    box-sizing: border-box;
+    min-width: 200px;
+    max-width: calc(100vw - 16px);
+    color: var(--b3-theme-on-background);
+    font-family: var(--b3-font-family);
+}
+${M}.fn__none {
+    display: none;
+}
+${M} .${c.comboboxSearchField} {
+    position: relative;
+    flex: 0 0 auto;
+}
+${M} .${c.comboboxSearch} {
+    width: 100%;
+    box-sizing: border-box;
+}
+${M} .${c.comboboxList} {
+    max-height: 240px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+${M} .${c.comboboxGroup} {
+    padding: 6px 8px 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--b3-theme-on-surface-light);
+    user-select: none;
+}
+${M} .${c.comboboxOption} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    margin: 0;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-background);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: start;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${M} .${c.comboboxOption}:hover {
+        background-color: var(--b3-list-hover);
+    }
+}
+${M} .${c.comboboxOptionActive} {
+    background-color: var(--b3-list-hover);
+}
+${M} .${c.comboboxOptionSelected} {
+    color: var(--b3-theme-primary);
+    font-weight: 500;
+}
+${M} .${c.comboboxOptionCheck} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    color: var(--b3-theme-primary);
+}
+${M} .${c.comboboxOptionCheck} svg {
+    width: 13px;
+    height: 13px;
+    fill: currentColor;
+}
+${M} .${c.comboboxOptionIcon} {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    fill: currentColor;
+    color: var(--b3-theme-on-surface-light);
+}
+${M} .${c.comboboxOptionText} {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+${M} .${c.comboboxOptionLabel} {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${M} .${c.comboboxOptionDesc} {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--b3-theme-on-surface-light);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${M} .${c.comboboxCustomOption} {
+    color: var(--b3-theme-primary);
+}
+${M} .${c.comboboxEmpty} {
+    padding: 12px 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--b3-theme-on-surface-light);
+}
+${M} .${c.optionsStatus} {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--b3-theme-on-surface-light);
+}
+${M} .${c.optionsRetry} {
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 18px;
+    min-height: 22px;
+}
+${R} .${c.kvListRow} {
+    display: block;
+}
+${R} .${c.kvList} {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-top: 8px;
+    box-sizing: border-box;
+}
+${R} .${c.kvListItems} {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--b3-border-radius, 6px);
+    border: 1px solid var(--b3-border-color);
+    background-color: var(--b3-theme-surface);
+    overflow: hidden;
+}
+${R} .${c.kvListItem} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--b3-border-color);
+    min-width: 0;
+}
+${R} .${c.kvListItem}:last-child {
+    border-bottom: 0;
+}
+${R} .${c.kvListItemDisabled} .${c.kvListMain} {
+    opacity: .55;
+}
+${R} .${c.kvListToggle} {
+    flex: 0 0 auto;
+}
+${R} .${c.kvListMain} {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+${R} .${c.kvListKey} {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--b3-theme-on-background);
+    word-break: break-all;
+}
+${R} .${c.kvListValue} {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 12px;
+    color: var(--b3-theme-on-surface-light);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    flex: 1 1 120px;
+    min-width: 0;
+}
+${R} .${c.kvListValueSecret} {
+    letter-spacing: 1px;
+}
+${R} .${c.kvListItemActions} {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+${R} .${c.kvListEmpty} {
+    padding: 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.kvListFooter} {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
 @media (max-width: ${narrowBreakpoint}px) {
     ${D} .b3-dialog__action {
         padding: 7px 8px;
@@ -2255,12 +2961,17 @@ ${R} .config-items > .${c.customBlock}::after {
     .b3-dialog__body ${R} .config-items > .${c.chipsBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.wheelBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.carouselRow}::after,
-    .b3-dialog__body ${R} .config-items > .${c.customBlock}::after {
+    .b3-dialog__body ${R} .config-items > .${c.customBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.tagsBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.comboboxBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.kvListRow}::after {
         top: 22px;
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
     .b3-dialog__body ${R} .${c.chipsRow}:not(.${c.chipsBlock}) > .${c.chips},
     .b3-dialog__body ${R} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel},
+    .b3-dialog__body ${R} .${c.tagsRow}:not(.${c.tagsBlock}) > .${c.tags},
+    .b3-dialog__body ${R} .${c.comboboxRow}:not(.${c.comboboxBlock}) > .${c.combobox},
     .b3-dialog__body ${R} .${c.colorRow} > .${c.color} {
         flex: 1 1 100%;
         width: 100%;

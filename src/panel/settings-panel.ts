@@ -11,10 +11,12 @@
  * - 改完即落盘、防抖合并、在途输入保护、失败回滚与只读保护
  * - 所有面板自身能力均支持开发者初始化配置与运行时热更新，无全局单例
  */
-import {Setting} from "siyuan";
+import * as siyuanApi from "siyuan";
 import type {
     Dialog,
+    MobileSheetOptions,
     Plugin,
+    Setting,
 } from "siyuan";
 import {unavailableReasons} from "../core/availability";
 import {
@@ -74,8 +76,16 @@ import {
     type PanelClasses,
 } from "./classes";
 import {PanelCollapse} from "./collapse-dom";
+import {PanelCombobox} from "./combobox";
 import {ensurePanelCss} from "./css";
 import {PanelEdits} from "./edits";
+import {PanelHotkey} from "./hotkey";
+import type {
+    AsyncOptionsState,
+    KvListLabels,
+    RenderedComboboxOption,
+    RenderedSelectOption,
+} from "./html";
 import {PanelLayout} from "./layout";
 import {PanelRender} from "./render";
 import {
@@ -119,10 +129,12 @@ interface ResolvedConfig {
     windowDialogTimeoutMs: number;
     windowDialogPollMs: number;
     desktopLayout: Required<PanelDesktopLayoutOptions>;
+    mobileSheet: boolean | MobileSheetOptions;
     mobileNewTabBar: boolean;
     mobileSwipeToSwitch: boolean;
     mobilePreventInputAutoFocus: boolean;
     searchEnabled: boolean;
+    searchClearable: boolean;
     searchShortcuts: SearchShortcutsConfig;
     searchLocales: readonly Record<string, string>[];
     collapseAnimate: boolean;
@@ -191,10 +203,12 @@ const resolveConfig = (options: SettingsPanelConfig): ResolvedConfig => {
             wideGutter: options.desktopLayout?.wideGutter ?? 48,
             viewportPollMs: options.desktopLayout?.viewportPollMs ?? 250,
         },
+        mobileSheet: options.mobile?.sheet ?? true,
         mobileNewTabBar: options.mobile?.newTabBar !== false,
         mobileSwipeToSwitch: options.mobile?.swipeToSwitch !== false,
         mobilePreventInputAutoFocus: options.mobile?.preventInputAutoFocus !== false,
         searchEnabled: options.search === false ? false : (searchObj?.enabled !== false),
+        searchClearable: searchObj?.clearable !== false,
         searchShortcuts: resolveSearchShortcuts(searchObj?.shortcuts),
         searchLocales: searchObj?.locales ?? [],
         collapseAnimate: collapseObj?.animate !== false,
@@ -263,6 +277,8 @@ export class SettingsPanel {
     private readonly wheel: PanelWheel;
     private readonly carousel: PanelCarousel;
     private readonly codeEditor: PanelCodeEditor;
+    private readonly hotkey: PanelHotkey;
+    private readonly combobox: PanelCombobox;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -305,14 +321,25 @@ export class SettingsPanel {
         this.wheel = new PanelWheel(this);
         this.carousel = new PanelCarousel(this);
         this.codeEditor = new PanelCodeEditor(this);
+        this.hotkey = new PanelHotkey(this);
+        this.combobox = new PanelCombobox(this);
         this.renderer = new PanelRender(this, this.collapse);
-        this.actions = new PanelActions(this, this.edits, this.collapse, this.segmented, this.wheel, this.carousel);
+        this.actions = new PanelActions(
+            this,
+            this.edits,
+            this.collapse,
+            this.segmented,
+            this.wheel,
+            this.carousel,
+            this.hotkey,
+            this.combobox,
+        );
     }
 
     // ------------------------------------------------------------ 公开状态与宿主能力
 
     get isOpen(): boolean {
-        return Boolean(this.setting);
+        return Boolean(this.setting || this.dialog);
     }
 
     get root(): HTMLElement | undefined {
@@ -447,6 +474,10 @@ export class SettingsPanel {
         return this.config.richText;
     }
 
+    isSearchClearable(): boolean {
+        return this.config.searchClearable;
+    }
+
     isTextSelectionDisabled(): boolean {
         return this.config.disableTextSelection;
     }
@@ -475,20 +506,80 @@ export class SettingsPanel {
         return this.unavailableConfigs.get(item.id);
     }
 
-    selectOptionsOf(field: Extract<SettingField, {kind: "select";}>): {value: string; label: string;}[] {
-        return this.renderer.selectOptionsOf(field);
+    selectOptionsOf(field: Extract<SettingField, {kind: "select";}>, itemId?: string): RenderedSelectOption[] {
+        return this.renderer.selectOptionsOf(field, itemId);
     }
 
-    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): {value: string; label: string;}[] {
-        return this.renderer.segmentedOptionsOf(field);
+    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>, itemId?: string): {value: string; label: string;}[] {
+        return this.renderer.segmentedOptionsOf(field, itemId);
     }
 
-    chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>): {value: string; label: string;}[] {
-        return this.renderer.chipsOptionsOf(field);
+    chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>, itemId?: string): {value: string; label: string;}[] {
+        return this.renderer.chipsOptionsOf(field, itemId);
     }
 
-    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>): {value: string; label: string;}[] {
-        return this.renderer.wheelOptionsOf(field);
+    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>, itemId?: string): {value: string; label: string;}[] {
+        return this.renderer.wheelOptionsOf(field, itemId);
+    }
+
+    comboboxOptionsOf(
+        itemId: string,
+        field: Extract<SettingField, {kind: "combobox";}>,
+    ): {options: RenderedComboboxOption[]; asyncState?: AsyncOptionsState;} {
+        return this.renderer.comboboxOptionsWithState(itemId, field);
+    }
+
+    kvListLabelsOf(field: Extract<SettingField, {kind: "kv-list";}>): KvListLabels {
+        return this.renderer.kvListLabelsOf(field);
+    }
+
+    isHotkeyRecording(): boolean {
+        return this.hotkey.isRecording();
+    }
+
+    isComboboxOpen(): boolean {
+        return this.combobox.isOpen();
+    }
+
+    syncHotkeyValue(wrap: HTMLElement, encodedKey: string, value: string): void {
+        this.hotkey.syncDisplay(wrap, encodedKey, value);
+    }
+
+    syncComboboxValue(container: HTMLElement, encodedKey: string, value: string | readonly string[]): void {
+        this.combobox.syncDisplay(container, encodedKey, value);
+    }
+
+    commitHotkeyValue(encodedKey: string, value: string): void {
+        this.edits.commitControl(encodedKey, value);
+    }
+
+    commitComboboxValue(encodedKey: string, value: string | string[]): void {
+        this.edits.commitControl(encodedKey, value);
+    }
+
+    retryAsyncOptions(encodedKey: string): void {
+        this.renderer.retryAsyncOptions(encodedKey);
+    }
+
+    onAsyncOptionsHydrated(
+        encodedKey: string,
+        fieldKind: "select" | "segmented" | "chips" | "wheel" | "combobox",
+    ): void {
+        this.edits.invalidateControlIndex();
+        this.search.invalidateIndex();
+        if (fieldKind === "wheel") {
+            this.wheel.syncAll(false);
+        } else if (fieldKind === "segmented") {
+            const panel = this.panelElement;
+            if (panel) {
+                this.segmented.bind(panel);
+            }
+        } else if (fieldKind === "combobox") {
+            this.combobox.refreshAsyncOptions(encodedKey);
+        }
+        if (this.search.isActive) {
+            this.search.refilter();
+        }
     }
 
     carouselSlidesOf(
@@ -865,6 +956,9 @@ export class SettingsPanel {
             }
         }
         if (patch.mobile !== undefined) {
+            if (patch.mobile.sheet !== undefined) {
+                this.config.mobileSheet = patch.mobile.sheet;
+            }
             if (patch.mobile.newTabBar !== undefined) {
                 this.config.mobileNewTabBar = patch.mobile.newTabBar;
                 this.applyMobileTabBarStyle();
@@ -882,6 +976,10 @@ export class SettingsPanel {
         if (patch.search !== undefined) {
             const searchObj = typeof patch.search === "object" && patch.search !== null ? patch.search : undefined;
             this.config.searchEnabled = patch.search === false ? false : (searchObj?.enabled !== false);
+            if (searchObj?.clearable !== undefined && searchObj.clearable !== this.config.searchClearable) {
+                this.config.searchClearable = searchObj.clearable;
+                needRerender = true;
+            }
             if (searchObj?.shortcuts !== undefined) {
                 this.config.searchShortcuts = resolveSearchShortcuts(searchObj.shortcuts);
             }
@@ -1021,7 +1119,7 @@ export class SettingsPanel {
     }
 
     show(): void {
-        if (this.setting) {
+        if (this.setting || this.dialog) {
             return;
         }
         const openInWindow = this.shouldOpenInWindow();
@@ -1043,46 +1141,84 @@ export class SettingsPanel {
         this.wheel.dispose();
         this.carousel.dispose();
         this.codeEditor.dispose();
+        this.hotkey.dispose();
+        this.combobox.dispose();
         this.pendingMessages = [];
 
-        const setting = new Setting({
-            openInWindow,
-            destroyCallback: () => {
-                void this.edits.flushPending();
-                void this.tabs.saveTab(generation);
-                this.renderer.disposeCustomFields();
-                this.setting = undefined;
-                this.dialog = undefined;
-                this.pendingMessages = [];
-                this.appliedStyleVars = [];
-                this.appliedPanelClasses = [];
-                this.appliedDialogClasses = [];
-                this.edits.reset();
-                this.layoutManager.stopViewportWatch();
-                this.swipe.dispose();
-                this.tabs.cancelRevealFrame();
-                this.tabs.unwatchTabBarEdges();
-                this.search.dispose();
-                this.segmented.dispose();
-        this.wheel.dispose();
-        this.carousel.dispose();
-                this.codeEditor.dispose();
-                this.collapseUnsubscribe?.();
-                this.collapseUnsubscribe = undefined;
-                this.collapseModeUnsubscribe?.();
-                this.collapseModeUnsubscribe = undefined;
-                this.collapse.clearAllCollapseAnimations();
-                const onClose = this.config.onClose;
-                if (onClose) {
-                    this.reporter.guardSilent("panel.onClose", () => onClose());
-                }
-            },
-        });
-        this.setting = setting;
+        const handleDestroy = (): void => {
+            void this.edits.flushPending();
+            void this.tabs.saveTab(generation);
+            this.renderer.disposeCustomFields();
+            this.setting = undefined;
+            this.dialog = undefined;
+            this.pendingMessages = [];
+            this.appliedStyleVars = [];
+            this.appliedPanelClasses = [];
+            this.appliedDialogClasses = [];
+            this.edits.reset();
+            this.layoutManager.stopViewportWatch();
+            this.swipe.dispose();
+            this.tabs.cancelRevealFrame();
+            this.tabs.unwatchTabBarEdges();
+            this.search.dispose();
+            this.segmented.dispose();
+            this.wheel.dispose();
+            this.carousel.dispose();
+            this.codeEditor.dispose();
+            this.hotkey.dispose();
+            this.combobox.dispose();
+            this.collapseUnsubscribe?.();
+            this.collapseUnsubscribe = undefined;
+            this.collapseModeUnsubscribe?.();
+            this.collapseModeUnsubscribe = undefined;
+            this.collapse.clearAllCollapseAnimations();
+            const onClose = this.config.onClose;
+            if (onClose) {
+                this.reporter.guardSilent("panel.onClose", () => onClose());
+            }
+        };
 
         const title = this.config.title ?
             this.t(this.config.title) :
             (this.plugin.displayName || this.plugin.name);
+
+        // 移动端优先调用思源官方原生底部抽屉 API（openMobileSheetDialog），旧版不支持或关闭时自动回退 Setting/Dialog
+        const nativeMobileSheet = mobile && this.config.mobileSheet !== false ?
+            (siyuanApi as {openMobileSheetDialog?: typeof siyuanApi.openMobileSheetDialog;}).openMobileSheetDialog :
+            undefined;
+        if (typeof nativeMobileSheet === "function") {
+            let sheetDialog: Dialog | undefined;
+            const sheetOptions: MobileSheetOptions = typeof this.config.mobileSheet === "object" ?
+                this.config.mobileSheet :
+                {initiallyExpanded: true};
+            const openSheet = () => {
+                sheetDialog = nativeMobileSheet({
+                    title,
+                    content: '<div class="b3-dialog__content"></div>',
+                    mobileSheet: sheetOptions,
+                    destroyCallback: handleDestroy,
+                });
+            };
+            try {
+                if (this.config.mobilePreventInputAutoFocus) {
+                    withoutMobileInputFocus(openSheet);
+                } else {
+                    openSheet();
+                }
+            } catch {
+                sheetDialog = undefined;
+            }
+            if (sheetDialog) {
+                this.attachDialog(sheetDialog, generation);
+                return;
+            }
+        }
+
+        const setting = new siyuanApi.Setting({
+            openInWindow,
+            destroyCallback: handleDestroy,
+        });
+        this.setting = setting;
 
         const openDialog = () => {
             setting.open(title);
@@ -1229,12 +1365,16 @@ export class SettingsPanel {
     }
 
     close(): void {
-        if (this.setting) {
+        if (this.setting || this.dialog) {
             this.logger.info("closing settings panel");
         }
         this.clearWindowDialogTimer();
         this.pendingMessages = [];
-        this.setting?.close();
+        if (this.setting) {
+            this.setting.close();
+        } else {
+            this.dialog?.destroy();
+        }
     }
 
     dispose(): void {
@@ -1246,6 +1386,8 @@ export class SettingsPanel {
         this.wheel.dispose();
         this.carousel.dispose();
         this.codeEditor.dispose();
+        this.hotkey.dispose();
+        this.combobox.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1398,9 +1540,11 @@ export class SettingsPanel {
             this.swipe.dispose();
             this.search.dispose();
             this.segmented.dispose();
-        this.wheel.dispose();
-        this.carousel.dispose();
+            this.wheel.dispose();
+            this.carousel.dispose();
             this.codeEditor.dispose();
+            this.hotkey.dispose();
+            this.combobox.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();

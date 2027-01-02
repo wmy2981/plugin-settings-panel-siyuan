@@ -11,7 +11,10 @@ import {
     renderRichBlock,
     renderRichInline,
 } from "../core/rich-text";
-import type {SliderAppearance} from "../types";
+import type {
+    KeyValueEntry,
+    SliderAppearance,
+} from "../types";
 import type {PanelClasses} from "./classes";
 
 export {escapeHtml};
@@ -81,17 +84,26 @@ export const markLastChildRow = (rowsHtml: string, c: PanelClasses): string => {
     return `${head}${c.lastChild} ${tail}`;
 };
 
-export const searchBoxHtml = (c: PanelClasses, placeholder: string, clearLabel: string): string =>
+export const searchBoxHtml = (
+    c: PanelClasses,
+    placeholder: string,
+    clearLabel: string,
+    clearable = true,
+): string =>
     `<div class="${c.search}">
     <div class="${c.searchField}">
-        <input class="b3-text-field" type="text" data-psp-search="1" role="searchbox"
+        <input class="b3-text-field${clearable ? ` ${c.inputHasClear}` : ""}" type="text" data-psp-search="1" role="searchbox"
         autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" aria-label="${
         escapeHtml(placeholder)
-    }"/>
+    }"/>${
+        clearable ?
+            `
         <button class="${c.searchClear} fn__none" type="button" data-psp-search-clear="1"
         aria-label="${escapeHtml(clearLabel)}" title="${escapeHtml(clearLabel)}">
             <svg><use xlink:href="#iconClose"></use></svg>
-        </button>
+        </button>` :
+            ""
+    }
     </div>
 </div>`;
 
@@ -176,23 +188,68 @@ export const switchControlHtml = (
         escapeHtml(label)
     }"${checked ? " checked" : ""}${disabled ? " disabled" : ""}/>`;
 
+export interface RenderedSelectOption {
+    value: string;
+    label: string;
+    group?: string;
+}
+
+export type AsyncOptionsState = "loading" | "error";
+
+export const selectOptionsHtml = (
+    options: readonly RenderedSelectOption[],
+    current: string,
+): string => {
+    type Segment =
+        | {kind: "option"; option: RenderedSelectOption;}
+        | {kind: "group"; label: string; options: RenderedSelectOption[];};
+    const segments: Segment[] = [];
+    const groups = new Map<string, {kind: "group"; label: string; options: RenderedSelectOption[];}>();
+    for (const option of options) {
+        const groupLabel = option.group?.trim();
+        if (!groupLabel) {
+            segments.push({kind: "option", option});
+            continue;
+        }
+        let bucket = groups.get(groupLabel);
+        if (!bucket) {
+            bucket = {kind: "group", label: groupLabel, options: []};
+            groups.set(groupLabel, bucket);
+            segments.push(bucket);
+        }
+        bucket.options.push(option);
+    }
+    const renderOption = (option: RenderedSelectOption): string =>
+        `<option value="${escapeHtml(option.value)}"${option.value === current ? " selected" : ""}>${
+            escapeHtml(option.label)
+        }</option>`;
+    return segments.map((segment) => {
+        if (segment.kind === "option") {
+            return renderOption(segment.option);
+        }
+        return `<optgroup label="${escapeHtml(segment.label)}">${
+            segment.options.map(renderOption).join("")
+        }</optgroup>`;
+    }).join("");
+};
+
 export const selectControlHtml = (
     key: string,
-    options: {value: string; label: string;}[],
+    options: readonly RenderedSelectOption[],
     current: string,
     disabled = false,
-): string =>
-    `<select class="b3-select fn__flex-center fn__size200" data-psp-select="${escapeHtml(key)}"${
-        disabled ? " disabled" : ""
-    }>
-    ${
-        options.map((option) =>
-            `<option value="${escapeHtml(option.value)}"${option.value === current ? " selected" : ""}>${
-                escapeHtml(option.label)
-            }</option>`
-        ).join("")
-    }
-    </select>`;
+    asyncOptions?: {state?: AsyncOptionsState; statusLabel?: string;},
+): string => {
+    const state = asyncOptions?.state;
+    const isLocked = disabled || state === "loading" || (state === "error" && options.length === 0);
+    const stateAttr = state ? ` data-psp-async-state="${state}"` : "";
+    const innerHtml = state === "loading" || (state === "error" && options.length === 0) ?
+        `<option value="">${escapeHtml(asyncOptions?.statusLabel ?? "")}</option>` :
+        selectOptionsHtml(options, current);
+    return `<select class="b3-select fn__flex-center fn__size200" data-psp-select="${escapeHtml(key)}"${stateAttr}${
+        isLocked ? " disabled" : ""
+    }>${innerHtml}</select>`;
+};
 
 export const subtitleRowHtml = (
     c: PanelClasses,
@@ -280,6 +337,7 @@ export const segmentedControlHtml = (
     options: readonly RenderedSegmentedOption[],
     current: string,
     disabled = false,
+    animated = true,
 ): string => {
     const hasMatch = options.some((option) => option.value === current);
     const itemsHtml = options.map((option, index) => {
@@ -297,7 +355,9 @@ export const segmentedControlHtml = (
             disabled ? " disabled" : ""
         }>${iconHtml}<span class="${c.segmentedLabel}">${escapeHtml(option.label)}</span></button>`;
     }).join("");
-    return `<div class="${c.segmented}" data-psp-segmented="${escapeHtml(key)}" role="radiogroup" aria-label="${
+    return `<div class="${c.segmented}" data-psp-segmented="${escapeHtml(key)}"${
+        animated === false ? ' data-psp-segmented-animated="0"' : ""
+    } role="radiogroup" aria-label="${
         escapeHtml(label)
     }"${disabled ? ' aria-disabled="true"' : ""}><div class="${c.segmentedTrack}"><div class="${c.segmentedThumb}" aria-hidden="true"></div>${itemsHtml}</div></div>`;
 };
@@ -311,13 +371,22 @@ export const segmentedRowHtml = (
     rowOptions: {
         description?: string;
         disabled?: boolean;
+        animated?: boolean;
         layout?: "row" | "block";
         isChild?: boolean;
         className?: string;
         richText?: boolean;
     } = {},
 ): string => {
-    const control = segmentedControlHtml(c, key, title, options, current, rowOptions.disabled);
+    const control = segmentedControlHtml(
+        c,
+        key,
+        title,
+        options,
+        current,
+        rowOptions.disabled,
+        rowOptions.animated !== false,
+    );
     const isChild = rowOptions.isChild !== false;
     const richText = rowOptions.richText !== false;
     const extra = extraClass(rowOptions.className);
@@ -348,10 +417,8 @@ export interface RenderedChipOption {
 const CHIP_CHECK_SVG =
     '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.2 8.4L6.5 11.6L12.8 4.8"/></svg>';
 
-export const chipsControlHtml = (
+export const chipsOptionsHtml = (
     c: PanelClasses,
-    key: string,
-    label: string,
     options: readonly RenderedChipOption[],
     selected: readonly string[],
     controlOptions: {
@@ -362,7 +429,7 @@ export const chipsControlHtml = (
     const selectedSet = new Set(selected);
     const disabled = controlOptions.disabled === true;
     const showCheck = controlOptions.showCheckIcon !== false;
-    const itemsHtml = options.map((option) => {
+    return options.map((option) => {
         const active = selectedSet.has(option.value);
         const checkHtml = showCheck ?
             `<span class="${c.chipCheck}" aria-hidden="true">${CHIP_CHECK_SVG}</span>` :
@@ -381,7 +448,46 @@ export const chipsControlHtml = (
             escapeHtml(option.label)
         }</span></button>`;
     }).join("");
-    return `<div class="b3-chips ${c.chips}" data-psp-chips="${escapeHtml(key)}" role="group" aria-label="${
+};
+
+export const asyncOptionsStatusHtml = (
+    c: PanelClasses,
+    key: string,
+    state: AsyncOptionsState,
+    statusLabel: string,
+    retryLabel?: string,
+    disabled = false,
+): string => {
+    const retryHtml = state === "error" && retryLabel && !disabled ?
+        `<button class="b3-button b3-button--outline ${c.optionsRetry}" type="button" data-psp-options-retry="${
+            escapeHtml(key)
+        }">${escapeHtml(retryLabel)}</button>` :
+        "";
+    return `<div class="${c.optionsStatus}" data-psp-async-state="${state}"><span>${escapeHtml(statusLabel)}</span>${retryHtml}</div>`;
+};
+
+export const chipsControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    options: readonly RenderedChipOption[],
+    selected: readonly string[],
+    controlOptions: {
+        disabled?: boolean;
+        showCheckIcon?: boolean;
+        asyncState?: AsyncOptionsState;
+        statusLabel?: string;
+        retryLabel?: string;
+    } = {},
+): string => {
+    const disabled = controlOptions.disabled === true;
+    const state = controlOptions.asyncState;
+    const itemsHtml = state === "loading" || (state === "error" && options.length === 0) ?
+        asyncOptionsStatusHtml(c, key, state, controlOptions.statusLabel ?? "", controlOptions.retryLabel, disabled) :
+        chipsOptionsHtml(c, options, selected, controlOptions);
+    return `<div class="b3-chips ${c.chips}" data-psp-chips="${escapeHtml(key)}"${
+        state ? ` data-psp-async-state="${state}"` : ""
+    } role="group" aria-label="${
         escapeHtml(label)
     }"${disabled ? ' aria-disabled="true"' : ""}>${itemsHtml}</div>`;
 };
@@ -397,6 +503,9 @@ export const chipsRowHtml = (
         disabled?: boolean;
         layout?: "row" | "block";
         showCheckIcon?: boolean;
+        asyncState?: AsyncOptionsState;
+        statusLabel?: string;
+        retryLabel?: string;
         isChild?: boolean;
         className?: string;
         richText?: boolean;
@@ -405,6 +514,9 @@ export const chipsRowHtml = (
     const control = chipsControlHtml(c, key, title, options, selected, {
         disabled: rowOptions.disabled,
         showCheckIcon: rowOptions.showCheckIcon,
+        asyncState: rowOptions.asyncState,
+        statusLabel: rowOptions.statusLabel,
+        retryLabel: rowOptions.retryLabel,
     });
     const isChild = rowOptions.isChild !== false;
     const richText = rowOptions.richText !== false;
@@ -426,6 +538,23 @@ export const chipsRowHtml = (
 </div>`;
 };
 
+export const wheelOptionsHtml = (
+    c: PanelClasses,
+    options: readonly {value: string; label: string;}[],
+    current: string,
+    disabled = false,
+): string => {
+    const hasMatch = options.some((option) => option.value === current);
+    return options.map((option, index) => {
+        const active = option.value === current || (!hasMatch && index === 0);
+        return `<button class="${c.wheelOption}${active ? ` ${c.wheelOptionActive}` : ""}" type="button" role="option" data-psp-wheel-option="${
+            escapeHtml(option.value)
+        }" aria-selected="${active ? "true" : "false"}" tabindex="-1"${disabled ? " disabled" : ""}><span class="${c.wheelLabel}">${
+            escapeHtml(option.label)
+        }</span></button>`;
+    }).join("");
+};
+
 export const wheelControlHtml = (
     c: PanelClasses,
     key: string,
@@ -436,6 +565,9 @@ export const wheelControlHtml = (
         visibleItems?: number;
         itemHeight?: number;
         disabled?: boolean;
+        asyncState?: AsyncOptionsState;
+        statusLabel?: string;
+        retryLabel?: string;
     } = {},
 ): string => {
     const rawVisible = typeof controlOptions.visibleItems === "number" && Number.isFinite(controlOptions.visibleItems) ?
@@ -448,22 +580,20 @@ export const wheelControlHtml = (
         Math.round(controlOptions.itemHeight) :
         28;
     const disabled = controlOptions.disabled === true;
-    const hasMatch = options.some((option) => option.value === current);
-    const itemsHtml = options.map((option, index) => {
-        const active = option.value === current || (!hasMatch && index === 0);
-        return `<button class="${c.wheelOption}${active ? ` ${c.wheelOptionActive}` : ""}" type="button" role="option" data-psp-wheel-option="${
-            escapeHtml(option.value)
-        }" aria-selected="${active ? "true" : "false"}" tabindex="-1"${disabled ? " disabled" : ""}><span class="${c.wheelLabel}">${
-            escapeHtml(option.label)
-        }</span></button>`;
-    }).join("");
+    const state = controlOptions.asyncState;
+    const showStatus = state === "loading" || (state === "error" && options.length === 0);
+    const itemsHtml = showStatus ?
+        asyncOptionsStatusHtml(c, key, state, controlOptions.statusLabel ?? "", controlOptions.retryLabel, disabled) :
+        wheelOptionsHtml(c, options, current, disabled);
 
-    return `<div class="${c.wheel}" data-psp-wheel="${escapeHtml(key)}" data-psp-wheel-item-height="${itemHeight}" data-psp-wheel-visible="${visibleItems}" style="--psp-wheel-item-height:${itemHeight}px;--psp-wheel-visible:${visibleItems};" role="listbox" tabindex="${
+    return `<div class="${c.wheel}" data-psp-wheel="${escapeHtml(key)}"${
+        state ? ` data-psp-async-state="${state}"` : ""
+    } data-psp-wheel-item-height="${itemHeight}" data-psp-wheel-visible="${visibleItems}" style="--psp-wheel-item-height:${itemHeight}px;--psp-wheel-visible:${visibleItems};" role="listbox" tabindex="${
         disabled ? "-1" : "0"
     }" aria-label="${escapeHtml(label)}"${disabled ? ' aria-disabled="true"' : ""}>
     <div class="${c.wheelHighlight}" aria-hidden="true"></div>
     <div class="${c.wheelViewport}" data-psp-wheel-viewport="1">
-        <div class="${c.wheelList}">${itemsHtml}</div>
+        <div class="${c.wheelList}" data-psp-wheel-list="1">${itemsHtml}</div>
     </div>
 </div>`;
 };
@@ -480,6 +610,9 @@ export const wheelRowHtml = (
         visibleItems?: number;
         itemHeight?: number;
         layout?: "row" | "block";
+        asyncState?: AsyncOptionsState;
+        statusLabel?: string;
+        retryLabel?: string;
         isChild?: boolean;
         className?: string;
         richText?: boolean;
@@ -489,6 +622,9 @@ export const wheelRowHtml = (
         visibleItems: rowOptions.visibleItems,
         itemHeight: rowOptions.itemHeight,
         disabled: rowOptions.disabled,
+        asyncState: rowOptions.asyncState,
+        statusLabel: rowOptions.statusLabel,
+        retryLabel: rowOptions.retryLabel,
     });
     const isChild = rowOptions.isChild !== false;
     const richText = rowOptions.richText !== false;
@@ -516,6 +652,8 @@ export interface DateControlOptions {
     placeholder: string;
     clearLabel: string;
     required?: boolean;
+    clearable?: boolean;
+    showIcon?: boolean;
     disabled?: boolean;
 }
 
@@ -531,18 +669,23 @@ export const dateControlHtml = (
     const isEmpty = value === "";
     const text = isEmpty ? options.placeholder : options.displayText;
     const icon = options.mode === "time" ? "iconClock" : "iconCalendar";
-    const clearBtn = options.required ?
-        "" :
+    const showClear = options.clearable === true && !options.required;
+    const showIcon = options.showIcon !== false;
+    const iconHtml = showIcon ?
+        `<svg class="${c.dateIcon}" aria-hidden="true"><use xlink:href="#${icon}"></use></svg>` :
+        "";
+    const clearBtn = showClear ?
         `<button class="${c.dateClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-date-clear="${escapedKey}" aria-label="${
             escapeHtml(options.clearLabel)
-        }" title="${escapeHtml(options.clearLabel)}"${options.disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`;
+        }" title="${escapeHtml(options.clearLabel)}"${options.disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
     return `<div class="${c.date} fn__flex-center fn__size200" data-psp-date-wrap="${escapedKey}" data-psp-date-mode="${
         escapeHtml(options.mode)
     }" data-psp-date-value="${escapeHtml(value)}"${options.disabled ? ' aria-disabled="true"' : ""}>
-    <button class="${c.dateTrigger}" type="button" data-psp-date-trigger="${escapedKey}" aria-label="${escapedLabel}"${
+    <button class="b3-text-field ${c.dateTrigger}${showClear ? ` ${c.inputHasClear}` : ""}" type="button" data-psp-date-trigger="${escapedKey}" aria-label="${escapedLabel}"${
         options.disabled ? " disabled" : ""
     }>
-        <svg class="${c.dateIcon}" aria-hidden="true"><use xlink:href="#${icon}"></use></svg>
+        ${iconHtml}
         <span class="${c.dateValue}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-date-text="${escapedKey}">${
         escapeHtml(text)
     }</span>
@@ -574,7 +717,8 @@ export const dateRowHtml = (
 export interface ColorControlOptions {
     placeholder: string;
     clearLabel: string;
-    allowClear?: boolean;
+    clearable?: boolean;
+    showCode?: boolean;
     presets?: readonly string[];
     disabled?: boolean;
 }
@@ -590,7 +734,9 @@ export const colorControlHtml = (
     const escapedLabel = escapeHtml(label);
     const isEmpty = value === "";
     const swatchStyle = isEmpty ? "" : ` style="background-color:${escapeHtml(value)}"`;
-    const clearBtn = options.allowClear ?
+    const showClear = options.clearable === true;
+    const showCode = options.showCode !== false;
+    const clearBtn = showClear ?
         `<button class="${c.colorClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-color-clear="${escapedKey}" aria-label="${
             escapeHtml(options.clearLabel)
         }" title="${escapeHtml(options.clearLabel)}"${options.disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
@@ -607,18 +753,21 @@ export const colorControlHtml = (
             }).join("")
         }</div>` :
         "";
+    const codeHtml = showCode ?
+        `<span class="${c.colorCode}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-color-code="${escapedKey}">${
+            escapeHtml(isEmpty ? options.placeholder : value)
+        }</span>` :
+        "";
     return `<div class="${c.color} fn__flex-center" data-psp-color-wrap="${escapedKey}" data-psp-color-value="${
         escapeHtml(value)
     }"${options.disabled ? ' aria-disabled="true"' : ""}>
     ${presetsHtml}
     <div class="fn__size200" data-psp-color-field="1">
-        <button class="${c.colorTrigger}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
+        <button class="b3-text-field ${c.colorTrigger}${showClear ? ` ${c.inputHasClear}` : ""}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
         options.disabled ? " disabled" : ""
     }>
             <span class="${c.colorSwatch}${isEmpty ? ` ${c.colorSwatchEmpty}` : ""}" data-psp-color-swatch="${escapedKey}"${swatchStyle}></span>
-            <span class="${c.colorCode}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-color-code="${escapedKey}">${
-        escapeHtml(isEmpty ? options.placeholder : value)
-    }</span>
+            ${codeHtml}
         </button>
         ${clearBtn}
     </div>
@@ -663,6 +812,7 @@ export interface CarouselControlOptions {
     loop: boolean;
     showArrows: boolean;
     showIndicators: boolean;
+    swipeable?: boolean;
     autoplay?: boolean;
     autoplayMs?: number;
     prevLabel: string;
@@ -779,7 +929,9 @@ export const carouselControlHtml = (
 
     return `<div class="${c.carousel}${options.selectable ? ` ${c.carouselSelectable}` : ""}" data-psp-carousel="${escapedKey}" data-psp-carousel-index="${activeIndex}" data-psp-carousel-loop="${
         options.loop ? "1" : "0"
-    }" data-psp-carousel-selectable="${options.selectable ? "1" : "0"}"${autoplayAttr} role="region" aria-roledescription="carousel" aria-label="${escapedLabel}" tabindex="${
+    }" data-psp-carousel-selectable="${options.selectable ? "1" : "0"}"${
+        options.swipeable === false ? ' data-psp-carousel-swipeable="0"' : ""
+    }${autoplayAttr} role="region" aria-roledescription="carousel" aria-label="${escapedLabel}" tabindex="${
         disabled ? "-1" : "0"
     }"${disabled ? ' aria-disabled="true"' : ""}>
     <div class="${c.carouselViewport}" data-psp-carousel-viewport="1">
@@ -817,18 +969,19 @@ export const selectRowHtml = (
     c: PanelClasses,
     key: string,
     title: string,
-    options: {value: string; label: string;}[],
+    options: readonly RenderedSelectOption[],
     current: string,
     description?: string,
     disabled = false,
     isChild = true,
     className?: string,
     richText = true,
+    asyncOptions?: {state?: AsyncOptionsState; statusLabel?: string;},
 ): string =>
     `<div class="fn__flex b3-label config-item${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
     ${mainHtml(c, title, description, richText)}
     <span class="fn__space"></span>
-    ${selectControlHtml(key, options, current, disabled)}
+    ${selectControlHtml(key, options, current, disabled, asyncOptions)}
 </div>`;
 
 export interface SliderControlOptions {
@@ -838,6 +991,7 @@ export interface SliderControlOptions {
     valueText: string;
     disabled?: boolean;
     showValue?: boolean;
+    showTooltip?: boolean;
     appearance?: SliderAppearance;
 }
 
@@ -870,10 +1024,14 @@ export const sliderControlHtml = (
         </div>`;
     const escapedKey = escapeHtml(key);
     const escapedValueText = escapeHtml(options.valueText);
+    const tooltipClasses = options.showTooltip === false ?
+        c.sliderControl :
+        `${c.sliderControl} b3-tooltips b3-tooltips__n`;
+    const tooltipAttr = options.showTooltip === false ? "" : ` aria-label="${escapedValueText}"`;
     return `<div class="${c.slider}${valueMod}${nativeMod} fn__size200 fn__flex-center" data-psp-slider-wrap="${escapedKey}" data-psp-slider-appearance="${appearance}"${progressStyle}${
         options.disabled ? ' aria-disabled="true"' : ""
     }>
-    <div class="${c.sliderControl} b3-tooltips b3-tooltips__n" aria-label="${escapedValueText}">${smoothVisual}
+    <div class="${tooltipClasses}"${tooltipAttr}>${smoothVisual}
         <input class="b3-slider" type="range" data-psp-slider="${escapedKey}" value="${value}" min="${options.min}" max="${options.max}" step="${options.step}" aria-label="${
         escapeHtml(label)
     }" aria-valuetext="${escapedValueText}"${options.disabled ? " disabled" : ""}/>
@@ -943,7 +1101,7 @@ export const stepperControlHtml = (
             options.disabled ? ' aria-disabled="true"' : ""
         }>${escapedValueText}</span>`;
 
-    return `<div class="${c.stepper} fn__flex-center fn__size200" data-psp-stepper-wrap="${escapedKey}" role="group" aria-label="${escapedLabel}"${
+    return `<div class="b3-text-field ${c.stepper} fn__flex-center fn__size200" data-psp-stepper-wrap="${escapedKey}" role="group" aria-label="${escapedLabel}"${
         options.disabled ? ' aria-disabled="true"' : ""
     }>
     <button class="${c.stepperBtn}" type="button" data-psp-stepper-step="-1" aria-label="${
@@ -990,6 +1148,12 @@ export const numberRowHtml = (
         max?: number;
         step?: number;
         unit?: string;
+        placeholder?: string;
+        clearable?: boolean;
+        clearLabel?: string;
+        monospace?: boolean;
+        error?: string;
+        hasValidate?: boolean;
         description?: string;
         disabled?: boolean;
         isChild?: boolean;
@@ -997,49 +1161,180 @@ export const numberRowHtml = (
         richText?: boolean;
     } = {},
 ): string => {
-    const input = `<input class="b3-text-field ${options.unit ? "fn__flex-1" : "fn__flex-center fn__size200"}"
-    type="number" data-psp-number="${escapeHtml(key)}" value="${value}"
+    const escapedKey = escapeHtml(key);
+    const clearable = options.clearable === true && !options.disabled;
+    const monospace = options.monospace === true;
+    const error = options.error?.trim() || "";
+    const hasMeta = Boolean(error) || options.hasValidate === true;
+    const placeholderAttr = options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : "";
+    const valueText = Number.isFinite(value) ? String(value) : "";
+    const extraInputCls = `${monospace ? ` ${c.inputMonospace}` : ""}${clearable ? ` ${c.inputHasClear}` : ""}`;
+    const rawInput = `<input class="b3-text-field ${
+        options.unit || clearable || hasMeta ? "fn__flex-1" : "fn__flex-center fn__size200"
+    }${extraInputCls}"
+    type="number" data-psp-number="${escapedKey}" value="${escapeHtml(valueText)}"
     min="${typeof options.min === "number" ? options.min : ""}"
     max="${typeof options.max === "number" ? options.max : ""}"
-    step="${typeof options.step === "number" ? options.step : ""}"${options.disabled ? " disabled" : ""}/>`;
-    const control = options.unit ?
-        `<div class="fn__size200 fn__flex-center fn__flex config-item__number">${input}<span class="fn__space"></span><span class="config-item__unit ft__on-surface">${
+    step="${typeof options.step === "number" ? options.step : ""}"${placeholderAttr}${
+        error ? ' aria-invalid="true"' : ""
+    }${options.disabled ? " disabled" : ""}/>`;
+    const inputField = clearable ?
+        `<div class="${c.inputInner} fn__flex-1">${rawInput}<button class="${c.inputClear}${
+            valueText === "" ? " fn__none" : ""
+        }" type="button" data-psp-input-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel ?? "")
+        }" title="${escapeHtml(options.clearLabel ?? "")}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button></div>` :
+        rawInput;
+    let control: string;
+    if (options.unit) {
+        control = `<div class="fn__size200 fn__flex-center fn__flex config-item__number">${inputField}<span class="fn__space"></span><span class="config-item__unit ft__on-surface">${
             escapeHtml(options.unit)
-        }</span></div>` :
-        input;
-    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${
-        escapeHtml(key)
-    }">
+        }</span></div>`;
+    } else if (clearable) {
+        control = `<div class="${c.inputControl} fn__flex-center fn__size200">${inputField}</div>`;
+    } else {
+        control = inputField;
+    }
+    if (hasMeta) {
+        const inner = options.unit ?
+            `<div class="${c.inputControl} config-item__number">${inputField}<span class="fn__space"></span><span class="config-item__unit ft__on-surface">${
+                escapeHtml(options.unit)
+            }</span></div>` :
+            `<div class="${c.inputControl}">${inputField}</div>`;
+        control = `<div class="${c.inputGroup} fn__flex-center fn__size200${
+            error ? ` ${c.inputGroupInvalid}` : ""
+        }" data-psp-input-group="${escapedKey}">${inner}<div class="${c.fieldError}${
+            error ? "" : " fn__none"
+        }" data-psp-field-error="${escapedKey}" role="alert">${escapeHtml(error)}</div></div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
     ${control}
 </div>`;
 };
 
+const EYE_SVG =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M1.5 8s2.5-4.2 6.5-4.2S14.5 8 14.5 8s-2.5 4.2-6.5 4.2S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+const EYE_OFF_SVG =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2 2l12 12M6.7 6.8a1.9 1.9 0 0 0 2.5 2.5M4.4 4.8C2.6 6 1.5 8 1.5 8s2.5 4.2 6.5 4.2c1.4 0 2.6-.4 3.6-1M9.5 4a7 7 0 0 1 5 4s-.8 1.4-2.2 2.5"/></svg>';
+const COPY_SVG =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></svg>';
+const CHEVRON_DOWN_SVG =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4.2 6.2L8 10l3.8-3.8"/></svg>';
+
+export interface TextRowOptions {
+    placeholder?: string;
+    description?: string;
+    disabled?: boolean;
+    inputType?: "text" | "url" | "email" | "tel" | "search";
+    secret?: boolean;
+    revealable?: boolean;
+    copyable?: boolean;
+    clearable?: boolean;
+    monospace?: boolean;
+    maxLength?: number;
+    autocomplete?: string;
+    spellcheck?: boolean;
+    error?: string;
+    hasValidate?: boolean;
+    showLabel?: string;
+    hideLabel?: string;
+    copyLabel?: string;
+    clearLabel?: string;
+    isChild?: boolean;
+    className?: string;
+    richText?: boolean;
+}
+
 export const textRowHtml = (
     c: PanelClasses,
     key: string,
     title: string,
     value: string,
-    options: {
-        placeholder?: string;
-        description?: string;
-        disabled?: boolean;
-        isChild?: boolean;
-        className?: string;
-        richText?: boolean;
-    } = {},
-): string =>
-    `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${
-        escapeHtml(key)
-    }">
+    options: TextRowOptions = {},
+): string => {
+    const escapedKey = escapeHtml(key);
+    const secret = options.secret === true;
+    const revealable = secret && options.revealable !== false;
+    const copyable = options.copyable === true;
+    const clearable = options.clearable === true && !options.disabled;
+    const monospace = options.monospace === true;
+    const error = options.error?.trim() || "";
+    const inputType = secret ? "password" : (options.inputType ?? "text");
+    const maxLenAttr = typeof options.maxLength === "number" && Number.isFinite(options.maxLength) && options.maxLength > 0 ?
+        ` maxlength="${Math.floor(options.maxLength)}"` :
+        "";
+    const autocompleteVal = options.autocomplete ?? (secret ? "off" : undefined);
+    const autocompleteAttr = autocompleteVal ? ` autocomplete="${escapeHtml(autocompleteVal)}"` : "";
+    const spellcheckVal = options.spellcheck === true ? "true" : "false";
+    const hasEnhanced = secret || copyable || clearable || monospace || Boolean(error) ||
+        options.hasValidate === true;
+
+    if (!hasEnhanced) {
+        return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
-    <input class="b3-text-field fn__flex-center fn__size200" type="text" data-psp-text="${escapeHtml(key)}"
-    spellcheck="false" value="${escapeHtml(value)}"${
+    <input class="b3-text-field fn__flex-center fn__size200" type="${escapeHtml(inputType)}" data-psp-text="${escapedKey}"
+    spellcheck="${spellcheckVal}"${autocompleteAttr}${maxLenAttr} value="${escapeHtml(value)}"${
         options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
     }${options.disabled ? " disabled" : ""}/>
 </div>`;
+    }
+
+    const isEmpty = value === "";
+    const actions: string[] = [];
+    if (revealable) {
+        const showLabel = options.showLabel ?? "";
+        const hideLabel = options.hideLabel ?? showLabel;
+        actions.push(
+            `<button class="${c.inputActionBtn}" type="button" data-psp-secret-toggle="${escapedKey}" data-psp-show-label="${
+                escapeHtml(showLabel)
+            }" data-psp-hide-label="${escapeHtml(hideLabel)}" aria-pressed="false" aria-label="${
+                escapeHtml(showLabel)
+            }" title="${escapeHtml(showLabel)}"${options.disabled ? " disabled" : ""}>${EYE_SVG}</button>`,
+        );
+    }
+    if (copyable) {
+        const copyLabel = options.copyLabel ?? "";
+        actions.push(
+            `<button class="${c.inputActionBtn}" type="button" data-psp-input-copy="${escapedKey}" aria-label="${
+                escapeHtml(copyLabel)
+            }" title="${escapeHtml(copyLabel)}"${isEmpty ? " disabled" : ""}>${COPY_SVG}</button>`,
+        );
+    }
+    const actionsHtml = actions.length > 0 ? `<div class="${c.inputActions}">${actions.join("")}</div>` : "";
+    const clearBtnHtml = clearable ?
+        `<button class="${c.inputClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-input-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel ?? "")
+        }" title="${escapeHtml(options.clearLabel ?? "")}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
+    const inputElHtml = `<input class="b3-text-field fn__flex-1${monospace ? ` ${c.inputMonospace}` : ""}${
+        clearable ? ` ${c.inputHasClear}` : ""
+    }" type="${escapeHtml(inputType)}" data-psp-text="${escapedKey}"
+            ${autocompleteAttr || 'autocomplete="off"'} spellcheck="${spellcheckVal}"${maxLenAttr} autocapitalize="off" autocorrect="off" value="${escapeHtml(value)}"${
+                options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
+            }${error ? ' aria-invalid="true"' : ""}${options.disabled ? " disabled" : ""}/>`;
+    const innerHtml = clearable ?
+        `<div class="${c.inputInner} fn__flex-1">${inputElHtml}${clearBtnHtml}</div>` :
+        inputElHtml;
+    const groupClasses = `${c.inputGroup} fn__flex-center fn__size200${error ? ` ${c.inputGroupInvalid}` : ""}`;
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <span class="fn__space"></span>
+    <div class="${groupClasses}" data-psp-input-group="${escapedKey}">
+        <div class="${c.inputControl}">
+            ${innerHtml}
+            ${actionsHtml}
+        </div>
+        <div class="${c.fieldError}${error ? "" : " fn__none"}" data-psp-field-error="${escapedKey}" role="alert">${
+            escapeHtml(error)
+        }</div>
+    </div>
+</div>`;
+};
+
+const ALLOWED_TEXTAREA_RESIZE_VALUES = new Set(["none", "vertical", "horizontal", "both"]);
 
 export const textareaRowHtml = (
     c: PanelClasses,
@@ -1051,6 +1346,16 @@ export const textareaRowHtml = (
         description?: string;
         disabled?: boolean;
         rows?: number;
+        resize?: "none" | "vertical" | "horizontal" | "both";
+        maxLength?: number;
+        spellcheck?: boolean;
+        copyable?: boolean;
+        clearable?: boolean;
+        monospace?: boolean;
+        error?: string;
+        hasValidate?: boolean;
+        copyLabel?: string;
+        clearLabel?: string;
         highlight?: NormalizedTextareaHighlight;
         ownerDocument?: Document;
         isChild?: boolean;
@@ -1062,13 +1367,55 @@ export const textareaRowHtml = (
     const rows = options.rows ?? 6;
     const placeholderAttr = options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : "";
     const disabledAttr = options.disabled ? " disabled" : "";
+    const maxLenAttr = typeof options.maxLength === "number" && Number.isFinite(options.maxLength) && options.maxLength > 0 ?
+        ` maxlength="${Math.floor(options.maxLength)}"` :
+        "";
+    const spellcheckVal = options.spellcheck === true ? "true" : "false";
+    const resizeStyle = options.resize && ALLOWED_TEXTAREA_RESIZE_VALUES.has(options.resize) && options.resize !== "vertical" ?
+        ` style="resize:${options.resize};"` :
+        "";
     const hl = options.highlight;
+    const copyable = options.copyable === true;
+    const clearable = options.clearable === true && !options.disabled;
+    const monospace = options.monospace === true;
+    const error = options.error?.trim() || "";
+    const isEmpty = value === "";
+
+    const toolbarBtns: string[] = [];
+    if (copyable) {
+        const copyLabel = options.copyLabel ?? "";
+        toolbarBtns.push(
+            `<button class="${c.inputActionBtn}" type="button" data-psp-input-copy="${escapedKey}" aria-label="${
+                escapeHtml(copyLabel)
+            }" title="${escapeHtml(copyLabel)}"${isEmpty ? " disabled" : ""}>${COPY_SVG}</button>`,
+        );
+    }
+    const toolbarHtml = toolbarBtns.length > 0 ? `<div class="${c.textareaToolbar}">${toolbarBtns.join("")}</div>` : "";
+    const clearBtnHtml = clearable ?
+        `<button class="${c.textareaClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-input-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel ?? "")
+        }" title="${escapeHtml(options.clearLabel ?? "")}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
+    const errorHtml = `<div class="${c.fieldError}${error ? "" : " fn__none"}" data-psp-field-error="${escapedKey}" role="alert">${
+        escapeHtml(error)
+    }</div>`;
+    const hasMeta = toolbarBtns.length > 0 || clearable || Boolean(error) || options.hasValidate === true;
 
     if (!hl) {
+        const invalidCls = error ? ` ${c.inputGroupInvalid}` : "";
+        const monoCls = monospace ? ` ${c.inputMonospace}` : "";
+        const clearCls = clearable ? ` ${c.inputHasClear}` : "";
+        const taHtml = `<textarea class="b3-text-field fn__block ${c.textarea}${monoCls}${clearCls}" data-psp-textarea="${escapedKey}"
+    rows="${rows}" spellcheck="${spellcheckVal}"${maxLenAttr}${resizeStyle}${error ? ' aria-invalid="true"' : ""}${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>`;
+        const fieldHtml = clearable ?
+            `<div class="${c.textareaField}">${taHtml}${clearBtnHtml}</div>` :
+            taHtml;
+        const body = hasMeta ?
+            `<div class="${c.textareaWrap}${invalidCls}" data-psp-input-group="${escapedKey}">${toolbarHtml}${fieldHtml}${errorHtml}</div>` :
+            taHtml;
         return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
-    <textarea class="b3-text-field fn__block ${c.textarea}" data-psp-textarea="${escapedKey}"
-    rows="${rows}" spellcheck="false"${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>
+    ${body}
 </div>`;
     }
 
@@ -1081,27 +1428,40 @@ export const textareaRowHtml = (
         (normalizedValue.endsWith("\n") ? `${initial.html}\u200b` : initial.html) :
         "";
     const editorClasses = [
+        "b3-text-field",
         c.codeEditor,
         initial.highlighted ? "hljs" : c.codeEditorPlain,
         hl.wrap ? c.codeEditorWrap : "",
         options.disabled ? c.codeEditorDisabled : "",
+        clearable ? c.inputHasClear : "",
     ].filter(Boolean).join(" ");
 
-    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
-    ${mainHtml(c, title, options.description, options.richText !== false)}
-    <div class="${editorClasses}" data-psp-code-editor="${escapedKey}" data-psp-code-lang="${
+    const editorHtml = `<div class="${editorClasses}" data-psp-code-editor="${escapedKey}" data-psp-code-lang="${
         escapeHtml(hl.language)
     }" data-psp-code-wrap="${hl.wrap ? "1" : "0"}" data-psp-code-max-length="${hl.maxLength}" data-psp-code-tab-size="${
         hl.tabSize
     }" style="--psp-code-tab-size:${hl.tabSize};"${options.disabled ? ' aria-disabled="true"' : ""}>
         <pre class="${c.codeBackdrop}" data-psp-code-backdrop="1" aria-hidden="true"><code class="hljs ${c.codeContent}">${codeHtml}</code></pre>
-        <textarea class="b3-text-field fn__block ${c.textarea} ${c.codeInput}" data-psp-textarea="${escapedKey}"
-        rows="${rows}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${
+        <textarea class="fn__block ${c.textarea} ${c.codeInput}" data-psp-textarea="${escapedKey}"
+        rows="${rows}" spellcheck="${spellcheckVal}"${maxLenAttr}${resizeStyle} autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${
             hl.wrap ? "soft" : "off"
-        }"${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>
-    </div>
+        }"${error ? ' aria-invalid="true"' : ""}${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>
+        ${clearBtnHtml}
+    </div>`;
+    const body = hasMeta ?
+        `<div class="${c.textareaWrap}${error ? ` ${c.inputGroupInvalid}` : ""}" data-psp-input-group="${escapedKey}">${toolbarHtml}${editorHtml}${errorHtml}</div>` :
+        editorHtml;
+
+    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    ${body}
 </div>`;
 };
+
+export const SECRET_EYE_SVG = EYE_SVG;
+export const SECRET_EYE_OFF_SVG = EYE_OFF_SVG;
+export const INPUT_COPY_SVG = COPY_SVG;
+export const INPUT_COPIED_SVG = CHIP_CHECK_SVG;
 
 export const actionButtonHtml = (
     key: string,
@@ -1176,10 +1536,13 @@ export const noteRowHtml = (
     isChild = true,
     className?: string,
     richText = true,
+    actionsLayout: "column" | "row" = "column",
 ): string =>
     `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
     <div class="${c.noteBody}${richText ? ` ${c.richText}` : ""}">${bodyHtml}</div>${
-        actionsHtml ? `<div class="${c.noteActions}">${actionsHtml}</div>` : ""
+        actionsHtml ?
+            `<div class="${c.noteActions}${actionsLayout === "row" ? ` ${c.noteActionsRow}` : ""}">${actionsHtml}</div>` :
+            ""
     }
 </div>`;
 
@@ -1206,5 +1569,540 @@ export const customRowHtml = (
     ${mainHtml(c, options.title ?? "", options.description, options.richText !== false)}
     <span class="fn__space"></span>
     <div class="${c.customSlot}" data-psp-custom-slot="${escapedKey}"></div>
+</div>`;
+};
+
+export const tagsListHtml = (
+    c: PanelClasses,
+    tags: readonly string[],
+    removeLabelTemplate: string,
+    disabled = false,
+): string =>
+    tags.map((tag, index) => {
+        const removeLabel = removeLabelTemplate.replace("{tag}", tag);
+        const removeBtn = disabled ?
+            "" :
+            `<button class="${c.tagRemove}" type="button" data-psp-tag-remove="${index}" aria-label="${
+                escapeHtml(removeLabel)
+            }" title="${escapeHtml(removeLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`;
+        return `<span class="b3-chip b3-chip--middle ${c.tagItem}" data-psp-tag-index="${index}"><span class="${c.tagLabel}">${
+            escapeHtml(tag)
+        }</span>${removeBtn}</span>`;
+    }).join("");
+
+export const tagsRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    tags: readonly string[],
+    options: {
+        placeholder?: string;
+        addLabel: string;
+        clearLabel?: string;
+        clearable?: boolean;
+        showAddButton?: boolean;
+        removeLabelTemplate: string;
+        description?: string;
+        disabled?: boolean;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = options.disabled === true;
+    const clearable = options.clearable === true && !disabled;
+    const showAddButton = options.showAddButton !== false;
+    const listHtml = tagsListHtml(c, tags, options.removeLabelTemplate, disabled);
+    const rawInput = `<input class="b3-text-field fn__flex-1 ${c.tagsInput}${
+        clearable ? ` ${c.inputHasClear}` : ""
+    }" type="text" data-psp-tags-input="${escapedKey}"
+        autocomplete="off" spellcheck="false" aria-label="${escapeHtml(title)}"${
+            options.placeholder ? ` placeholder="${escapeHtml(options.placeholder)}"` : ""
+        }${disabled ? " disabled" : ""}/>`;
+    const inputHtml = clearable ?
+        `<div class="${c.inputInner} fn__flex-1">${rawInput}<button class="${c.inputClear} fn__none" type="button" data-psp-tags-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel ?? "")
+        }" title="${escapeHtml(options.clearLabel ?? "")}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button></div>` :
+        rawInput;
+    const addBtnHtml = showAddButton ?
+        `<button class="b3-button b3-button--outline ${c.tagsAddBtn}" type="button" data-psp-tags-add="${escapedKey}" aria-label="${
+            escapeHtml(options.addLabel)
+        }" title="${escapeHtml(options.addLabel)}"${disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg></button>` :
+        "";
+    const control = `<div class="${c.tags}" data-psp-tags="${escapedKey}"${disabled ? ' aria-disabled="true"' : ""}>
+    <div class="${c.tagsList}" data-psp-tags-list="1">${listHtml}</div>
+    <div class="${c.tagsInputRow}">
+        ${inputHtml}
+        ${addBtnHtml}
+    </div>
+    <div class="${c.fieldError} fn__none" data-psp-field-error="${escapedKey}" role="alert"></div>
+</div>`;
+    const isChild = options.isChild !== false;
+    const richText = options.richText !== false;
+    const extra = extraClass(options.className);
+    if ((options.layout ?? "block") === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.tagsRow} ${c.tagsBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.tagsRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export const hotkeyRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string,
+    options: {
+        displayValue: string;
+        placeholder: string;
+        defaultValue: string;
+        clearable?: boolean;
+        allowReset?: boolean;
+        clearLabel: string;
+        resetLabel: string;
+        description?: string;
+        disabled?: boolean;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = options.disabled === true;
+    const isEmpty = value === "";
+    const showClear = options.clearable === true && !disabled;
+    const allowReset = options.allowReset === true || (options.allowReset !== false && options.defaultValue !== "");
+    const showReset = allowReset && value !== options.defaultValue;
+    const valueHtml = isEmpty ?
+        `<span class="${c.hotkeyValue} ${c.hotkeyPlaceholder}" data-psp-hotkey-text="1">${escapeHtml(options.placeholder)}</span>` :
+        `<kbd class="${c.hotkeyValue}" data-psp-hotkey-text="1">${escapeHtml(options.displayValue)}</kbd>`;
+    const clearBtn = showClear ?
+        `<button class="${c.hotkeyClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-hotkey-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel)
+        }" title="${escapeHtml(options.clearLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
+    const resetBtn = allowReset && !disabled ?
+        `<button class="${c.hotkeyBtn}${showReset ? "" : " fn__none"}" type="button" data-psp-hotkey-reset="${escapedKey}" aria-label="${
+            escapeHtml(options.resetLabel)
+        }" title="${escapeHtml(options.resetLabel)}"><svg aria-hidden="true"><use xlink:href="#iconUndo"></use></svg></button>` :
+        "";
+    const actionsHtml = resetBtn ? `<div class="${c.hotkeyActions}">${resetBtn}</div>` : "";
+    const triggerBtn = `<button class="b3-text-field fn__flex-1 ${c.hotkeyTrigger}${
+        showClear ? ` ${c.inputHasClear}` : ""
+    }" type="button" data-psp-hotkey-trigger="${escapedKey}" aria-label="${
+        escapeHtml(title)
+    }"${disabled ? " disabled" : ""}>${valueHtml}</button>`;
+    const innerHtml = showClear ?
+        `<div class="${c.inputInner} fn__flex-1">${triggerBtn}${clearBtn}</div>` :
+        triggerBtn;
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.hotkeyRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <span class="fn__space"></span>
+    <div class="${c.hotkey} fn__flex-center fn__size200" data-psp-hotkey-wrap="${escapedKey}" data-psp-hotkey-value="${
+        escapeHtml(value)
+    }"${disabled ? ' aria-disabled="true"' : ""}>
+        <div class="${c.inputControl}">
+            ${innerHtml}
+            ${actionsHtml}
+        </div>
+        <div class="${c.fieldError} fn__none" data-psp-field-error="${escapedKey}" role="alert"></div>
+    </div>
+</div>`;
+};
+
+export interface RenderedComboboxOption {
+    value: string;
+    label: string;
+    group?: string;
+    description?: string;
+    icon?: string;
+    iconSvg?: string;
+}
+
+export const comboboxTriggerContentHtml = (
+    c: PanelClasses,
+    options: readonly RenderedComboboxOption[],
+    value: string | readonly string[],
+    triggerOptions: {
+        multiple: boolean;
+        placeholder: string;
+        removeLabelTemplate: string;
+        disabled?: boolean;
+    },
+): string => {
+    const labelMap = new Map(options.map((opt) => [opt.value, opt.label]));
+    if (triggerOptions.multiple) {
+        const list = Array.isArray(value) ? value : [];
+        if (list.length === 0) {
+            return `<span class="${c.comboboxValue} ${c.comboboxPlaceholder}">${escapeHtml(triggerOptions.placeholder)}</span>`;
+        }
+        const chips = list.map((val) => {
+            const label = labelMap.get(val) ?? val;
+            const removeLabel = triggerOptions.removeLabelTemplate.replace("{tag}", label);
+            const removeBtn = triggerOptions.disabled ?
+                "" :
+                `<span class="${c.comboboxTagRemove}" role="button" tabindex="-1" data-psp-combobox-remove="${
+                    escapeHtml(val)
+                }" aria-label="${escapeHtml(removeLabel)}" title="${escapeHtml(removeLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></span>`;
+            return `<span class="b3-chip b3-chip--middle ${c.comboboxTag}"><span class="${c.tagLabel}">${
+                escapeHtml(label)
+            }</span>${removeBtn}</span>`;
+        }).join("");
+        return `<span class="${c.comboboxTags}">${chips}</span>`;
+    }
+    const str = typeof value === "string" ? value : "";
+    if (!str) {
+        return `<span class="${c.comboboxValue} ${c.comboboxPlaceholder}">${escapeHtml(triggerOptions.placeholder)}</span>`;
+    }
+    const display = labelMap.get(str) ?? str;
+    return `<span class="${c.comboboxValue}">${escapeHtml(display)}</span>`;
+};
+
+export const comboboxListHtml = (
+    c: PanelClasses,
+    key: string,
+    options: readonly RenderedComboboxOption[],
+    selected: ReadonlySet<string>,
+    listOptions: {
+        query: string;
+        allowCustom?: boolean;
+        emptyText: string;
+        customTemplate: string;
+        asyncState?: AsyncOptionsState;
+        statusLabel?: string;
+        retryLabel?: string;
+        disabled?: boolean;
+    },
+): string => {
+    const state = listOptions.asyncState;
+    if (state === "loading" || (state === "error" && options.length === 0)) {
+        return asyncOptionsStatusHtml(
+            c,
+            key,
+            state,
+            listOptions.statusLabel ?? "",
+            listOptions.retryLabel,
+            listOptions.disabled,
+        );
+    }
+    const q = listOptions.query.trim().toLowerCase();
+    const filtered = q ?
+        options.filter((opt) =>
+            opt.label.toLowerCase().includes(q) ||
+            opt.value.toLowerCase().includes(q) ||
+            (opt.group?.toLowerCase().includes(q) ?? false) ||
+            (opt.description?.toLowerCase().includes(q) ?? false)
+        ) :
+        options;
+
+    type Segment =
+        | {kind: "option"; option: RenderedComboboxOption;}
+        | {kind: "group"; label: string; options: RenderedComboboxOption[];};
+    const segments: Segment[] = [];
+    const groups = new Map<string, {kind: "group"; label: string; options: RenderedComboboxOption[];}>();
+    for (const option of filtered) {
+        const groupLabel = option.group?.trim();
+        if (!groupLabel) {
+            segments.push({kind: "option", option});
+            continue;
+        }
+        let bucket = groups.get(groupLabel);
+        if (!bucket) {
+            bucket = {kind: "group", label: groupLabel, options: []};
+            groups.set(groupLabel, bucket);
+            segments.push(bucket);
+        }
+        bucket.options.push(option);
+    }
+
+    const renderOption = (option: RenderedComboboxOption): string => {
+        const isSelected = selected.has(option.value);
+        const iconHtml = option.iconSvg ??
+            (option.icon ?
+                `<svg class="${c.comboboxOptionIcon}" aria-hidden="true"><use xlink:href="#${
+                    escapeHtml(option.icon)
+                }"></use></svg>` :
+                "");
+        const descHtml = option.description ?
+            `<span class="${c.comboboxOptionDesc}">${escapeHtml(option.description)}</span>` :
+            "";
+        return `<button class="${c.comboboxOption}${isSelected ? ` ${c.comboboxOptionSelected}` : ""}" type="button" role="option" data-psp-combobox-option="${
+            escapeHtml(option.value)
+        }" aria-selected="${isSelected ? "true" : "false"}"><span class="${c.comboboxOptionCheck}" aria-hidden="true">${
+            isSelected ? CHIP_CHECK_SVG : ""
+        }</span>${iconHtml}<span class="${c.comboboxOptionText}"><span class="${c.comboboxOptionLabel}">${
+            escapeHtml(option.label)
+        }</span>${descHtml}</span></button>`;
+    };
+
+    const parts: string[] = [];
+    const trimmedQuery = listOptions.query.trim();
+    const exactMatch = trimmedQuery ? options.some((opt) => opt.value === trimmedQuery) : true;
+    if (listOptions.allowCustom && trimmedQuery && !exactMatch) {
+        const customLabel = listOptions.customTemplate.replace("{value}", trimmedQuery);
+        parts.push(
+            `<button class="${c.comboboxOption} ${c.comboboxCustomOption}" type="button" role="option" data-psp-combobox-option="${
+                escapeHtml(trimmedQuery)
+            }" data-psp-combobox-custom-option="1" aria-selected="${
+                selected.has(trimmedQuery) ? "true" : "false"
+            }"><span class="${c.comboboxOptionCheck}" aria-hidden="true"><svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg></span><span class="${c.comboboxOptionText}"><span class="${c.comboboxOptionLabel}">${
+                escapeHtml(customLabel)
+            }</span></span></button>`,
+        );
+    }
+
+    for (const segment of segments) {
+        if (segment.kind === "option") {
+            parts.push(renderOption(segment.option));
+        } else {
+            parts.push(`<div class="${c.comboboxGroup}">${escapeHtml(segment.label)}</div>`);
+            parts.push(...segment.options.map(renderOption));
+        }
+    }
+
+    if (parts.length === 0) {
+        return `<div class="${c.comboboxEmpty}">${escapeHtml(listOptions.emptyText)}</div>`;
+    }
+    return parts.join("");
+};
+
+export const comboboxRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: readonly RenderedComboboxOption[],
+    value: string | readonly string[],
+    rowOptions: {
+        multiple: boolean;
+        allowCustom?: boolean;
+        clearable?: boolean;
+        searchable?: boolean;
+        searchClearable?: boolean;
+        maxMenuHeight?: number;
+        placeholder: string;
+        searchPlaceholder: string;
+        clearLabel: string;
+        removeLabelTemplate: string;
+        asyncState?: AsyncOptionsState;
+        description?: string;
+        disabled?: boolean;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = rowOptions.disabled === true;
+    const isEmpty = rowOptions.multiple ?
+        (!Array.isArray(value) || value.length === 0) :
+        (typeof value !== "string" || value === "");
+    const showClear = rowOptions.clearable === true && !disabled;
+    const searchable = rowOptions.searchable !== false;
+    const searchClearable = searchable && rowOptions.searchClearable === true;
+    const maxMenuHeight = typeof rowOptions.maxMenuHeight === "number" &&
+        Number.isFinite(rowOptions.maxMenuHeight) && rowOptions.maxMenuHeight >= 80 ?
+        Math.round(rowOptions.maxMenuHeight) :
+        undefined;
+    const triggerContent = comboboxTriggerContentHtml(c, options, value, {
+        multiple: rowOptions.multiple,
+        placeholder: rowOptions.placeholder,
+        removeLabelTemplate: rowOptions.removeLabelTemplate,
+        disabled,
+    });
+    const clearBtn = showClear ?
+        `<button class="${c.comboboxClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-combobox-clear="${escapedKey}" aria-label="${
+            escapeHtml(rowOptions.clearLabel)
+        }" title="${escapeHtml(rowOptions.clearLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
+    const searchBox = searchable ?
+        `<div class="${c.comboboxSearchField}">
+            <input class="b3-text-field fn__block ${c.comboboxSearch}${
+                searchClearable ? ` ${c.inputHasClear}` : ""
+            }" type="text" data-psp-combobox-search="${escapedKey}"
+            autocomplete="off" spellcheck="false" placeholder="${escapeHtml(rowOptions.searchPlaceholder)}" aria-label="${
+                escapeHtml(rowOptions.searchPlaceholder)
+            }"/>${
+                searchClearable ?
+                    `<button class="${c.inputClear} fn__none" type="button" data-psp-combobox-search-clear="${escapedKey}" aria-label="${
+                        escapeHtml(rowOptions.clearLabel)
+                    }" title="${escapeHtml(rowOptions.clearLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+                    ""
+            }
+        </div>` :
+        `<input class="fn__none ${c.comboboxSearch}" type="text" data-psp-combobox-search="${escapedKey}" tabindex="-1" aria-hidden="true"/>`;
+    const layout = rowOptions.layout ?? (rowOptions.multiple ? "block" : "row");
+    const control = `<div class="${c.combobox}${layout === "row" ? " fn__flex-center fn__size200" : ""}" data-psp-combobox="${escapedKey}"${
+        rowOptions.multiple ? ' data-psp-combobox-multiple="1"' : ""
+    }${rowOptions.allowCustom ? ' data-psp-combobox-custom="1"' : ""}${
+        showClear ? ' data-psp-combobox-clearable="1"' : ""
+    }${!searchable ? ' data-psp-combobox-searchable="0"' : ""}${
+        rowOptions.asyncState ? ` data-psp-async-state="${rowOptions.asyncState}"` : ""
+    }${disabled ? ' aria-disabled="true"' : ""}>
+    <div class="${c.inputInner}">
+        <button class="b3-text-field fn__flex-1 ${c.comboboxTrigger}${showClear ? ` ${c.inputHasClear}` : ""}" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" data-psp-combobox-trigger="${escapedKey}" aria-label="${
+            escapeHtml(title)
+        }"${disabled ? " disabled" : ""}>
+            <span class="fn__flex-1" data-psp-combobox-display="1">${triggerContent}</span>
+            <span class="${c.comboboxChevron}" aria-hidden="true">${CHEVRON_DOWN_SVG}</span>
+        </button>
+        ${clearBtn}
+    </div>
+    <div class="${c.comboboxMenu} fn__none" data-psp-combobox-menu="${escapedKey}">
+        ${searchBox}
+        <div class="${c.comboboxList}" role="listbox" data-psp-combobox-list="${escapedKey}"${
+            maxMenuHeight ? ` style="max-height:${maxMenuHeight}px;"` : ""
+        }${rowOptions.multiple ? ' aria-multiselectable="true"' : ""}></div>
+    </div>
+</div>`;
+    const isChild = rowOptions.isChild !== false;
+    const richText = rowOptions.richText !== false;
+    const extra = extraClass(rowOptions.className);
+    if (layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.comboboxRow} ${c.comboboxBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, rowOptions.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.comboboxRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, rowOptions.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export interface KvListLabels {
+    empty: string;
+    add: string;
+    edit: string;
+    delete: string;
+    moveUp: string;
+    moveDown: string;
+}
+
+export const kvListItemsHtml = (
+    c: PanelClasses,
+    entries: readonly KeyValueEntry[],
+    options: {
+        enableToggle?: boolean;
+        sortable?: boolean;
+        editable?: boolean;
+        deletable?: boolean;
+        secretValue?: boolean;
+        disabled?: boolean;
+        labels: KvListLabels;
+    },
+): string => {
+    if (entries.length === 0) {
+        return `<div class="${c.kvListEmpty}">${escapeHtml(options.labels.empty)}</div>`;
+    }
+    const disabled = options.disabled === true;
+    const sortable = options.sortable !== false && entries.length > 1;
+    const editable = options.editable !== false;
+    const deletable = options.deletable !== false;
+    const enableToggle = options.enableToggle === true;
+    const secretValue = options.secretValue === true;
+    return entries.map((entry, index) => {
+        const entryDisabled = enableToggle && entry.enabled === false;
+        const toggleHtml = enableToggle ?
+            `<input class="b3-switch ${c.kvListToggle}" type="checkbox" data-psp-kv-toggle="${index}" aria-label="${
+                escapeHtml(entry.key)
+            }"${entry.enabled !== false ? " checked" : ""}${disabled ? " disabled" : ""}/>` :
+            "";
+        const displayVal = secretValue ? (entry.value ? "••••••••" : "") : entry.value;
+        const actions: string[] = [];
+        if (!disabled) {
+            if (sortable) {
+                actions.push(
+                    `<button class="${c.kvListBtn}" type="button" data-psp-kv-move="-1" data-psp-kv-index="${index}" aria-label="${
+                        escapeHtml(options.labels.moveUp)
+                    }" title="${escapeHtml(options.labels.moveUp)}"${
+                        index === 0 ? " disabled" : ""
+                    }><svg aria-hidden="true"><use xlink:href="#iconUp"></use></svg></button>`,
+                    `<button class="${c.kvListBtn}" type="button" data-psp-kv-move="1" data-psp-kv-index="${index}" aria-label="${
+                        escapeHtml(options.labels.moveDown)
+                    }" title="${escapeHtml(options.labels.moveDown)}"${
+                        index === entries.length - 1 ? " disabled" : ""
+                    }><svg aria-hidden="true"><use xlink:href="#iconDown"></use></svg></button>`,
+                );
+            }
+            if (editable) {
+                actions.push(
+                    `<button class="${c.kvListBtn}" type="button" data-psp-kv-edit="${index}" aria-label="${
+                        escapeHtml(options.labels.edit)
+                    }" title="${escapeHtml(options.labels.edit)}"><svg aria-hidden="true"><use xlink:href="#iconEdit"></use></svg></button>`,
+                );
+            }
+            if (deletable) {
+                actions.push(
+                    `<button class="${c.kvListBtn}" type="button" data-psp-kv-delete="${index}" aria-label="${
+                        escapeHtml(options.labels.delete)
+                    }" title="${escapeHtml(options.labels.delete)}"><svg aria-hidden="true"><use xlink:href="#iconTrashcan"></use></svg></button>`,
+                );
+            }
+        }
+        return `<div class="${c.kvListItem}${entryDisabled ? ` ${c.kvListItemDisabled}` : ""}" data-psp-kv-row="${index}">
+    ${toggleHtml}
+    <div class="${c.kvListMain}">
+        <span class="${c.kvListKey}">${escapeHtml(entry.key)}</span>
+        <span class="${c.kvListValue}${secretValue ? ` ${c.kvListValueSecret}` : ""}">${escapeHtml(displayVal)}</span>
+    </div>
+    ${actions.length > 0 ? `<div class="${c.kvListItemActions}">${actions.join("")}</div>` : ""}
+</div>`;
+    }).join("");
+};
+
+export const kvListRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    entries: readonly KeyValueEntry[],
+    options: {
+        enableToggle?: boolean;
+        sortable?: boolean;
+        addable?: boolean;
+        editable?: boolean;
+        deletable?: boolean;
+        secretValue?: boolean;
+        maxItems?: number;
+        labels: KvListLabels;
+        description?: string;
+        disabled?: boolean;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = options.disabled === true;
+    const addable = options.addable !== false;
+    const atMax = typeof options.maxItems === "number" && Number.isFinite(options.maxItems) &&
+        entries.length >= Math.floor(options.maxItems);
+    const itemsHtml = kvListItemsHtml(c, entries, options);
+    const footerHtml = addable ?
+        `<div class="${c.kvListFooter}">
+            <button class="b3-button b3-button--outline" type="button" data-psp-kv-add="${escapedKey}"${
+                disabled || atMax ? " disabled" : ""
+            }><svg class="b3-button__icon"><use xlink:href="#iconAdd"></use></svg>${escapeHtml(options.labels.add)}</button>
+        </div>` :
+        "";
+    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.kvListRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <div class="${c.kvList}" data-psp-kv-list="${escapedKey}"${disabled ? ' aria-disabled="true"' : ""}>
+        <div class="${c.kvListItems}" data-psp-kv-items="1">${itemsHtml}</div>
+        ${footerHtml}
+    </div>
 </div>`;
 };

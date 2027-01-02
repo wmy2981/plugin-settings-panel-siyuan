@@ -6,6 +6,7 @@ import type {
     Plugin,
 } from "siyuan";
 import {PendingClickGuard} from "../core/click";
+import {copyTextToClipboard} from "../core/clipboard";
 import type {ErrorReporter} from "../core/error";
 import {openExternalLink} from "../core/link";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../core/pickers";
 import {
     normalizeColorValue,
+    normalizeKeyValueList,
     normalizeSliderValue,
     resolveSliderBounds,
 } from "../core/store";
@@ -25,6 +27,7 @@ import type {
 } from "../core/window-bridge";
 import type {
     ItemConfig,
+    KeyValueEntry,
     NormalizedSettingsItem,
     PanelActionContext,
     PanelLogger,
@@ -34,8 +37,20 @@ import type {
 import type {PanelCarousel} from "./carousel";
 import type {PanelClasses} from "./classes";
 import type {PanelCollapse} from "./collapse-dom";
+import type {PanelCombobox} from "./combobox";
 import type {PanelEdits} from "./edits";
-import {parseBindKey} from "./rows";
+import type {PanelHotkey} from "./hotkey";
+import {
+    escapeHtml,
+    INPUT_COPIED_SVG,
+    INPUT_COPY_SVG,
+    SECRET_EYE_OFF_SVG,
+    SECRET_EYE_SVG,
+} from "./html";
+import {
+    escapeAttrValue,
+    parseBindKey,
+} from "./rows";
 import type {PanelSegmented} from "./segmented";
 import type {PanelWheel} from "./wheel";
 
@@ -65,6 +80,8 @@ export interface PanelActionsHost {
     ): void;
     setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number>;
     notifyChange(itemId: string, config: ItemConfig): void;
+    retryAsyncOptions?(encodedKey: string): void;
+    syncCodeEditor?(textarea: HTMLTextAreaElement): void;
 }
 
 const SLIDER_DRAG_LOCK_DISTANCE = 6;
@@ -105,6 +122,7 @@ export class PanelActions {
     private cleanupControls?: () => void;
     private suppressStepperClickBtn?: HTMLButtonElement;
     private readonly activePickers = new Set<{destroy(): void;}>();
+    private readonly copyFeedbackTimers = new Set<{timer: number; view: Window;}>();
 
     constructor(
         private readonly host: PanelActionsHost,
@@ -113,6 +131,8 @@ export class PanelActions {
         private readonly segmented: PanelSegmented,
         private readonly wheel: PanelWheel,
         private readonly carousel: PanelCarousel,
+        private readonly hotkey: PanelHotkey,
+        private readonly combobox: PanelCombobox,
     ) {
         this.clickGuard = new PendingClickGuard(host.reporter);
     }
@@ -123,6 +143,10 @@ export class PanelActions {
         this.clearSliderDrag();
         this.suppressSliderMouseUntil = 0;
         this.clearStepperHold();
+        for (const entry of this.copyFeedbackTimers) {
+            entry.view.clearTimeout(entry.timer);
+        }
+        this.copyFeedbackTimers.clear();
         const pickers = [...this.activePickers];
         this.activePickers.clear();
         pickers.forEach((picker) => this.host.reporter.guardSilent("panel.picker.destroy", () => picker.destroy()));
@@ -486,10 +510,9 @@ export class PanelActions {
                 }
                 return;
             }
-            const clearBtn = target?.closest?.("[data-psp-date-clear], [data-psp-color-clear]") as
-                | HTMLButtonElement
-                | null
-                | undefined;
+            const clearBtn = target?.closest?.(
+                "[data-psp-date-clear], [data-psp-color-clear], [data-psp-input-clear], [data-psp-tags-clear], [data-psp-hotkey-clear], [data-psp-combobox-clear]",
+            ) as HTMLButtonElement | null | undefined;
             if (clearBtn && scope.contains(clearBtn) && !clearBtn.disabled) {
                 if (event.type === "mousedown") {
                     event.preventDefault();
@@ -502,7 +525,11 @@ export class PanelActions {
                 const encoded = wrap?.dataset.pspStepperWrap;
                 const delta = Number(stepBtn.dataset.pspStepperStep);
                 if (wrap && encoded && Number.isFinite(delta) && delta !== 0) {
-                    this.armStepperHold(stepBtn, wrap, encoded, delta);
+                    const [itemId, key] = parseBindKey(encoded);
+                    const stepField = this.findField(itemId, key, "stepper");
+                    if (stepField?.repeatOnHold !== false) {
+                        this.armStepperHold(stepBtn, wrap, encoded, delta);
+                    }
                 }
             }
         };
@@ -529,6 +556,24 @@ export class PanelActions {
         };
         const onInput = (event: Event): void => {
             const input = event.target as HTMLInputElement | HTMLTextAreaElement | null;
+            if (input?.dataset.pspComboboxSearch) {
+                if ((event as InputEvent).isComposing) {
+                    return;
+                }
+                const container = input.closest<HTMLElement>("[data-psp-combobox]");
+                if (container) {
+                    this.combobox.handleSearchInput(container);
+                }
+                return;
+            }
+            if (input?.dataset.pspTagsInput) {
+                const container = input.closest<HTMLElement>("[data-psp-tags]");
+                const clearBtn = container?.querySelector<HTMLButtonElement>("[data-psp-tags-clear]");
+                if (clearBtn) {
+                    clearBtn.classList.toggle("fn__none", input.value === "");
+                }
+                return;
+            }
             const sliderKey = input?.dataset.pspSlider;
             if (input && sliderKey) {
                 this.edits.syncSliderDisplay(input as HTMLInputElement, sliderKey, input.value);
@@ -548,6 +593,22 @@ export class PanelActions {
         const onChange = (event: Event): void => {
             const control = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
             if (!control) {
+                return;
+            }
+            if (control.dataset.pspKvToggle !== undefined) {
+                const container = control.closest<HTMLElement>("[data-psp-kv-list]");
+                const encoded = container?.dataset.pspKvList;
+                const index = Number(control.dataset.pspKvToggle);
+                if (container && encoded && Number.isInteger(index) && index >= 0) {
+                    const checked = (control as HTMLInputElement).checked;
+                    this.edits.mutateKvList(container, encoded, (entries) => {
+                        if (!entries[index]) {
+                            return null;
+                        }
+                        entries[index].enabled = checked;
+                        return entries;
+                    });
+                }
                 return;
             }
             const switchKey = control.dataset.pspSwitch;
@@ -580,11 +641,90 @@ export class PanelActions {
                 this.edits.commitInput(inputKey, control.value);
             }
         };
+        const onPaste = (event: ClipboardEvent): void => {
+            const target = event.target as HTMLInputElement | null;
+            const tagsKey = target?.dataset.pspTagsInput;
+            if (!target || !tagsKey) {
+                return;
+            }
+            const container = target.closest<HTMLElement>("[data-psp-tags]");
+            const [itemId, key] = parseBindKey(tagsKey);
+            const tagsField = this.findField(itemId, key, "tags");
+            if (tagsField?.pasteSplit === false) {
+                return;
+            }
+            const pasted = event.clipboardData?.getData("text") ?? "";
+            if (container && pasted && this.edits.hasTagSeparator(pasted, tagsKey)) {
+                event.preventDefault();
+                const merged = target.value ? `${target.value}\n${pasted}` : pasted;
+                if (this.edits.addTagsFromRaw(container, tagsKey, merged)) {
+                    target.value = "";
+                    container.querySelector<HTMLButtonElement>("[data-psp-tags-clear]")?.classList.add("fn__none");
+                }
+            }
+        };
+        const onFocusOut = (event: FocusEvent): void => {
+            const target = event.target as HTMLInputElement | null;
+            const tagsKey = target?.dataset.pspTagsInput;
+            if (!target || !tagsKey || !target.value.trim()) {
+                return;
+            }
+            const [itemId, key] = parseBindKey(tagsKey);
+            const tagsField = this.findField(itemId, key, "tags");
+            if (tagsField?.addOnBlur !== true) {
+                return;
+            }
+            const container = target.closest<HTMLElement>("[data-psp-tags]");
+            if (container && this.edits.addTagsFromRaw(container, tagsKey, target.value)) {
+                target.value = "";
+                container.querySelector<HTMLButtonElement>("[data-psp-tags-clear]")?.classList.add("fn__none");
+            }
+        };
         const onKeyDown = (event: KeyboardEvent): void => {
             if (event.isComposing) {
                 return;
             }
             const target = event.target as Element | null;
+            const tagsInput = target?.closest?.("[data-psp-tags-input]") as HTMLInputElement | null | undefined;
+            if (tagsInput && scope.contains(tagsInput)) {
+                const container = tagsInput.closest<HTMLElement>("[data-psp-tags]");
+                const encoded = tagsInput.dataset.pspTagsInput;
+                if (container && encoded) {
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (this.edits.addTagsFromRaw(container, encoded, tagsInput.value)) {
+                            tagsInput.value = "";
+                            container.querySelector<HTMLButtonElement>("[data-psp-tags-clear]")?.classList.add("fn__none");
+                        }
+                        return;
+                    }
+                    if (event.key === "Backspace" && tagsInput.value === "") {
+                        const [itemId, key] = parseBindKey(encoded);
+                        const tagsField = this.findField(itemId, key, "tags");
+                        if (tagsField?.backspaceToRemove !== false) {
+                            event.preventDefault();
+                            this.edits.removeLastTag(container, encoded);
+                        }
+                        return;
+                    }
+                }
+                return;
+            }
+            const comboboxTrigger = target?.closest?.("[data-psp-combobox-trigger]") as
+                | HTMLButtonElement
+                | null
+                | undefined;
+            if (comboboxTrigger && scope.contains(comboboxTrigger)) {
+                const container = comboboxTrigger.closest<HTMLElement>("[data-psp-combobox]");
+                const encoded = comboboxTrigger.dataset.pspComboboxTrigger;
+                if (container && encoded && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    this.combobox.openMenu(container, encoded);
+                    return;
+                }
+            }
             const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
                 | HTMLButtonElement
                 | null
@@ -750,6 +890,12 @@ export class PanelActions {
                 if (!wrap || !encoded || wrap.getAttribute("aria-disabled") === "true") {
                     return;
                 }
+                const [stepItemId, stepKey] = parseBindKey(encoded);
+                const stepField = this.findField(stepItemId, stepKey, "stepper");
+                const pageStep = typeof stepField?.pageStep === "number" &&
+                    Number.isFinite(stepField.pageStep) && stepField.pageStep > 0 ?
+                    stepField.pageStep :
+                    10;
                 if (event.key === "ArrowUp") {
                     event.preventDefault();
                     event.stopPropagation();
@@ -761,11 +907,11 @@ export class PanelActions {
                 } else if (event.key === "PageUp") {
                     event.preventDefault();
                     event.stopPropagation();
-                    this.edits.stepStepper(wrap, encoded, 10);
+                    this.edits.stepStepper(wrap, encoded, pageStep);
                 } else if (event.key === "PageDown") {
                     event.preventDefault();
                     event.stopPropagation();
-                    this.edits.stepStepper(wrap, encoded, -10);
+                    this.edits.stepStepper(wrap, encoded, -pageStep);
                 } else if (event.key === "Home" && stepperTarget.hasAttribute("data-psp-stepper-display")) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -807,6 +953,267 @@ export class PanelActions {
         };
         const onClick = (event: MouseEvent): void => {
             const target = event.target as Element | null;
+            const secretToggle = target?.closest?.("[data-psp-secret-toggle]") as HTMLButtonElement | null | undefined;
+            if (secretToggle && scope.contains(secretToggle) && !secretToggle.disabled) {
+                const encoded = secretToggle.dataset.pspSecretToggle;
+                const input = encoded ?
+                    scope.querySelector<HTMLInputElement>(`[data-psp-text="${escapeAttrValue(encoded)}"]`) :
+                    null;
+                if (input) {
+                    const reveal = input.type === "password";
+                    input.type = reveal ? "text" : "password";
+                    secretToggle.setAttribute("aria-pressed", reveal ? "true" : "false");
+                    const label = reveal ?
+                        (secretToggle.dataset.pspHideLabel ?? "") :
+                        (secretToggle.dataset.pspShowLabel ?? "");
+                    secretToggle.setAttribute("aria-label", label);
+                    secretToggle.title = label;
+                    secretToggle.innerHTML = reveal ? SECRET_EYE_OFF_SVG : SECRET_EYE_SVG;
+                }
+                return;
+            }
+            const copyBtn = target?.closest?.("[data-psp-input-copy]") as HTMLButtonElement | null | undefined;
+            if (copyBtn && scope.contains(copyBtn) && !copyBtn.disabled) {
+                const encoded = copyBtn.dataset.pspInputCopy;
+                if (encoded) {
+                    const escaped = escapeAttrValue(encoded);
+                    const fieldEl = scope.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+                        `[data-psp-text="${escaped}"], [data-psp-textarea="${escaped}"]`,
+                    );
+                    const text = fieldEl?.value ?? "";
+                    if (text) {
+                        void copyTextToClipboard(text, copyBtn.ownerDocument).then((ok) => {
+                            if (ok) {
+                                this.host.showMessage(this.host.t("panel.common.copied"), 2000);
+                                if (copyBtn.isConnected) {
+                                    copyBtn.dataset.pspCopied = "1";
+                                    copyBtn.innerHTML = INPUT_COPIED_SVG;
+                                    const view = copyBtn.ownerDocument.defaultView;
+                                    if (view) {
+                                        const entry = {
+                                            view,
+                                            timer: view.setTimeout(() => {
+                                                this.copyFeedbackTimers.delete(entry);
+                                                if (copyBtn.isConnected) {
+                                                    delete copyBtn.dataset.pspCopied;
+                                                    copyBtn.innerHTML = INPUT_COPY_SVG;
+                                                }
+                                            }, 1500),
+                                        };
+                                        this.copyFeedbackTimers.add(entry);
+                                    }
+                                }
+                            } else {
+                                this.host.showMessage(this.host.t("panel.common.copyFailed"), 3000, "error");
+                            }
+                        });
+                    }
+                }
+                return;
+            }
+            const clearInputBtn = target?.closest?.("[data-psp-input-clear]") as HTMLButtonElement | null | undefined;
+            if (clearInputBtn && scope.contains(clearInputBtn) && !clearInputBtn.disabled) {
+                const encoded = clearInputBtn.dataset.pspInputClear;
+                if (encoded) {
+                    const escaped = escapeAttrValue(encoded);
+                    const fieldEl = scope.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+                        `[data-psp-text="${escaped}"], [data-psp-textarea="${escaped}"], [data-psp-number="${escaped}"]`,
+                    );
+                    if (fieldEl && !fieldEl.disabled) {
+                        fieldEl.value = "";
+                        if (fieldEl.dataset.pspNumber) {
+                            clearInputBtn.classList.add("fn__none");
+                            this.edits.typeInput(encoded, "");
+                        } else {
+                            if (fieldEl.tagName === "TEXTAREA") {
+                                this.host.syncCodeEditor?.(fieldEl as HTMLTextAreaElement);
+                            }
+                            this.edits.commitInput(encoded, "");
+                        }
+                        fieldEl.focus({preventScroll: true});
+                    }
+                }
+                return;
+            }
+            const clearTagsBtn = target?.closest?.("[data-psp-tags-clear]") as HTMLButtonElement | null | undefined;
+            if (clearTagsBtn && scope.contains(clearTagsBtn) && !clearTagsBtn.disabled) {
+                const container = clearTagsBtn.closest<HTMLElement>("[data-psp-tags]");
+                const input = container?.querySelector<HTMLInputElement>("[data-psp-tags-input]");
+                if (input && !input.disabled) {
+                    input.value = "";
+                    clearTagsBtn.classList.add("fn__none");
+                    input.focus({preventScroll: true});
+                }
+                return;
+            }
+            const retryBtn = target?.closest?.("[data-psp-options-retry]") as HTMLButtonElement | null | undefined;
+            if (retryBtn && scope.contains(retryBtn) && !retryBtn.disabled) {
+                const encoded = retryBtn.dataset.pspOptionsRetry;
+                if (encoded) {
+                    this.host.retryAsyncOptions?.(encoded);
+                }
+                return;
+            }
+            const tagAddBtn = target?.closest?.("[data-psp-tags-add]") as HTMLButtonElement | null | undefined;
+            if (tagAddBtn && scope.contains(tagAddBtn) && !tagAddBtn.disabled) {
+                const container = tagAddBtn.closest<HTMLElement>("[data-psp-tags]");
+                const encoded = tagAddBtn.dataset.pspTagsAdd;
+                const input = container?.querySelector<HTMLInputElement>("[data-psp-tags-input]");
+                if (container && encoded && input) {
+                    if (this.edits.addTagsFromRaw(container, encoded, input.value)) {
+                        input.value = "";
+                        container.querySelector<HTMLButtonElement>("[data-psp-tags-clear]")?.classList.add("fn__none");
+                    }
+                    input.focus({preventScroll: true});
+                }
+                return;
+            }
+            const tagRemoveBtn = target?.closest?.("[data-psp-tag-remove]") as HTMLButtonElement | null | undefined;
+            if (tagRemoveBtn && scope.contains(tagRemoveBtn) && !tagRemoveBtn.disabled) {
+                const container = tagRemoveBtn.closest<HTMLElement>("[data-psp-tags]");
+                const encoded = container?.dataset.pspTags;
+                const index = Number(tagRemoveBtn.dataset.pspTagRemove);
+                if (container && encoded && Number.isInteger(index) && index >= 0) {
+                    this.edits.removeTagAt(container, encoded, index);
+                }
+                return;
+            }
+            const hotkeyTrigger = target?.closest?.("[data-psp-hotkey-trigger]") as HTMLButtonElement | null | undefined;
+            if (hotkeyTrigger && scope.contains(hotkeyTrigger) && !hotkeyTrigger.disabled) {
+                const wrap = hotkeyTrigger.closest<HTMLElement>("[data-psp-hotkey-wrap]");
+                const encoded = hotkeyTrigger.dataset.pspHotkeyTrigger;
+                if (wrap && encoded) {
+                    this.hotkey.startRecording(wrap, hotkeyTrigger, encoded);
+                }
+                return;
+            }
+            const hotkeyClear = target?.closest?.("[data-psp-hotkey-clear]") as HTMLButtonElement | null | undefined;
+            if (hotkeyClear && scope.contains(hotkeyClear) && !hotkeyClear.disabled) {
+                const wrap = hotkeyClear.closest<HTMLElement>("[data-psp-hotkey-wrap]");
+                const encoded = hotkeyClear.dataset.pspHotkeyClear;
+                if (wrap && encoded) {
+                    this.hotkey.clearHotkey(wrap, encoded);
+                }
+                return;
+            }
+            const hotkeyReset = target?.closest?.("[data-psp-hotkey-reset]") as HTMLButtonElement | null | undefined;
+            if (hotkeyReset && scope.contains(hotkeyReset) && !hotkeyReset.disabled) {
+                const wrap = hotkeyReset.closest<HTMLElement>("[data-psp-hotkey-wrap]");
+                const encoded = hotkeyReset.dataset.pspHotkeyReset;
+                if (wrap && encoded) {
+                    this.hotkey.resetHotkey(wrap, encoded);
+                }
+                return;
+            }
+            const comboboxRemove = target?.closest?.("[data-psp-combobox-remove]") as HTMLElement | null | undefined;
+            if (comboboxRemove && scope.contains(comboboxRemove)) {
+                event.preventDefault();
+                event.stopPropagation();
+                const container = comboboxRemove.closest<HTMLElement>("[data-psp-combobox]");
+                const encoded = container?.dataset.pspCombobox;
+                const val = comboboxRemove.dataset.pspComboboxRemove;
+                if (container && encoded && val !== undefined) {
+                    this.combobox.removeTag(container, encoded, val);
+                }
+                return;
+            }
+            const comboboxClear = target?.closest?.("[data-psp-combobox-clear]") as HTMLButtonElement | null | undefined;
+            if (comboboxClear && scope.contains(comboboxClear) && !comboboxClear.disabled) {
+                const container = comboboxClear.closest<HTMLElement>("[data-psp-combobox]");
+                const encoded = comboboxClear.dataset.pspComboboxClear;
+                if (container && encoded) {
+                    this.combobox.clearValue(container, encoded);
+                }
+                return;
+            }
+            const comboboxOption = target?.closest?.("[data-psp-combobox-option]") as HTMLButtonElement | null | undefined;
+            if (comboboxOption && scope.contains(comboboxOption)) {
+                const container = comboboxOption.closest<HTMLElement>("[data-psp-combobox]");
+                const encoded = container?.dataset.pspCombobox;
+                const val = comboboxOption.dataset.pspComboboxOption;
+                if (container && encoded && val !== undefined) {
+                    this.combobox.selectOption(container, encoded, val);
+                }
+                return;
+            }
+            const comboboxTrigger = target?.closest?.("[data-psp-combobox-trigger]") as HTMLButtonElement | null | undefined;
+            if (comboboxTrigger && scope.contains(comboboxTrigger) && !comboboxTrigger.disabled) {
+                const container = comboboxTrigger.closest<HTMLElement>("[data-psp-combobox]");
+                const encoded = comboboxTrigger.dataset.pspComboboxTrigger;
+                if (container && encoded) {
+                    this.combobox.toggleMenu(container, encoded);
+                }
+                return;
+            }
+            const kvAddBtn = target?.closest?.("[data-psp-kv-add]") as HTMLButtonElement | null | undefined;
+            if (kvAddBtn && scope.contains(kvAddBtn) && !kvAddBtn.disabled) {
+                const container = kvAddBtn.closest<HTMLElement>("[data-psp-kv-list]");
+                const encoded = kvAddBtn.dataset.pspKvAdd;
+                if (container && encoded) {
+                    this.openKvEntryDialog(container, encoded, -1);
+                }
+                return;
+            }
+            const kvEditBtn = target?.closest?.("[data-psp-kv-edit]") as HTMLButtonElement | null | undefined;
+            if (kvEditBtn && scope.contains(kvEditBtn) && !kvEditBtn.disabled) {
+                const container = kvEditBtn.closest<HTMLElement>("[data-psp-kv-list]");
+                const encoded = container?.dataset.pspKvList;
+                const index = Number(kvEditBtn.dataset.pspKvEdit);
+                if (container && encoded && Number.isInteger(index) && index >= 0) {
+                    this.openKvEntryDialog(container, encoded, index);
+                }
+                return;
+            }
+            const kvDeleteBtn = target?.closest?.("[data-psp-kv-delete]") as HTMLButtonElement | null | undefined;
+            if (kvDeleteBtn && scope.contains(kvDeleteBtn) && !kvDeleteBtn.disabled) {
+                const container = kvDeleteBtn.closest<HTMLElement>("[data-psp-kv-list]");
+                const encoded = container?.dataset.pspKvList;
+                const index = Number(kvDeleteBtn.dataset.pspKvDelete);
+                if (container && encoded && Number.isInteger(index) && index >= 0) {
+                    const [itemId, key] = parseBindKey(encoded);
+                    const kvField = this.findField(itemId, key, "kv-list");
+                    const doDelete = (): void => {
+                        if (!container.isConnected) {
+                            return;
+                        }
+                        this.edits.mutateKvList(container, encoded, (entries) =>
+                            entries.filter((_, idx) => idx !== index)
+                        );
+                    };
+                    if (kvField?.confirmDelete === true) {
+                        this.host.confirm({
+                            title: this.host.t(kvField.title),
+                            text: this.host.t("panel.common.delete"),
+                            isDelete: true,
+                            confirm: () => {
+                                doDelete();
+                            },
+                        });
+                    } else {
+                        doDelete();
+                    }
+                }
+                return;
+            }
+            const kvMoveBtn = target?.closest?.("[data-psp-kv-move]") as HTMLButtonElement | null | undefined;
+            if (kvMoveBtn && scope.contains(kvMoveBtn) && !kvMoveBtn.disabled) {
+                const container = kvMoveBtn.closest<HTMLElement>("[data-psp-kv-list]");
+                const encoded = container?.dataset.pspKvList;
+                const delta = Number(kvMoveBtn.dataset.pspKvMove);
+                const index = Number(kvMoveBtn.dataset.pspKvIndex);
+                if (container && encoded && Number.isInteger(index) && (delta === -1 || delta === 1)) {
+                    this.edits.mutateKvList(container, encoded, (entries) => {
+                        const targetIndex = index + delta;
+                        if (targetIndex < 0 || targetIndex >= entries.length) {
+                            return null;
+                        }
+                        const [moved] = entries.splice(index, 1);
+                        entries.splice(targetIndex, 0, moved);
+                        return entries;
+                    });
+                }
+                return;
+            }
             const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
                 | HTMLButtonElement
                 | null
@@ -963,7 +1370,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-carousel]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-carousel]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -1001,26 +1408,46 @@ export class PanelActions {
                 return;
             }
             const encoded = button.dataset.pspButton as string;
-            this.clickGuard.run(button, encoded, () => {
-                const [itemId, key] = parseBindKey(encoded);
-                const action = this.actionOf(itemId, key);
-                if (!action) {
-                    this.host.logger.warn(`action "${encoded}" has no matching onClick, ignoring it`);
-                    return;
-                }
-                return this.host.reporter.guardAsync(
-                    `${itemId}.${key}`,
-                    () => Promise.resolve(action.onClick(this.actionContext(itemId))),
-                    true,
-                    this.host.root?.ownerDocument,
-                );
-            }, this.host.root);
+            const [btnItemId, btnKey] = parseBindKey(encoded);
+            const btnField = this.findField(btnItemId, btnKey, "button");
+            const executeAction = (): void => {
+                this.clickGuard.run(button, encoded, () => {
+                    const action = this.actionOf(btnItemId, btnKey);
+                    if (!action) {
+                        this.host.logger.warn(`action "${encoded}" has no matching onClick, ignoring it`);
+                        return;
+                    }
+                    return this.host.reporter.guardAsync(
+                        `${btnItemId}.${btnKey}`,
+                        () => Promise.resolve(action.onClick(this.actionContext(btnItemId))),
+                        true,
+                        this.host.root?.ownerDocument,
+                    );
+                }, this.host.root);
+            };
+            if (btnField?.confirm) {
+                const cfg = typeof btnField.confirm === "string" ? {text: btnField.confirm} : btnField.confirm;
+                this.host.confirm({
+                    title: cfg.title ? this.host.t(cfg.title) : this.host.t(btnField.title),
+                    text: this.host.t(cfg.text),
+                    isDelete: cfg.isDelete === true || btnField.tone === "danger",
+                    confirmLabel: cfg.confirmLabel ? this.host.t(cfg.confirmLabel) : undefined,
+                    cancelLabel: cfg.cancelLabel ? this.host.t(cfg.cancelLabel) : undefined,
+                    confirm: () => {
+                        executeAction();
+                    },
+                });
+                return;
+            }
+            executeAction();
         };
         scope.addEventListener("pointerdown", onPointerDown);
         scope.addEventListener("mousedown", onPointerDown);
         scope.addEventListener("touchstart", onTouchStart, {passive: true});
         scope.addEventListener("input", onInput);
         scope.addEventListener("change", onChange);
+        scope.addEventListener("paste", onPaste);
+        scope.addEventListener("focusout", onFocusOut);
         scope.addEventListener("keydown", onKeyDown);
         scope.addEventListener("click", onClick);
         this.cleanupControls = () => {
@@ -1029,6 +1456,8 @@ export class PanelActions {
             scope.removeEventListener("touchstart", onTouchStart);
             scope.removeEventListener("input", onInput);
             scope.removeEventListener("change", onChange);
+            scope.removeEventListener("paste", onPaste);
+            scope.removeEventListener("focusout", onFocusOut);
             scope.removeEventListener("keydown", onKeyDown);
             scope.removeEventListener("click", onClick);
         };
@@ -1052,6 +1481,160 @@ export class PanelActions {
         return item?.settings.find(
             (entry): entry is Extract<SettingField, {kind: K;}> => entry.kind === kind && entry.key === key,
         );
+    }
+
+    private openKvEntryDialog(container: HTMLElement, encoded: string, editIndex: number): void {
+        if (container.getAttribute("aria-disabled") === "true" || this.edits.isFrozen) {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encoded);
+        const field = this.findField(itemId, key, "kv-list");
+        if (!field) {
+            return;
+        }
+        const raw = this.host.store.get(itemId)[key];
+        const current = Array.isArray(raw) ?
+            normalizeKeyValueList(raw, field) :
+            normalizeKeyValueList(field.default, field);
+        const isEdit = editIndex >= 0 && editIndex < current.length;
+        const initial: KeyValueEntry = isEdit ?
+            {...current[editIndex]} :
+            {key: "", value: "", ...(field.enableToggle ? {enabled: true} : {})};
+
+        const title = isEdit ?
+            (field.modalTitleEdit ? this.host.t(field.modalTitleEdit) : this.host.t("panel.kvList.editTitle")) :
+            (field.modalTitleAdd ? this.host.t(field.modalTitleAdd) : this.host.t("panel.kvList.addTitle"));
+        const keyLabel = field.keyLabel ? this.host.t(field.keyLabel) : this.host.t("panel.kvList.key");
+        const valueLabel = field.valueLabel ? this.host.t(field.valueLabel) : this.host.t("panel.kvList.value");
+        const keyPh = field.keyPlaceholder ? this.host.t(field.keyPlaceholder) : "";
+        const valuePh = field.valuePlaceholder ? this.host.t(field.valuePlaceholder) : "";
+        const toggleHtml = field.enableToggle ?
+            `<label class="fn__flex" style="align-items:center;justify-content:space-between;margin-top:12px;">
+                <span>${escapeHtml(this.host.t("common.enabled"))}</span>
+                <input class="b3-switch" type="checkbox" data-psp-kv-modal-enabled="1"${
+                    initial.enabled !== false ? " checked" : ""
+                }/>
+            </label>` :
+            "";
+        const content = `<div class="b3-dialog__content" style="display:flex;flex-direction:column;gap:10px;">
+    <label style="display:flex;flex-direction:column;gap:4px;">
+        <span class="ft__on-surface">${escapeHtml(keyLabel)}</span>
+        <input class="b3-text-field fn__block" type="text" data-psp-kv-modal-key="1" autocomplete="off" spellcheck="false" value="${
+            escapeHtml(initial.key)
+        }"${keyPh ? ` placeholder="${escapeHtml(keyPh)}"` : ""}/>
+    </label>
+    <label style="display:flex;flex-direction:column;gap:4px;">
+        <span class="ft__on-surface">${escapeHtml(valueLabel)}</span>
+        <input class="b3-text-field fn__block" type="${
+            field.secretValue ? "password" : "text"
+        }" data-psp-kv-modal-value="1" autocomplete="off" spellcheck="false" value="${
+            escapeHtml(initial.value)
+        }"${valuePh ? ` placeholder="${escapeHtml(valuePh)}"` : ""}/>
+    </label>
+    ${toggleHtml}
+    <div class="ft__error fn__none" data-psp-kv-modal-error="1" role="alert" style="font-size:12px;color:var(--b3-theme-error,#e05252);"></div>
+</div>
+<div class="b3-dialog__action">
+    <button class="b3-button b3-button--cancel" type="button" data-psp-kv-modal-cancel="1">${
+        escapeHtml(this.host.t("panel.common.cancel"))
+    }</button>
+    <div class="fn__space"></div>
+    <button class="b3-button b3-button--text" type="button" data-psp-kv-modal-confirm="1">${
+        escapeHtml(this.host.t("panel.common.confirm"))
+    }</button>
+</div>`;
+
+        const handle = {destroy: (): void => undefined};
+        const dialog = this.host.openMobileSheetDialog({
+            title,
+            width: "440px",
+            content,
+            destroyCallback: () => {
+                this.activePickers.delete(handle);
+            },
+        });
+        handle.destroy = () => dialog.destroy();
+        this.activePickers.add(handle);
+
+        const el = dialog.element;
+        const keyInput = el.querySelector<HTMLInputElement>("[data-psp-kv-modal-key]");
+        const valInput = el.querySelector<HTMLInputElement>("[data-psp-kv-modal-value]");
+        const enabledInput = el.querySelector<HTMLInputElement>("[data-psp-kv-modal-enabled]");
+        const errorEl = el.querySelector<HTMLElement>("[data-psp-kv-modal-error]");
+        const cancelBtn = el.querySelector<HTMLButtonElement>("[data-psp-kv-modal-cancel]");
+        const confirmBtn = el.querySelector<HTMLButtonElement>("[data-psp-kv-modal-confirm]");
+
+        const showError = (msg: string): void => {
+            if (!errorEl) {
+                return;
+            }
+            errorEl.textContent = msg;
+            errorEl.classList.toggle("fn__none", !msg);
+        };
+
+        const submit = (): void => {
+            const nextKey = (keyInput?.value ?? "").trim();
+            const nextVal = valInput?.value ?? "";
+            if (!nextKey) {
+                showError(this.host.t("panel.kvList.keyRequired"));
+                keyInput?.focus();
+                return;
+            }
+            if (field.allowEmptyValue === false && nextVal === "") {
+                showError(this.host.t("panel.kvList.valueRequired"));
+                valInput?.focus();
+                return;
+            }
+            if (
+                !field.allowDuplicateKeys &&
+                current.some((entry, idx) => idx !== editIndex && entry.key === nextKey)
+            ) {
+                showError(this.host.t("panel.kvList.duplicateKey"));
+                keyInput?.focus();
+                return;
+            }
+            const nextEntry: KeyValueEntry = field.enableToggle ?
+                {key: nextKey, value: nextVal, enabled: enabledInput ? enabledInput.checked : true} :
+                {key: nextKey, value: nextVal};
+            if (field.validate) {
+                let err: string | null | undefined;
+                try {
+                    err = field.validate(nextEntry, current, isEdit ? editIndex : current.length);
+                } catch (error) {
+                    this.host.reporter.report(`kvList.${encoded}.validate`, error, false, el.ownerDocument);
+                }
+                if (err) {
+                    showError(this.host.t(err));
+                    return;
+                }
+            }
+            if (container.isConnected) {
+                this.edits.mutateKvList(container, encoded, (entries) => {
+                    if (isEdit && editIndex < entries.length) {
+                        entries[editIndex] = nextEntry;
+                    } else {
+                        entries.push(nextEntry);
+                    }
+                    return entries;
+                });
+            }
+            dialog.destroy();
+        };
+
+        cancelBtn?.addEventListener("click", () => dialog.destroy());
+        confirmBtn?.addEventListener("click", submit);
+        const onModalKeyDown = (event: KeyboardEvent): void => {
+            if (event.isComposing) {
+                return;
+            }
+            if (event.key === "Enter") {
+                event.preventDefault();
+                submit();
+            }
+        };
+        keyInput?.addEventListener("keydown", onModalKeyDown);
+        valInput?.addEventListener("keydown", onModalKeyDown);
+        keyInput?.focus({preventScroll: true});
     }
 
     private openDateFieldPicker(wrap: HTMLElement, trigger: HTMLButtonElement, encoded: string): void {

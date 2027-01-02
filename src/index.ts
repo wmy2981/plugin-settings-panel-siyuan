@@ -16,11 +16,24 @@ export {
     attachProblems,
     defaultConfig,
     describeMismatch,
+    isComboboxClearable,
+    isComboboxMultiple,
     MultiFileConfigStore,
+    normalizeComboboxValue,
     normalizeConfig,
+    normalizeKeyValueList,
+    normalizeTagsValue,
     sameConfig,
     SingleFileConfigStore,
 } from "./core/store";
+export {
+    eventToHotkey,
+    formatHotkeyDisplay,
+    hasHotkeyModifier,
+    isMacPlatform,
+    normalizeHotkey,
+} from "./core/hotkey";
+export {copyTextToClipboard} from "./core/clipboard";
 export {
     CollapseStateStore,
     hasCollapsibleSettings,
@@ -139,6 +152,7 @@ export {
     type InputDialogOptions,
     type MobileSheetDialogOptions,
 } from "./core/dialog";
+export type {MobileSheetOptions} from "./core/window-bridge";
 export {
     showMessageInDocument,
     type MessageType,
@@ -159,14 +173,17 @@ export {
     defineGroupItem,
     normalizeItem,
     type BuiltinStoreOptions,
+    type ButtonConfirmOptions,
     type ButtonTone,
     type CarouselSlide,
     type ChipOption,
     type CollapseMode,
+    type ComboboxOption,
     type CustomFieldHandle,
     type CustomFieldRenderContext,
     type DatePickerMode,
     type ItemConfig,
+    type KeyValueEntry,
     type MultiFileStoreOptions,
     type NormalizedSettingsItem,
     type NoteAction,

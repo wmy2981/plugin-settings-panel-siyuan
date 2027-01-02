@@ -71,14 +71,20 @@ export interface PanelSearchHost {
     visibleItemsAll(): NormalizedSettingsItem[];
     unavailableItemsAll(): NormalizedSettingsItem[];
     unavailableItems(category: string): NormalizedSettingsItem[];
-    selectOptionsOf(field: Extract<SettingField, {kind: "select";}>): {value: string; label: string;}[];
-    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>): {value: string; label: string;}[];
-    chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>): {value: string; label: string;}[];
-    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>): {value: string; label: string;}[];
+    selectOptionsOf(field: Extract<SettingField, {kind: "select";}>, itemId?: string): {value: string; label: string; group?: string;}[];
+    segmentedOptionsOf(field: Extract<SettingField, {kind: "segmented";}>, itemId?: string): {value: string; label: string;}[];
+    chipsOptionsOf(field: Extract<SettingField, {kind: "chips";}>, itemId?: string): {value: string; label: string;}[];
+    wheelOptionsOf(field: Extract<SettingField, {kind: "wheel";}>, itemId?: string): {value: string; label: string;}[];
+    comboboxOptionsOf?(
+        itemId: string,
+        field: Extract<SettingField, {kind: "combobox";}>,
+    ): {options: {value: string; label: string; group?: string; description?: string;}[];};
     carouselSlidesOf(
         item: NormalizedSettingsItem,
         field: Extract<SettingField, {kind: "carousel";}>,
     ): {value: string; title?: string; description?: string; badge?: string;}[];
+    isHotkeyRecording?(): boolean;
+    isComboboxOpen?(): boolean;
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string;
     setItemDomCollapsed(
         pane: HTMLElement,
@@ -159,6 +165,9 @@ export class PanelSearch {
         if (!this.host.isOpen || !root || !this.host.isSearchEnabled()) {
             return;
         }
+        if (this.host.isHotkeyRecording?.()) {
+            return;
+        }
         if (event.isComposing || event.keyCode === 229) {
             return;
         }
@@ -175,7 +184,7 @@ export class PanelSearch {
             return;
         }
         if (shortcuts.escape && event.key === "Escape") {
-            if (!this.active) {
+            if (!this.active || this.host.isComboboxOpen?.()) {
                 return;
             }
             event.preventDefault();
@@ -540,35 +549,72 @@ export class PanelSearch {
             if (field.description) {
                 fields.push(this.richField(field.description));
             }
-            if ((field.kind === "text" || field.kind === "textarea") && field.placeholder) {
+            if (
+                (field.kind === "text" || field.kind === "password" || field.kind === "textarea" ||
+                    field.kind === "tags" || field.kind === "hotkey" || field.kind === "combobox") &&
+                field.placeholder
+            ) {
                 fields.push(this.staticField(field.placeholder));
             }
             if (field.kind === "select") {
                 if (field.optionsProvider) {
-                    fields.push(fieldOf(...this.host.selectOptionsOf(field).map((option) => option.label)));
+                    const opts = this.host.selectOptionsOf(field, item.id);
+                    fields.push(fieldOf(...opts.flatMap((o) => (o.group ? [o.label, o.group] : [o.label]))));
                 } else {
-                    (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
+                    (field.options ?? []).forEach((option) => {
+                        fields.push(this.staticField(option.label));
+                        if (option.group) {
+                            fields.push(this.staticField(option.group));
+                        }
+                    });
                 }
             }
             if (field.kind === "segmented") {
                 if (field.optionsProvider) {
-                    fields.push(fieldOf(...this.host.segmentedOptionsOf(field).map((option) => option.label)));
+                    fields.push(fieldOf(...this.host.segmentedOptionsOf(field, item.id).map((option) => option.label)));
                 } else {
                     (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
                 }
             }
             if (field.kind === "chips") {
                 if (field.optionsProvider) {
-                    fields.push(fieldOf(...this.host.chipsOptionsOf(field).map((option) => option.label)));
+                    fields.push(fieldOf(...this.host.chipsOptionsOf(field, item.id).map((option) => option.label)));
                 } else {
                     (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
                 }
             }
             if (field.kind === "wheel") {
                 if (field.optionsProvider) {
-                    fields.push(fieldOf(...this.host.wheelOptionsOf(field).map((option) => option.label)));
+                    fields.push(fieldOf(...this.host.wheelOptionsOf(field, item.id).map((option) => option.label)));
                 } else {
                     (field.options ?? []).forEach((option) => fields.push(this.staticField(option.label)));
+                }
+            }
+            if (field.kind === "combobox") {
+                if (field.optionsProvider && this.host.comboboxOptionsOf) {
+                    const opts = this.host.comboboxOptionsOf(item.id, field).options;
+                    fields.push(fieldOf(...opts.flatMap((o) => [o.label, o.group ?? "", o.description ?? ""])));
+                } else {
+                    (field.options ?? []).forEach((option) => {
+                        fields.push(this.staticField(option.label));
+                        if (option.group) {
+                            fields.push(this.staticField(option.group));
+                        }
+                        if (option.description) {
+                            fields.push(this.staticField(option.description));
+                        }
+                    });
+                }
+            }
+            if (field.kind === "kv-list") {
+                if (field.keyLabel) {
+                    fields.push(this.staticField(field.keyLabel));
+                }
+                if (field.valueLabel) {
+                    fields.push(this.staticField(field.valueLabel));
+                }
+                if (field.addLabel) {
+                    fields.push(this.staticField(field.addLabel));
                 }
             }
             if (field.kind === "button") {

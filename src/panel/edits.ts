@@ -4,14 +4,23 @@
 import type {ErrorReporter} from "../core/error";
 import {
     normalizeChipsValue,
+    normalizeComboboxValue,
+    normalizeKeyValueList,
     normalizeStepperValue,
+    normalizeTagsValue,
     resolveChipsLimits,
     resolveStepperBounds,
     stepStepperValue,
 } from "../core/store";
 import type {PanelClasses} from "./classes";
+import {
+    kvListItemsHtml,
+    tagsListHtml,
+    type KvListLabels,
+} from "./html";
 import type {
     ItemConfig,
+    KeyValueEntry,
     NormalizedSettingsItem,
     PanelLogger,
     SettingField,
@@ -19,6 +28,7 @@ import type {
 } from "../types";
 import {
     bindKey,
+    escapeAttrValue,
     parseBindKey,
 } from "./rows";
 
@@ -32,6 +42,7 @@ export interface PanelEditsHost {
     readonly debounceMs: number;
     readonly autoExpandOnEnable: boolean;
     findItem?(itemId: string): NormalizedSettingsItem | undefined;
+    t?(key: string, fallback?: string): string;
     isCollapseEnabled(): boolean;
     isDisposed(): boolean;
     isItemCollapsedInDom(itemId: string): boolean;
@@ -40,6 +51,9 @@ export interface PanelEditsHost {
     syncSegmentedValue?(container: HTMLElement, value: string, animate: boolean): void;
     syncWheelValue?(container: HTMLElement, value: string, animate: boolean): void;
     syncCarouselValue?(container: HTMLElement, value: string): void;
+    syncHotkeyValue?(wrap: HTMLElement, encodedKey: string, value: string): void;
+    syncComboboxValue?(container: HTMLElement, encodedKey: string, value: string | readonly string[]): void;
+    kvListLabelsOf?(field: Extract<SettingField, {kind: "kv-list";}>): KvListLabels;
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
     formatDateValue?(itemId: string, key: string, value: string): string;
@@ -65,6 +79,10 @@ interface ItemControlGroup {
     dates: ControlBinding<HTMLElement>[];
     colors: ControlBinding<HTMLElement>[];
     carousels: ControlBinding<HTMLElement>[];
+    tags: ControlBinding<HTMLElement>[];
+    hotkeys: ControlBinding<HTMLElement>[];
+    comboboxes: ControlBinding<HTMLElement>[];
+    kvLists: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -391,20 +409,409 @@ export class PanelEdits {
         void this.commit(itemId, {[key]: next});
     }
 
+    private validateTextControl(encodedKey: string, raw: string): boolean {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "text" | "password" | "textarea";}> =>
+                (entry.kind === "text" || entry.kind === "password" || entry.kind === "textarea") &&
+                entry.key === key,
+        );
+        if (!field) {
+            return true;
+        }
+        this.syncTextInputActions(encodedKey, raw);
+        if (!field.validate) {
+            return true;
+        }
+        let errorMsg: string | null | undefined;
+        try {
+            errorMsg = field.validate(raw);
+        } catch (error) {
+            this.host.reporter.report(`${field.kind}.${encodedKey}.validate`, error, false, this.host.root?.ownerDocument);
+            errorMsg = null;
+        }
+        const resolved = errorMsg ? (this.host.t ? this.host.t(errorMsg) : errorMsg) : "";
+        this.setTextControlError(encodedKey, resolved);
+        return !resolved;
+    }
+
+    private validateNumberControl(encodedKey: string, value: number, raw: string): boolean {
+        this.syncTextInputActions(encodedKey, raw);
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "number";}> =>
+                entry.kind === "number" && entry.key === key,
+        );
+        if (!field || !field.validate) {
+            return true;
+        }
+        let errorMsg: string | null | undefined;
+        try {
+            errorMsg = field.validate(value);
+        } catch (error) {
+            this.host.reporter.report(`number.${encodedKey}.validate`, error, false, this.host.root?.ownerDocument);
+            errorMsg = null;
+        }
+        const resolved = errorMsg ? (this.host.t ? this.host.t(errorMsg) : errorMsg) : "";
+        this.setTextControlError(encodedKey, resolved);
+        return !resolved;
+    }
+
+    private setTextControlError(encodedKey: string, message: string): void {
+        const root = this.host.root;
+        if (!root) {
+            return;
+        }
+        const c = this.host.classes;
+        const escaped = escapeAttrValue(encodedKey);
+        const group = root.querySelector<HTMLElement>(`[data-psp-input-group="${escaped}"]`);
+        const errorEl = root.querySelector<HTMLElement>(`[data-psp-field-error="${escaped}"]`);
+        const control = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+            `[data-psp-text="${escaped}"], [data-psp-textarea="${escaped}"], [data-psp-number="${escaped}"]`,
+        );
+        if (group) {
+            group.classList.toggle(c.inputGroupInvalid, Boolean(message));
+        }
+        if (control) {
+            if (message) {
+                control.setAttribute("aria-invalid", "true");
+            } else {
+                control.removeAttribute("aria-invalid");
+            }
+        }
+        if (errorEl) {
+            errorEl.textContent = message;
+            errorEl.classList.toggle("fn__none", !message);
+        }
+    }
+
+    private syncTextInputActions(encodedKey: string, raw: string): void {
+        const root = this.host.root;
+        if (!root) {
+            return;
+        }
+        const escaped = escapeAttrValue(encodedKey);
+        const isEmpty = raw === "";
+        const copyBtn = root.querySelector<HTMLButtonElement>(`[data-psp-input-copy="${escaped}"]`);
+        if (copyBtn) {
+            copyBtn.disabled = isEmpty;
+        }
+        const clearBtn = root.querySelector<HTMLButtonElement>(`[data-psp-input-clear="${escaped}"]`);
+        if (clearBtn) {
+            clearBtn.classList.toggle("fn__none", isEmpty);
+        }
+    }
+
+    private cancelPendingKey(itemId: string, key: string): void {
+        const queued = this.pending.get(itemId);
+        if (!queued || !Object.prototype.hasOwnProperty.call(queued, key)) {
+            return;
+        }
+        const next = {...queued};
+        delete next[key];
+        if (Object.keys(next).length === 0) {
+            this.pending.delete(itemId);
+        } else {
+            this.pending.set(itemId, next);
+        }
+        this.dirtyControls.delete(bindKey(itemId, key));
+    }
+
+    syncTagsDisplay(container: HTMLElement, tags: readonly string[]): void {
+        const c = this.host.classes;
+        const disabled = container.getAttribute("aria-disabled") === "true";
+        const listEl = container.querySelector<HTMLElement>("[data-psp-tags-list]");
+        if (listEl) {
+            const tpl = this.host.t ? this.host.t("panel.tags.remove") : "Remove {tag}";
+            listEl.innerHTML = tagsListHtml(c, tags, tpl, disabled);
+        }
+    }
+
+    private setContainerFieldError(container: HTMLElement, message: string): void {
+        const errorEl = container.querySelector<HTMLElement>("[data-psp-field-error]");
+        if (!errorEl) {
+            return;
+        }
+        errorEl.textContent = message;
+        errorEl.classList.toggle("fn__none", !message);
+    }
+
+    private splitTagsRaw(raw: string, separators?: readonly string[] | RegExp): string[] {
+        if (separators instanceof RegExp) {
+            return raw.split(separators);
+        }
+        if (Array.isArray(separators) && separators.length > 0) {
+            const escaped = separators
+                .filter((sep) => sep.length > 0)
+                .map((sep) => sep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+            if (escaped.length > 0) {
+                return raw.split(new RegExp(escaped.join("|"), "g"));
+            }
+        }
+        return raw.split(/[\r\n,;，；]+/);
+    }
+
+    hasTagSeparator(raw: string, encodedKey: string): boolean {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "tags";}> =>
+                entry.kind === "tags" && entry.key === key,
+        );
+        const parts = this.splitTagsRaw(raw, field?.separators);
+        return parts.length > 1;
+    }
+
+    addTagsFromRaw(container: HTMLElement, encodedKey: string, raw: string): boolean {
+        if (container.getAttribute("aria-disabled") === "true" || this.isFrozen) {
+            return false;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "tags";}> =>
+                entry.kind === "tags" && entry.key === key,
+        );
+        if (!field) {
+            return false;
+        }
+        const trim = field.trim !== false;
+        const allowDuplicates = field.allowDuplicates === true;
+        const maxItems = typeof field.maxItems === "number" && Number.isFinite(field.maxItems) && field.maxItems >= 0 ?
+            Math.floor(field.maxItems) :
+            undefined;
+        const currentRaw = this.host.store.get(itemId)[key];
+        const current = Array.isArray(currentRaw) ?
+            normalizeTagsValue(currentRaw.filter((v): v is string => typeof v === "string"), field) :
+            normalizeTagsValue(field.default, field);
+
+        const candidates = this.splitTagsRaw(raw, field.separators)
+            .map((part) => (trim ? part.trim() : part))
+            .filter((part) => part.length > 0);
+        if (candidates.length === 0) {
+            this.setContainerFieldError(container, "");
+            return false;
+        }
+
+        const next = [...current];
+        let lastError = "";
+        let added = 0;
+
+        for (const candidate of candidates) {
+            if (!allowDuplicates && next.includes(candidate)) {
+                lastError = this.host.t ? this.host.t("panel.tags.duplicate") : "Already exists";
+                continue;
+            }
+            if (maxItems !== undefined && next.length >= maxItems) {
+                const tpl = this.host.t ? this.host.t("panel.tags.maxItems") : "Up to {max} items allowed";
+                lastError = tpl.replace("{max}", String(maxItems));
+                break;
+            }
+            if (field.validate) {
+                let err: string | null | undefined;
+                try {
+                    err = field.validate(candidate, next);
+                } catch (error) {
+                    this.host.reporter.report(`tags.${encodedKey}.validate`, error, false, container.ownerDocument);
+                }
+                if (err) {
+                    lastError = this.host.t ? this.host.t(err) : err;
+                    continue;
+                }
+            }
+            next.push(candidate);
+            added += 1;
+        }
+
+        this.setContainerFieldError(container, lastError);
+        if (added > 0) {
+            this.syncTagsDisplay(container, next);
+            this.maybeAutoExpand(itemId, key, next);
+            void this.commit(itemId, {[key]: next});
+            return true;
+        }
+        return false;
+    }
+
+    removeTagAt(container: HTMLElement, encodedKey: string, index: number): void {
+        if (container.getAttribute("aria-disabled") === "true" || this.isFrozen) {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "tags";}> =>
+                entry.kind === "tags" && entry.key === key,
+        );
+        if (!field) {
+            return;
+        }
+        const currentRaw = this.host.store.get(itemId)[key];
+        const current = Array.isArray(currentRaw) ?
+            normalizeTagsValue(currentRaw.filter((v): v is string => typeof v === "string"), field) :
+            normalizeTagsValue(field.default, field);
+        if (index < 0 || index >= current.length) {
+            return;
+        }
+        const next = current.filter((_, idx) => idx !== index);
+        this.setContainerFieldError(container, "");
+        this.syncTagsDisplay(container, next);
+        void this.commit(itemId, {[key]: next});
+    }
+
+    removeLastTag(container: HTMLElement, encodedKey: string): void {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const currentRaw = this.host.store.get(itemId)[key];
+        if (!Array.isArray(currentRaw) || currentRaw.length === 0) {
+            return;
+        }
+        this.removeTagAt(container, encodedKey, currentRaw.length - 1);
+    }
+
+    syncKvListDisplay(container: HTMLElement, encodedKey: string, entries: readonly KeyValueEntry[]): void {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "kv-list";}> =>
+                entry.kind === "kv-list" && entry.key === key,
+        );
+        if (!field) {
+            return;
+        }
+        const c = this.host.classes;
+        const disabled = container.getAttribute("aria-disabled") === "true";
+        const labels: KvListLabels = this.host.kvListLabelsOf?.(field) ?? {
+            empty: "No entries yet",
+            add: "Add",
+            edit: "Edit",
+            delete: "Delete",
+            moveUp: "Move up",
+            moveDown: "Move down",
+        };
+        const itemsEl = container.querySelector<HTMLElement>("[data-psp-kv-items]");
+        if (itemsEl) {
+            const existingRows = [...itemsEl.querySelectorAll<HTMLElement>("[data-psp-kv-row]")];
+            const enableToggle = field.enableToggle === true;
+            const secretValue = field.secretValue === true;
+            const sortable = field.sortable !== false && entries.length > 1;
+            const canPatchInPlace = entries.length > 0 &&
+                existingRows.length === entries.length &&
+                existingRows.every((row, idx) => {
+                    const hasToggle = Boolean(row.querySelector("[data-psp-kv-toggle]"));
+                    const hasMove = Boolean(row.querySelector("[data-psp-kv-move]"));
+                    return hasToggle === enableToggle && hasMove === (!disabled && sortable) &&
+                        Number(row.dataset.pspKvRow) === idx;
+                });
+            if (canPatchInPlace) {
+                entries.forEach((entry, index) => {
+                    const row = existingRows[index];
+                    const entryDisabled = enableToggle && entry.enabled === false;
+                    row.classList.toggle(c.kvListItemDisabled, entryDisabled);
+                    const toggle = row.querySelector<HTMLInputElement>("[data-psp-kv-toggle]");
+                    if (toggle) {
+                        const nextChecked = entry.enabled !== false;
+                        if (toggle.checked !== nextChecked) {
+                            toggle.checked = nextChecked;
+                        }
+                        toggle.disabled = disabled;
+                        toggle.setAttribute("aria-label", entry.key);
+                    }
+                    const keyEl = row.querySelector<HTMLElement>(`.${c.kvListKey}`);
+                    if (keyEl && keyEl.textContent !== entry.key) {
+                        keyEl.textContent = entry.key;
+                    }
+                    const valEl = row.querySelector<HTMLElement>(`.${c.kvListValue}`);
+                    const displayVal = secretValue ? (entry.value ? "••••••••" : "") : entry.value;
+                    if (valEl && valEl.textContent !== displayVal) {
+                        valEl.textContent = displayVal;
+                    }
+                    const upBtn = row.querySelector<HTMLButtonElement>('[data-psp-kv-move="-1"]');
+                    if (upBtn) {
+                        upBtn.disabled = disabled || index === 0;
+                    }
+                    const downBtn = row.querySelector<HTMLButtonElement>('[data-psp-kv-move="1"]');
+                    if (downBtn) {
+                        downBtn.disabled = disabled || index === entries.length - 1;
+                    }
+                });
+            } else {
+                itemsEl.innerHTML = kvListItemsHtml(c, entries, {
+                    enableToggle: field.enableToggle,
+                    sortable: field.sortable,
+                    editable: field.editable,
+                    deletable: field.deletable,
+                    secretValue: field.secretValue,
+                    disabled,
+                    labels,
+                });
+            }
+        }
+        const addBtn = container.querySelector<HTMLButtonElement>("[data-psp-kv-add]");
+        if (addBtn) {
+            const maxItems = typeof field.maxItems === "number" && Number.isFinite(field.maxItems) ?
+                Math.floor(field.maxItems) :
+                undefined;
+            addBtn.disabled = disabled || (maxItems !== undefined && entries.length >= maxItems);
+        }
+    }
+
+    mutateKvList(
+        container: HTMLElement,
+        encodedKey: string,
+        mutator: (entries: KeyValueEntry[], field: Extract<SettingField, {kind: "kv-list";}>) => KeyValueEntry[] | null,
+    ): void {
+        if (container.getAttribute("aria-disabled") === "true" || this.isFrozen) {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "kv-list";}> =>
+                entry.kind === "kv-list" && entry.key === key,
+        );
+        if (!field) {
+            return;
+        }
+        const raw = this.host.store.get(itemId)[key];
+        const current = Array.isArray(raw) ?
+            normalizeKeyValueList(raw, field) :
+            normalizeKeyValueList(field.default, field);
+        const next = mutator(current.map((e) => ({...e})), field);
+        if (!next) {
+            return;
+        }
+        const normalized = normalizeKeyValueList(next, field);
+        this.syncKvListDisplay(container, encodedKey, normalized);
+        this.maybeAutoExpand(itemId, key, normalized);
+        void this.commit(itemId, {[key]: normalized});
+    }
+
     typeInput(encodedKey: string, raw: string): void {
         const target = this.targetOf(encodedKey);
         if (!target) {
             return;
         }
         if (!target.numeric) {
+            if (!this.validateTextControl(encodedKey, raw)) {
+                this.cancelPendingKey(target.itemId, target.key);
+                return;
+            }
             this.schedule(target.itemId, {[target.key]: raw});
             return;
         }
+        this.syncTextInputActions(encodedKey, raw);
         if (raw.trim() === "") {
+            this.setTextControlError(encodedKey, "");
             return;
         }
         const value = Number(raw);
         if (Number.isFinite(value)) {
+            if (!this.validateNumberControl(encodedKey, value, raw)) {
+                this.cancelPendingKey(target.itemId, target.key);
+                return;
+            }
             this.schedule(target.itemId, {[target.key]: value});
         }
     }
@@ -417,7 +824,12 @@ export class PanelEdits {
         if (target.numeric) {
             const parsed = raw.trim() === "" ? Number.NaN : Number(raw);
             if (!Number.isFinite(parsed)) {
+                this.setTextControlError(encodedKey, "");
                 this.syncControls(target.itemId);
+                return;
+            }
+            if (!this.validateNumberControl(encodedKey, parsed, raw)) {
+                this.cancelPendingKey(target.itemId, target.key);
                 return;
             }
             if (target.autoExpand) {
@@ -426,7 +838,26 @@ export class PanelEdits {
             void this.commit(target.itemId, {[target.key]: parsed});
             return;
         }
-        void this.commit(target.itemId, {[target.key]: raw});
+        let nextRaw = raw;
+        const item = this.lookupItem(target.itemId);
+        const field = item?.settings.find((entry) => entry.key === target.key);
+        if ((field?.kind === "text" || field?.kind === "password") && field.trim === true) {
+            const trimmed = raw.trim();
+            if (trimmed !== raw) {
+                nextRaw = trimmed;
+                const el = this.host.root?.querySelector<HTMLInputElement>(
+                    `[data-psp-text="${escapeAttrValue(encodedKey)}"]`,
+                );
+                if (el && el.value !== trimmed) {
+                    el.value = trimmed;
+                }
+            }
+        }
+        if (!this.validateTextControl(encodedKey, nextRaw)) {
+            this.cancelPendingKey(target.itemId, target.key);
+            return;
+        }
+        void this.commit(target.itemId, {[target.key]: nextRaw});
     }
 
     private targetOf(
@@ -548,7 +979,23 @@ export class PanelEdits {
         const groupOf = (itemId: string): ItemControlGroup => {
             let group = map.get(itemId);
             if (!group) {
-                group = {switches: [], selects: [], segmenteds: [], sliders: [], steppers: [], chips: [], wheels: [], dates: [], colors: [], carousels: [], inputs: []};
+                group = {
+                    switches: [],
+                    selects: [],
+                    segmenteds: [],
+                    sliders: [],
+                    steppers: [],
+                    chips: [],
+                    wheels: [],
+                    dates: [],
+                    colors: [],
+                    carousels: [],
+                    tags: [],
+                    hotkeys: [],
+                    comboboxes: [],
+                    kvLists: [],
+                    inputs: [],
+                };
                 map.set(itemId, group);
             }
             return group;
@@ -653,6 +1100,46 @@ export class PanelEdits {
                 groupOf(id).carousels.push({element: carousel, encoded, key});
             }
         });
+        root.querySelectorAll<HTMLElement>("[data-psp-tags]").forEach((tagsEl) => {
+            const encoded = tagsEl.dataset.pspTags;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).tags.push({element: tagsEl, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-hotkey-wrap]").forEach((wrap) => {
+            const encoded = wrap.dataset.pspHotkeyWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).hotkeys.push({element: wrap, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-combobox]").forEach((combo) => {
+            const encoded = combo.dataset.pspCombobox;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).comboboxes.push({element: combo, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-kv-list]").forEach((kvEl) => {
+            const encoded = kvEl.dataset.pspKvList;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).kvLists.push({element: kvEl, encoded, key});
+            }
+        });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
             "[data-psp-number], [data-psp-text], [data-psp-textarea]",
         ).forEach((input) => {
@@ -749,11 +1236,62 @@ export class PanelEdits {
                     this.host.syncCarouselValue?.(element, String(config[key] ?? ""));
                 }
             }
+            for (const {element, encoded, key} of group.tags) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const rawValue = config[key];
+                    const tags = Array.isArray(rawValue) ?
+                        rawValue.filter((entry): entry is string => typeof entry === "string") :
+                        [];
+                    this.syncTagsDisplay(element, tags);
+                }
+            }
+            for (const {element, encoded, key} of group.hotkeys) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.host.syncHotkeyValue?.(element, encoded, String(config[key] ?? ""));
+                }
+            }
+            for (const {element, encoded, key} of group.comboboxes) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "combobox";}> =>
+                            entry.kind === "combobox" && entry.key === key,
+                    );
+                    const val = field ?
+                        normalizeComboboxValue(config[key], field).value :
+                        (Array.isArray(config[key]) ? (config[key] as string[]) : String(config[key] ?? ""));
+                    this.host.syncComboboxValue?.(element, encoded, val);
+                }
+            }
+            for (const {element, encoded, key} of group.kvLists) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "kv-list";}> =>
+                            entry.kind === "kv-list" && entry.key === key,
+                    );
+                    const rawVal = config[key];
+                    const entries = field ?
+                        normalizeKeyValueList(Array.isArray(rawVal) ? rawVal : field.default, field) :
+                        [];
+                    this.syncKvListDisplay(element, encoded, entries);
+                }
+            }
             for (const {element, encoded, key} of group.inputs) {
                 if (!this.dirtyControls.has(encoded)) {
                     const next = String(config[key] ?? "");
                     if (element.value !== next) {
                         element.value = next;
+                    }
+                    if (element.dataset.pspText || element.dataset.pspTextarea) {
+                        this.validateTextControl(encoded, next);
+                    } else if (element.dataset.pspNumber) {
+                        const num = Number(next);
+                        if (Number.isFinite(num)) {
+                            this.validateNumberControl(encoded, num, next);
+                        } else {
+                            this.syncTextInputActions(encoded, next);
+                        }
                     }
                     if (element.tagName === "TEXTAREA") {
                         this.host.syncCodeEditor?.(element as HTMLTextAreaElement);
