@@ -356,9 +356,7 @@ ${R} .${c.comboboxClear} {
     inset-inline-end: 26px;
 }
 ${R} .${c.textareaClear} {
-    position: absolute;
-    top: 6px;
-    inset-inline-end: 6px;
+    position: static;
     overflow-anchor: none;
     display: inline-flex;
     align-items: center;
@@ -372,7 +370,6 @@ ${R} .${c.textareaClear} {
     background-color: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
-    z-index: 3;
     transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
@@ -1175,7 +1172,13 @@ ${R} .${c.textarea} {
     line-height: 1.6;
 }
 ${R} .${c.textarea}.${c.inputHasClear} {
-    padding-inline-end: 28px;
+    padding-inline-end: 30px;
+}
+${R} .${c.textareaField}:has(> .${c.textareaToolbar} > [data-psp-input-copy]):has(> .${c.textareaToolbar} > .${c.textareaClear}:not(.fn__none)) > .${c.textarea}.${c.inputHasClear} {
+    padding-inline-end: 54px;
+}
+${R}.${c.mobile} .${c.textareaField}:has(> .${c.textareaToolbar} > [data-psp-input-copy]):has(> .${c.textareaToolbar} > .${c.textareaClear}:not(.fn__none)) > .${c.textarea}.${c.inputHasClear} {
+    padding-inline-end: 60px;
 }
 ${R} .${c.textareaField} {
     position: relative;
@@ -1211,7 +1214,15 @@ ${R} .${c.codeEditor}:focus-within:not(.${c.codeEditorDisabled}) {
 }
 ${R} .${c.codeEditor}.${c.inputHasClear} > .${c.codeBackdrop},
 ${R} .${c.codeEditor}.${c.inputHasClear} > .${c.codeInput} {
-    padding-inline-end: 30px;
+    padding-inline-end: 32px;
+}
+${R} .${c.codeEditor}.${c.inputHasClear}:has(> .${c.textareaToolbar} > [data-psp-input-copy]):has(> .${c.textareaToolbar} > .${c.textareaClear}:not(.fn__none)) > .${c.codeBackdrop},
+${R} .${c.codeEditor}.${c.inputHasClear}:has(> .${c.textareaToolbar} > [data-psp-input-copy]):has(> .${c.textareaToolbar} > .${c.textareaClear}:not(.fn__none)) > .${c.codeInput} {
+    padding-inline-end: 56px;
+}
+${R}.${c.mobile} .${c.codeEditor}.${c.inputHasClear}:has(> .${c.textareaToolbar} > [data-psp-input-copy]):has(> .${c.textareaToolbar} > .${c.textareaClear}:not(.fn__none)) > .${c.codeBackdrop},
+${R}.${c.mobile} .${c.codeEditor}.${c.inputHasClear}:has(> .${c.textareaToolbar} > [data-psp-input-copy]):has(> .${c.textareaToolbar} > .${c.textareaClear}:not(.fn__none)) > .${c.codeInput} {
+    padding-inline-end: 62px;
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.codeEditorDisabled} {
     opacity: .6;
@@ -2432,10 +2443,30 @@ ${R} .${c.textareaWrap} > .${c.codeEditor} {
     margin-top: 0;
 }
 ${R} .${c.textareaToolbar} {
-    display: flex;
+    position: absolute;
+    top: 6px;
+    inset-inline-end: 6px;
+    z-index: 3;
+    display: inline-flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
+    gap: 2px;
+    overflow-anchor: none;
+}
+${R} .${c.textareaToolbar} > .${c.inputActionBtn} {
+    width: 20px;
+    height: 20px;
+}
+${R} .${c.textareaToolbar} > .${c.inputActionBtn} svg {
+    width: 12px;
+    height: 12px;
+}
+${R}.${c.mobile} .${c.textareaToolbar} > .${c.inputActionBtn} {
+    width: 22px;
+    height: 22px;
+}
+${R}.${c.mobile} .${c.textareaToolbar} > .${c.inputActionBtn} svg {
+    width: 13px;
+    height: 13px;
 }
 ${R} .${c.inputGroupInvalid} .b3-text-field {
     outline: 1px solid var(--b3-theme-error, #e05252);

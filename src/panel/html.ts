@@ -1394,37 +1394,36 @@ export const textareaRowHtml = (
     const error = options.error?.trim() || "";
     const isEmpty = value === "";
 
-    const toolbarBtns: string[] = [];
-    if (copyable) {
-        const copyLabel = options.copyLabel ?? "";
-        toolbarBtns.push(
-            `<button class="${c.inputActionBtn}" type="button" data-psp-input-copy="${escapedKey}" aria-label="${
-                escapeHtml(copyLabel)
-            }" title="${escapeHtml(copyLabel)}"${isEmpty ? " disabled" : ""}>${COPY_SVG}</button>`,
-        );
-    }
-    const toolbarHtml = toolbarBtns.length > 0 ? `<div class="${c.textareaToolbar}">${toolbarBtns.join("")}</div>` : "";
+    const copyBtnHtml = copyable ?
+        `<button class="${c.inputActionBtn}" type="button" data-psp-input-copy="${escapedKey}" aria-label="${
+            escapeHtml(options.copyLabel ?? "")
+        }" title="${escapeHtml(options.copyLabel ?? "")}"${isEmpty ? " disabled" : ""}>${COPY_SVG}</button>` :
+        "";
     const clearBtnHtml = clearable ?
         `<button class="${c.textareaClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-input-clear="${escapedKey}" aria-label="${
             escapeHtml(options.clearLabel ?? "")
         }" title="${escapeHtml(options.clearLabel ?? "")}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
         "";
+    const hasOverlayActions = copyable || clearable;
+    const overlayToolbarHtml = hasOverlayActions ?
+        `<div class="${c.textareaToolbar}" data-psp-textarea-actions="${escapedKey}">${copyBtnHtml}${clearBtnHtml}</div>` :
+        "";
     const errorHtml = `<div class="${c.fieldError}${error ? "" : " fn__none"}" data-psp-field-error="${escapedKey}" role="alert">${
         escapeHtml(error)
     }</div>`;
-    const hasMeta = toolbarBtns.length > 0 || clearable || Boolean(error) || options.hasValidate === true;
+    const hasMeta = hasOverlayActions || Boolean(error) || options.hasValidate === true;
 
     if (!hl) {
         const invalidCls = error ? ` ${c.inputGroupInvalid}` : "";
         const monoCls = monospace ? ` ${c.inputMonospace}` : "";
-        const clearCls = clearable ? ` ${c.inputHasClear}` : "";
+        const clearCls = hasOverlayActions ? ` ${c.inputHasClear}` : "";
         const taHtml = `<textarea class="b3-text-field fn__block ${c.textarea}${monoCls}${clearCls}" data-psp-textarea="${escapedKey}"
     rows="${rows}" spellcheck="${spellcheckVal}"${maxLenAttr}${resizeStyle}${error ? ' aria-invalid="true"' : ""}${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>`;
-        const fieldHtml = clearable ?
-            `<div class="${c.textareaField}">${taHtml}${clearBtnHtml}</div>` :
+        const fieldHtml = hasOverlayActions ?
+            `<div class="${c.textareaField}">${taHtml}${overlayToolbarHtml}</div>` :
             taHtml;
         const body = hasMeta ?
-            `<div class="${c.textareaWrap}${invalidCls}" data-psp-input-group="${escapedKey}">${toolbarHtml}${fieldHtml}${errorHtml}</div>` :
+            `<div class="${c.textareaWrap}${invalidCls}" data-psp-input-group="${escapedKey}">${fieldHtml}${errorHtml}</div>` :
             taHtml;
         return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
@@ -1446,7 +1445,7 @@ export const textareaRowHtml = (
         initial.highlighted ? "hljs" : c.codeEditorPlain,
         hl.wrap ? c.codeEditorWrap : "",
         options.disabled ? c.codeEditorDisabled : "",
-        clearable ? c.inputHasClear : "",
+        hasOverlayActions ? c.inputHasClear : "",
     ].filter(Boolean).join(" ");
 
     const editorHtml = `<div class="${editorClasses}" data-psp-code-editor="${escapedKey}" data-psp-code-lang="${
@@ -1459,10 +1458,10 @@ export const textareaRowHtml = (
         rows="${rows}" spellcheck="${spellcheckVal}"${maxLenAttr}${resizeStyle} autocapitalize="off" autocomplete="off" autocorrect="off" wrap="${
             hl.wrap ? "soft" : "off"
         }"${error ? ' aria-invalid="true"' : ""}${placeholderAttr}${disabledAttr}>${escapeHtml(value)}</textarea>
-        ${clearBtnHtml}
+        ${overlayToolbarHtml}
     </div>`;
     const body = hasMeta ?
-        `<div class="${c.textareaWrap}${error ? ` ${c.inputGroupInvalid}` : ""}" data-psp-input-group="${escapedKey}">${toolbarHtml}${editorHtml}${errorHtml}</div>` :
+        `<div class="${c.textareaWrap}${error ? ` ${c.inputGroupInvalid}` : ""}" data-psp-input-group="${escapedKey}">${editorHtml}${errorHtml}</div>` :
         editorHtml;
 
     return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">

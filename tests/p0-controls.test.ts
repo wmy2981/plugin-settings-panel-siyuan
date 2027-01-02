@@ -389,6 +389,13 @@ describe("Issue #2 P0 panel controls", () => {
 
         // Textarea validation does not fire mid-typing, and blocks invalid JSON on blur
         const ta = root.querySelector<HTMLTextAreaElement>('[data-psp-textarea="auth::jsonCfg"]')!;
+        const taCopyBtn = root.querySelector<HTMLButtonElement>('[data-psp-input-copy="auth::jsonCfg"]')!;
+        const taClearBtn = root.querySelector<HTMLButtonElement>('[data-psp-input-clear="auth::jsonCfg"]')!;
+        const taToolbar = taCopyBtn.closest<HTMLElement>('[data-psp-textarea-actions="auth::jsonCfg"]')!;
+        expect(taToolbar).not.toBeNull();
+        expect(taToolbar.closest(`.${panel.classes.textareaField}`)).not.toBeNull();
+        expect(taClearBtn.closest('[data-psp-textarea-actions="auth::jsonCfg"]')).toBe(taToolbar);
+        expect(taCopyBtn.nextElementSibling).toBe(taClearBtn);
         ta.value = "{broken";
         ta.dispatchEvent(new Event("input", {bubbles: true}));
         await flushMicrotasks();
