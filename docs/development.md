@@ -71,8 +71,10 @@ plugin-settings-panel-siyuan/
 │   │   ├── clipboard.ts          # Detached-window-safe clipboard copy helper (Async API + execCommand fallback)
 │   │   ├── collapse-store.ts     # Instance-scoped collapse state store & persistence
 │   │   ├── color.ts              # Multi-format color parser, alpha conversion & HEX/HEXA/RGBA/HSLA formatter
+│   │   ├── date-range.ts         # Date/time range bounds, cross-midnight validation & normalization
 │   │   ├── dialog.ts             # Cross-window modal routing (Dialog / confirm / input / mobile sheet)
-│   │   ├── entity.ts             # SiYuan notebook / document / tag HTTP API client & normalization helpers
+│   │   ├── duration.ts           # Duration unit conversion (ms/s/min/h/d), auto-unit picker & normalization
+│   │   ├── entity.ts             # SiYuan notebook / document / tag / template / workspace-file / block / av HTTP API client
 │   │   ├── error.ts              # Instance-scoped ErrorReporter
 │   │   ├── file.ts               # Pure-browser local file reading, accept/size validation & Blob download helpers
 │   │   ├── frontend.ts           # Frontend detection & mobile anti-autofocus guard
@@ -81,12 +83,15 @@ plugin-settings-panel-siyuan/
 │   │   ├── icon.ts               # OwnerDocument <symbol id="icon..."> scanner & built-in grouped Emoji catalog
 │   │   ├── layer.ts              # Dialog entry GPU layer preheating
 │   │   ├── link.ts               # Safe external link opener (emits open-link first)
+│   │   ├── list-controls.ts      # Pure normalization & query helpers for checkbox-group, sortable-list & object-list
 │   │   ├── logger.ts             # Instance-scoped leveled logger
 │   │   ├── message.ts            # Cross-window toast routing & bridge
 │   │   ├── pickers.ts            # Native openDatePicker / openColorPicker bridge with alpha & legacy dialog fallback
 │   │   ├── range.ts              # Dual-thumb range bounds, minGap/maxGap, pushable/allowCross, track shift & tick resolution
 │   │   ├── rich-text.ts          # Safe display rich-text renderer, URL/image validators & escapeHtml
+│   │   ├── schedule.ts           # Schedule <-> 5-field Cron conversion, validation & next-runs computation
 │   │   ├── search.ts             # Pure global search engine (parsing, multi-locale match, safe highlight segments)
+│   │   ├── spacing.ts            # 4-side spacing normalization, all/axis linking & preset helpers
 │   │   ├── storage-io.ts         # Low-level petal storage I/O & bounded concurrency mapLimit
 │   │   ├── store.ts              # normalizeConfig + SingleFileConfigStore + MultiFileConfigStore
 │   │   ├── version.ts            # SemVer parsing, comparison, and range checks
@@ -94,7 +99,10 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # Settings panel UI orchestrator & interactive submodules
 │       ├── classes.ts            # Parameterized class-name factory & scope attribute constants
 │       ├── css.ts                # Plugin-scoped CSS generator & ownerDocument injection
-│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 29 field kinds)
+│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 37 field kinds)
+│       ├── issue6-css.ts         # Scoped CSS rules for Issue #6 controls (composed inside buildPanelCss)
+│       ├── issue6-html.ts        # HTML builders for object-list, sortable-list, checkbox-group, duration, date-range, schedule, spacing, alert & variables
+│       ├── issue6-controls.ts    # Interactive controller for Issue #6 controls (in-place switch diffing, DnD, modal CRUD, pickers & variable insertion)
 │       ├── rows.ts               # Row markers, cached grouping, last-row & └ tree guide updates
 │       ├── layout.ts             # Desktop width sizing/viewport polling, detached window, mobile layouts & search overlay height sync
 │       ├── edits.ts              # Save-on-edit, debounced batching, in-flight input protection & rollback
@@ -122,6 +130,7 @@ plugin-settings-panel-siyuan/
     ├── p0-controls.test.ts       # P0 controls (async options, optgroup, password, tags, hotkey, combobox, kv-list, inline validation) tests
     ├── p1-controls.test.ts       # P1 SiYuan ecosystem controls (entity notebook/document/tag, icon/emoji, local file) tests
     ├── p2-controls.test.ts       # P2 controls (radio, range, color alpha, heading, divider, status) tests
+    ├── issue6-controls.test.ts   # Issue #6 controls (object-list, sortable-list, checkbox-group, entity extensions, variables, duration, date-range, schedule, alert, spacing) tests
     └── settings-panel.test.ts    # Full panel interaction, isolation, detached window & preset items tests
 ```
 

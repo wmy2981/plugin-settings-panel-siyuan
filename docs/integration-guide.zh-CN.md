@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 29 种控件写法
+## 4. 条目模型与 37 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 29 种控件字段示例
+### 4.2 37 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -560,8 +560,119 @@ const allFields: SettingField[] = [
             };
         },
     },
+    // 30. 结构化对象列表（跨窗口弹窗/移动端抽屉多字段表单、行内开关、拖拽排序、复制、uniqueBy 与确认删除）
+    {
+        kind: "object-list",
+        key: "providers",
+        title: "AI 服务商列表",
+        default: [{name: "OpenAI", endpoint: "https://api.openai.com/v1", enabled: true, timeout: 30_000}],
+        titleField: "name",
+        subtitleField: "endpoint",
+        enabledField: "enabled",
+        uniqueBy: "name",
+        duplicatable: true,
+        searchable: true,
+        confirmDelete: true,
+        fields: [
+            {kind: "text", key: "name", label: "名称", required: true, width: "half"},
+            {kind: "switch", key: "enabled", label: "启用", default: true, width: "half"},
+            {kind: "text", key: "endpoint", label: "接口地址", inputType: "url"},
+            {kind: "password", key: "apiKey", label: "API 密钥"},
+            {kind: "duration", key: "timeout", label: "超时时长", storageUnit: "ms", default: 30_000},
+        ],
+    },
+    // 31. 可排序勾选列表（支持 { id, enabled }[] 与 string[] 双格式、拖拽手柄、锁定固定项、批量操作与重置）
+    {
+        kind: "sortable-list",
+        key: "toolbarOrder",
+        title: "工具栏模块顺序",
+        indicator: "switch",
+        showEnabledCount: true,
+        showReset: true,
+        default: [{id: "search", enabled: true}, {id: "outline", enabled: true}, {id: "graph", enabled: false}],
+        options: [
+            {id: "search", label: "全局搜索", icon: "iconSearch", locked: true},
+            {id: "outline", label: "文档大纲", icon: "iconAlignCenter"},
+            {id: "graph", label: "关系图谱", icon: "iconGraph", code: "beta"},
+        ],
+    },
+    // 32. 多选框组与大列表开关筛选（卡片/列表/网格、实时检索、全选/清空/反选、仅看已选、限高滚动、行尾 code/count 与就地差量更新）
+    {
+        kind: "checkbox-group",
+        key: "iconSets",
+        title: "图标集开关",
+        appearance: "list",
+        indicator: "switch",
+        searchable: true,
+        batchActions: true,
+        showSelectedCount: true,
+        showSelectedOnlyToggle: true,
+        maxHeight: 240,
+        default: ["lucide"],
+        options: [
+            {value: "lucide", label: "Lucide", code: "lucide", count: 1520},
+            {value: "tabler", label: "Tabler Icons", code: "tabler", count: 5640},
+        ],
+    },
+    // 33. 带单位换算的时长控件（ms / s / min / h / d 自由切换，内部统一按 storageUnit 持久化）
+    {
+        kind: "duration",
+        key: "cacheTtl",
+        title: "缓存 TTL",
+        default: 300_000,
+        storageUnit: "ms",
+        units: ["ms", "s", "min", "h", "d"],
+        min: 500,
+        showConvertedHint: true,
+        presets: [{value: 30, unit: "s"}, {value: 5, unit: "min"}],
+    },
+    // 34. 日期 / 时间区间选择器（内置起止先后校验，支持 time 模式跨午夜时段）
+    {
+        kind: "date-range",
+        key: "quietHours",
+        title: "免打扰时段",
+        mode: "time",
+        allowCrossMidnight: true,
+        default: {start: "23:00", end: "07:00"},
+    },
+    // 35. 轻量周期 / 定时选择器（固定间隔 / 每天 / 每周 / 每月 / Cron，支持对象与 5 段 Cron 持久化及未来触发预览）
+    {
+        kind: "schedule",
+        key: "autoBackup",
+        title: "自动备份周期",
+        default: {enabled: true, mode: "weekly", time: "09:00", weekdays: [1, 3, 5]},
+        allowDisable: true,
+        showCronPreview: true,
+        showNextRuns: 3,
+    },
+    // 36. 独立语义提示条（支持 StatusTone、subtle/outlined/left-accent 变体、关闭按钮与内联动作；note 同样支持 tone/variant）
+    {
+        kind: "alert",
+        key: "syncTip",
+        title: "提示",
+        text: "配置修改后将立即落盘生效。",
+        tone: "info",
+        variant: "left-accent",
+        closable: true,
+    },
+    // 37. 四向间距盒子（inline/box 布局、全向/轴向联动、多单位切换、快捷预设与重置）
+    {
+        kind: "spacing",
+        key: "cardPadding",
+        title: "卡片内边距",
+        default: {top: 12, right: 16, bottom: 12, left: 16, unit: "px"},
+        units: ["px", "rem", "em", "%"],
+        linkMode: "axis",
+        layout: "box",
+        showReset: true,
+    },
 ];
 ```
+
+> **既有控件增量增强说明**：
+> - `entity`：`entityType` 新增 `"template"`（`/api/search/searchTemplate`）、`"workspace-file"`（`/api/file/readDir` 目录树）、`"block"`（`/api/search/fullTextSearchBlock`）与 `"av"`（`/api/av/searchAttributeView`）。
+> - `text` / `textarea`：新增 `variables`、`variablesLabel`、`variablesPosition`、`variablesInsertMode` 与 `variablesMaxVisible`，支持点击占位符芯片在光标处插入（兼容 `textarea` 语法高亮叠层）。
+> - `note`：新增可选 `tone`、`variant` 与 `icon`，可直接作为语义提示条使用。
 
 ### 4.3 条目可用性控制与自定义不可用原因
 

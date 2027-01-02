@@ -17,14 +17,36 @@ Each release section contains both **English** and **简体中文** release note
 
 - Added opt-in desktop search bar backdrop blur via `search.backdropBlur` (default `false`): a single-layer `backdrop-filter` + `mask-image` fade, `--psp-search-overlay-height` scroll avoidance, `--psp-search-blur-radius` / `--psp-search-blur-bg` (defaults to `var(--b3-theme-surface, Canvas)` to match the SiYuan dialog/window background) / `--psp-search-blur-fade-height` tokens, automatic mobile ignore, and reduced-transparency / unsupported `backdrop-filter` fallbacks.
 - `updateConfig({ search: ... })` now preserves the current search toggle unless `enabled` is explicitly provided.
-- Example plugin adds a desktop-only search bar backdrop blur switch under Panel Settings.
+- Added 8 new native-style controls (37 total) and 3 control enhancements from #6:
+  - `object-list`: structured multi-field object list with schema-driven cross-window modal/mobile-sheet editor (13 sub-field kinds), inline enable switch, drag & button reordering, duplicate, `uniqueBy`, `confirmDelete`, search, and `maxHeight` scroll.
+  - `sortable-list`: checkable & reorderable list supporting `{ id, enabled }[]` and `string[]` persistence formats, checkbox/switch indicators, drag handles, move buttons, locked items, batch actions, search, and reset.
+  - `checkbox-group`: multi-select card/list/grid group with large-list switch mode (`indicator: "switch"`), real-time search, batch actions (`all`/`clear`/`invert` with visible/all scope), selected-only toggle, dynamic selected count, `maxHeight` scroll with mobile swipe guard, trailing `code`/`count` metadata, and in-place differential DOM updates preserving `.b3-switch` transitions.
+  - `entity`: extended `entityType` with `template` (`/api/search/searchTemplate`), `workspace-file` (`/api/file/readDir` tree), `block` (`/api/search/fullTextSearchBlock`), and `av` (`/api/av/searchAttributeView`).
+  - `text` / `textarea`: added clickable template placeholder `variables` chips (cursor/append/replace insertion, overflow collapse, and code-editor highlight sync).
+  - `duration`: unit-converting duration picker (`ms`/`s`/`min`/`h`/`d`) with normalized storage unit, bounds, presets, and converted hint.
+  - `date-range`: date/time/datetime range picker with start/end validation, `allowCrossMidnight` overnight time windows, and presets.
+  - `schedule`: visual interval/daily/weekly/monthly/Cron scheduler supporting object or 5-field Cron persistence, live Cron preview, and next-runs calculation.
+  - `alert` & `note`: added standalone semantic banner `alert` (`StatusTone`, `subtle`/`outlined`/`left-accent`, closable, inline actions) and extended `note` with optional `tone`/`variant`/`icon`.
+  - `spacing`: 4-side spacing box supporting `inline`/`box` layouts, `all`/`axis` link toggle, multi-unit switcher, presets, and reset.
+- Added all 81 new built-in i18n keys across all 23 locales and added a dedicated `#6` showcase category in the example plugin.
 
 <a id="unreleased-zh-cn"></a>
 ### 简体中文
 
 - 新增可选的桌面端搜索栏渐变模糊背景 `search.backdropBlur`（默认 `false`）：单层 `backdrop-filter` + `mask-image` 渐隐背板、`--psp-search-overlay-height` 滚动避让、`--psp-search-blur-radius` / `--psp-search-blur-bg`（默认 `var(--b3-theme-surface, Canvas)`，动态匹配思源弹窗/窗口背景）/ `--psp-search-blur-fade-height` 变量、移动端自动忽略，以及 `prefers-reduced-transparency` / 不支持 `backdrop-filter` 时自动降级。
 - `updateConfig({ search: ... })` 未显式传入 `enabled` 时不再重置当前搜索开关状态。
-- 示例插件在「面板设置」中新增仅桌面端可用的搜索栏渐变模糊背景开关。
+- 落地 #6 全部 8 种全新原生风格控件（总计 37 种）与 3 项既有控件增量增强：
+  - `object-list`：结构化对象列表，支持 13 种 Schema 子字段的跨窗口弹窗/移动端抽屉编辑、行内启用开关、拖拽/按钮排序、复制、`uniqueBy` 唯一校验、`confirmDelete` 确认删除、搜索与限高滚动。
+  - `sortable-list`：可排序勾选列表，支持 `{ id, enabled }[]` 与 `string[]` 双持久化格式、复选框/开关指示器、拖拽手柄、上下移、锁定项、批量操作、搜索与重置。
+  - `checkbox-group`：多选框组与大列表开关筛选控件，支持卡片/列表/网格外观、`.b3-switch` 开关指示器、实时搜索、全选/清空/反选（默认作用于当前可见项）、仅看已选、已选计数、限高滚动与移动端滑动避让、行尾 `code`/`count` 元信息及就地差量 DOM 更新。
+  - `entity`：扩展 `entityType` 支持工作空间模板 `template`、工作空间文件树 `workspace-file`、特定内容块 `block` 与思源数据库 `av`。
+  - `text` / `textarea`：新增模板占位符快捷插入芯片 `variables`（支持光标/追加/替换插入、溢出折叠及代码高亮叠层联动）。
+  - `duration`：带单位换算的时长控件（`ms`/`s`/`min`/`h`/`d`），统一按 `storageUnit` 归一化持久化，支持预设与换算提示。
+  - `date-range`：日期/时间区间选择器，内置起止校验、`allowCrossMidnight` 跨午夜时段支持与快捷预设。
+  - `schedule`：轻量周期/定时选择器，支持固定间隔/每天/每周/每月/Cron 可视化配置、对象与 5 段 Cron 双格式持久化及下次触发时间预览。
+  - `alert` 与 `note`：新增独立语义提示条 `alert`（支持多色调、外观变体、关闭与内联动作），并为 `note` 扩展可选 `tone`/`variant`/`icon`。
+  - `spacing`：四向间距盒子，支持 `inline`/`box` 双布局、全向/轴向联动、多单位切换、快捷预设与重置。
+- 全量补齐 23 种内置语言包的 81 个新增词条，并在示例插件中新增专属「新增与增强（#6）」分类展示。
 
 ## [0.4.0] - 2027-01-02
 

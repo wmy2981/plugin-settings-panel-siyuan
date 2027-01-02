@@ -71,8 +71,10 @@ plugin-settings-panel-siyuan/
 │   │   ├── clipboard.ts          # 独立窗口安全剪贴板写入工具（Async API + execCommand 降级）
 │   │   ├── collapse-store.ts     # 实例级折叠状态存储与持久化
 │   │   ├── color.ts              # 多格式颜色解析、Alpha 透明度转换与 HEX/HEXA/RGBA/HSLA 输出
+│   │   ├── date-range.ts         # 日期/时间区间边界与跨午夜校验归一化
 │   │   ├── dialog.ts             # 跨独立窗口弹窗路由（Dialog / confirm / input / mobile sheet）
-│   │   ├── entity.ts             # 思源笔记本 / 文档 / 标签内核 HTTP API 与归一化工具
+│   │   ├── duration.ts           # 时长单位换算（ms/s/min/h/d）、最优展示单位选择与归一化
+│   │   ├── entity.ts             # 思源笔记本 / 文档 / 标签 / 模板 / 工作空间文件 / 块 / 数据库内核 HTTP API 适配
 │   │   ├── error.ts              # 实例级 ErrorReporter
 │   │   ├── file.ts               # 纯浏览器本地文件读取、类型/体积校验与 Blob 导出工具
 │   │   ├── frontend.ts           # 前端判别与移动端防软键盘自动聚焦
@@ -81,12 +83,15 @@ plugin-settings-panel-siyuan/
 │   │   ├── icon.ts               # ownerDocument <symbol id="icon..."> 扫描与内置分组 Emoji 词表
 │   │   ├── layer.ts              # 弹窗入场图层预热
 │   │   ├── link.ts               # 外链安全打开（先派发 open-link）
+│   │   ├── list-controls.ts      # checkbox-group / sortable-list / object-list 纯逻辑与归一化工具
 │   │   ├── logger.ts             # 实例级分级日志器
 │   │   ├── message.ts            # 跨独立窗口 toast 路由与桥接
 │   │   ├── pickers.ts            # 原生 openDatePicker / openColorPicker 桥接（含 Alpha 支持与旧版弹窗降级）
 │   │   ├── range.ts              # 双端区间滑块边界、minGap/maxGap、推动/交叉、区间平移与刻度计算
 │   │   ├── rich-text.ts          # 安全展示型富文本渲染、链接/图片协议校验与 escapeHtml
+│   │   ├── schedule.ts           # 定时周期与 5 段 Cron 双向转换、校验及未来触发时间计算
 │   │   ├── search.ts             # 全局搜索纯算法（解析、同字段多语匹配、安全高亮分段）
+│   │   ├── spacing.ts            # 四向间距归一化、全向/轴向联动与预设解析
 │   │   ├── storage-io.ts         # 低层 petal 存储 IO 与并发限流 mapLimit
 │   │   ├── store.ts              # normalizeConfig + SingleFileConfigStore + MultiFileConfigStore
 │   │   ├── version.ts            # SemVer 解析比较与区间校验
@@ -94,7 +99,10 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # 设置面板 UI 编排与交互子模块
 │       ├── classes.ts            # 参数化类名工厂与作用域属性常量
 │       ├── css.ts                # 按插件名隔离的 CSS 生成器与 ownerDocument 注入
-│       ├── html.ts               # 思源原生风格 HTML 构造器（含转义与 29 种控件）
+│       ├── html.ts               # 思源原生风格 HTML 构造器（含转义与 37 种控件）
+│       ├── issue6-css.ts         # Issue #6 控件作用域样式片段（并入 buildPanelCss 统一生成）
+│       ├── issue6-html.ts        # Issue #6 控件 HTML 构造器（object-list/sortable-list/checkbox-group/duration/date-range/schedule/spacing/alert/variables）
+│       ├── issue6-controls.ts    # Issue #6 控件交互控制器（就地差量更新、拖拽排序、多字段弹窗、时间选择与变量插入）
 │       ├── rows.ts               # 行标记、缓存分组、最后一行与 └ 引导线重算
 │       ├── layout.ts             # 桌面端宽度测量/视口轮询、独立窗口、移动端布局与搜索栏悬浮高度同步
 │       ├── edits.ts              # 即改即存、防抖合并、在途输入保护与失败回滚
@@ -122,6 +130,7 @@ plugin-settings-panel-siyuan/
     ├── p0-controls.test.ts       # P0 控件测试（异步选项、分组下拉、密钥、自由标签、快捷键、组合框、键值对、行内校验）
     ├── p1-controls.test.ts       # P1 思源生态控件测试（笔记本/文档/标签实体、图标/Emoji、本地文件读取导入）
     ├── p2-controls.test.ts       # P2 控件测试（单选组、双端区间滑块、颜色 Alpha、分区标题、分割线与只读状态行）
+    ├── issue6-controls.test.ts   # Issue #6 新增与增强控件测试（object-list、sortable-list、checkbox-group、entity 扩展、variables、duration、date-range、schedule、alert、spacing）
     └── settings-panel.test.ts    # 面板完整交互、隔离、独立窗口与内置预设项集成测试
 ```
 

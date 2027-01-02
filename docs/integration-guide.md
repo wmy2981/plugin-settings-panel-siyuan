@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 29 Field Kinds
+## 4. Item Models & All 37 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 29 Field Kinds
+### 4.2 Examples for All 37 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -560,8 +560,119 @@ const allFields: SettingField[] = [
             };
         },
     },
+    // 30. Structured object list (schema-driven cross-window modal/sheet CRUD, inline switch, drag reorder, duplicate & uniqueBy)
+    {
+        kind: "object-list",
+        key: "providers",
+        title: "AI Providers",
+        default: [{name: "OpenAI", endpoint: "https://api.openai.com/v1", enabled: true, timeout: 30_000}],
+        titleField: "name",
+        subtitleField: "endpoint",
+        enabledField: "enabled",
+        uniqueBy: "name",
+        duplicatable: true,
+        searchable: true,
+        confirmDelete: true,
+        fields: [
+            {kind: "text", key: "name", label: "Name", required: true, width: "half"},
+            {kind: "switch", key: "enabled", label: "Enabled", default: true, width: "half"},
+            {kind: "text", key: "endpoint", label: "Endpoint", inputType: "url"},
+            {kind: "password", key: "apiKey", label: "API Key"},
+            {kind: "duration", key: "timeout", label: "Timeout", storageUnit: "ms", default: 30_000},
+        ],
+    },
+    // 31. Sortable checkable list (persists { id, enabled }[] or ordered string[], drag handles, locked items, batch actions & reset)
+    {
+        kind: "sortable-list",
+        key: "toolbarOrder",
+        title: "Toolbar Modules",
+        indicator: "switch",
+        showEnabledCount: true,
+        showReset: true,
+        default: [{id: "search", enabled: true}, {id: "outline", enabled: true}, {id: "graph", enabled: false}],
+        options: [
+            {id: "search", label: "Search", icon: "iconSearch", locked: true},
+            {id: "outline", label: "Outline", icon: "iconAlignCenter"},
+            {id: "graph", label: "Graph", icon: "iconGraph", code: "beta"},
+        ],
+    },
+    // 32. Checkbox group & large-list switch filter (card/list/grid, search, all/clear/invert, selected-only, maxHeight, trailing code/count & in-place diff updates)
+    {
+        kind: "checkbox-group",
+        key: "iconSets",
+        title: "Icon Sets",
+        appearance: "list",
+        indicator: "switch",
+        searchable: true,
+        batchActions: true,
+        showSelectedCount: true,
+        showSelectedOnlyToggle: true,
+        maxHeight: 240,
+        default: ["lucide"],
+        options: [
+            {value: "lucide", label: "Lucide", code: "lucide", count: 1520},
+            {value: "tabler", label: "Tabler Icons", code: "tabler", count: 5640},
+        ],
+    },
+    // 33. Duration with unit conversion (ms / s / min / h / d, normalized to storageUnit, with presets & converted hint)
+    {
+        kind: "duration",
+        key: "cacheTtl",
+        title: "Cache TTL",
+        default: 300_000,
+        storageUnit: "ms",
+        units: ["ms", "s", "min", "h", "d"],
+        min: 500,
+        showConvertedHint: true,
+        presets: [{value: 30, unit: "s"}, {value: 5, unit: "min"}],
+    },
+    // 34. Date / time range (built-in order validation & cross-midnight time window support)
+    {
+        kind: "date-range",
+        key: "quietHours",
+        title: "Quiet Hours",
+        mode: "time",
+        allowCrossMidnight: true,
+        default: {start: "23:00", end: "07:00"},
+    },
+    // 35. Visual schedule / Cron picker (interval / daily / weekly / monthly / cron, object or 5-field cron persistence & next-runs preview)
+    {
+        kind: "schedule",
+        key: "autoBackup",
+        title: "Auto Backup",
+        default: {enabled: true, mode: "weekly", time: "09:00", weekdays: [1, 3, 5]},
+        allowDisable: true,
+        showCronPreview: true,
+        showNextRuns: 3,
+    },
+    // 36. Standalone semantic alert banner (tones, subtle/outlined/left-accent variants, closable & inline actions; `note` also accepts optional `tone`/`variant`)
+    {
+        kind: "alert",
+        key: "syncTip",
+        title: "Heads up",
+        text: "Changes apply immediately after saving.",
+        tone: "info",
+        variant: "left-accent",
+        closable: true,
+    },
+    // 37. 4-side spacing box (inline/box layout, all/axis link toggle, multi-unit switcher, presets & reset)
+    {
+        kind: "spacing",
+        key: "cardPadding",
+        title: "Card Padding",
+        default: {top: 12, right: 16, bottom: 12, left: 16, unit: "px"},
+        units: ["px", "rem", "em", "%"],
+        linkMode: "axis",
+        layout: "box",
+        showReset: true,
+    },
 ];
 ```
+
+> **Note on existing control enhancements**:
+> - `entity`: `entityType` now supports `"notebook"`, `"document"`, `"tag"`, `"template"` (`/api/search/searchTemplate`), `"workspace-file"` (`/api/file/readDir` directory tree), `"block"` (`/api/search/fullTextSearchBlock`), and `"av"` (`/api/av/searchAttributeView`).
+> - `text` & `textarea`: accept optional `variables`, `variablesLabel`, `variablesPosition`, `variablesInsertMode`, and `variablesMaxVisible` to render clickable placeholder chips that insert at the cursor (compatible with `textarea` syntax-highlight overlays).
+> - `note`: accepts optional `tone`, `variant`, and `icon` to render as a semantic callout banner.
 
 ### 4.3 Item Availability Constraints & Custom Reasons
 
