@@ -304,9 +304,9 @@ ${R} .${c.searchField} .b3-text-field {
     width: 100%;
     box-sizing: border-box;
 }
-${R} .${c.searchField} .b3-text-field.${c.inputHasClear},
-${R} .${c.inputInner} > .b3-text-field.${c.inputHasClear},
-${M} .${c.comboboxSearchField} > .b3-text-field.${c.inputHasClear} {
+${R} .${c.searchField}:has(> .${c.searchClear}:not(.fn__none)) .b3-text-field.${c.inputHasClear},
+${R} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}),
+${M} .${c.comboboxSearchField}:has(> .${c.inputClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear} {
     padding-inline-end: 28px;
 }
 ${R} .${c.searchClear},
@@ -337,7 +337,7 @@ ${M} .${c.inputClear} {
     transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.comboboxClear} {
-    inset-inline-end: 24px;
+    inset-inline-end: 26px;
 }
 ${R} .${c.textareaClear} {
     position: absolute;
@@ -426,8 +426,8 @@ ${R}.${c.mobile} .${c.textareaClear} svg {
     width: 13px;
     height: 13px;
 }
-${R}.${c.mobile} .${c.searchField} .b3-text-field.${c.inputHasClear},
-${R}.${c.mobile} .${c.inputInner} > .b3-text-field.${c.inputHasClear} {
+${R}.${c.mobile} .${c.searchField}:has(> .${c.searchClear}:not(.fn__none)) .b3-text-field.${c.inputHasClear},
+${R}.${c.mobile} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}) {
     padding-inline-end: 30px;
 }
 ${R}.${c.mobile} > .${c.search} {
@@ -763,6 +763,7 @@ ${R} .${c.noteActions}.${c.noteActionsRow} {
     width: auto;
     flex-direction: row;
     flex-wrap: wrap;
+    justify-content: flex-end;
 }
 ${R} .${c.noteActions} .b3-button {
     width: 100%;
@@ -1062,6 +1063,16 @@ ${R} div.config-item > .config-item__main:first-child {
 ${R} .config-item .fn__size200 {
     width: var(--psp-control-width, 200px);
     max-width: 100%;
+    flex-shrink: 0;
+}
+${R} .config-item.fn__flex > .fn__size200,
+${R} .config-item.fn__flex > .${c.color},
+${R} .config-item.fn__flex > .${c.segmented},
+${R} .config-item.fn__flex > .${c.chips},
+${R} .config-item.fn__flex > .${c.wheel},
+${R} .config-item.fn__flex > .${c.tags},
+${R} .config-item.fn__flex > .${c.customSlot} {
+    margin-inline-start: auto;
 }
 ${R} .config-item .config-item__number {
     max-width: 100%;
@@ -1069,6 +1080,9 @@ ${R} .config-item .config-item__number {
 ${R} .config-item .b3-select,
 ${R} .config-item .b3-text-field {
     min-width: 0;
+}
+${R} .config-item input.b3-text-field {
+    text-overflow: ellipsis;
 }
 ${R} .config-item input.b3-text-field[type="number"] {
     font-variant-numeric: tabular-nums;
@@ -1957,12 +1971,12 @@ ${R} .${c.colorTrigger} {
     -webkit-appearance: none;
     appearance: none;
 }
-${R} .${c.dateTrigger}.${c.inputHasClear},
-${R} .${c.colorTrigger}.${c.inputHasClear} {
+${R} .${c.date}:has(> .${c.dateClear}:not(.fn__none)) > .${c.dateTrigger}.${c.inputHasClear},
+${R} .${c.color} > [data-psp-color-field]:has(> .${c.colorClear}:not(.fn__none)) > .${c.colorTrigger}.${c.inputHasClear} {
     padding-inline-end: 28px;
 }
-${R}.${c.mobile} .${c.dateTrigger}.${c.inputHasClear},
-${R}.${c.mobile} .${c.colorTrigger}.${c.inputHasClear} {
+${R}.${c.mobile} .${c.date}:has(> .${c.dateClear}:not(.fn__none)) > .${c.dateTrigger}.${c.inputHasClear},
+${R}.${c.mobile} .${c.color} > [data-psp-color-field]:has(> .${c.colorClear}:not(.fn__none)) > .${c.colorTrigger}.${c.inputHasClear} {
     padding-inline-end: 30px;
 }
 ${R} .${c.dateTrigger}:disabled,
@@ -2261,6 +2275,7 @@ ${R} .${c.customRow} > .${c.customSlot} {
     max-width: 100%;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
 }
 ${R} .${c.customBlock} > .${c.customSlot} {
     flex: 1 1 100%;
@@ -2272,10 +2287,10 @@ ${R} .config-items > .${c.customBlock}::after {
     top: 26px;
 }
 ${R} .${c.inputGroup} {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
     min-width: 0;
     box-sizing: border-box;
 }
@@ -2367,6 +2382,7 @@ ${R} .${c.inputActionBtn}[data-psp-copied="1"] {
     color: var(--b3-theme-primary);
 }
 ${R} .${c.textareaWrap} {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -2388,10 +2404,17 @@ ${R} .${c.inputGroupInvalid} .b3-text-field {
     outline-offset: -1px;
 }
 ${R} .${c.fieldError} {
+    position: absolute;
+    top: calc(100% + 2px);
+    inset-inline: 0;
+    z-index: 2;
     font-size: 12px;
-    line-height: 1.45;
+    line-height: 15px;
     color: var(--b3-theme-error, #e05252);
-    word-break: break-word;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
 }
 ${R} .${c.optionsStatus} {
     display: inline-flex;
@@ -2417,6 +2440,7 @@ ${R} .config-items > .${c.kvListRow}::after {
     top: 26px;
 }
 ${R} .${c.tags} {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -2526,10 +2550,10 @@ ${R} .${c.tagsAddBtn} svg {
     fill: currentColor;
 }
 ${R} .${c.hotkey} {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
     min-width: 0;
 }
 ${R} .${c.hotkeyTrigger} {
@@ -2599,7 +2623,8 @@ ${R} .${c.comboboxTrigger} {
     gap: 6px;
     min-height: 28px;
     height: auto;
-    padding: 4px 8px;
+    padding-block: 4px;
+    padding-inline: 8px 26px;
     margin: 0;
     text-align: start;
     cursor: pointer;
@@ -2607,14 +2632,19 @@ ${R} .${c.comboboxTrigger} {
     font-family: inherit;
     font-size: 14px;
     line-height: 20px;
+    background: var(--b3-select-background, url("data:image/svg+xml;utf8,<svg fill='rgba(95, 99, 104, .68)' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>") no-repeat right 2px center var(--b3-theme-background));
+    background-color: var(--b3-theme-background);
     -webkit-appearance: none;
     appearance: none;
 }
-${R} .${c.comboboxTrigger}.${c.inputHasClear} {
-    padding-inline-end: 8px;
+[dir="rtl"] ${R} .${c.comboboxTrigger} {
+    background-position: left 2px center;
 }
-${R} .${c.comboboxTrigger}.${c.inputHasClear} > [data-psp-combobox-display] {
-    padding-inline-end: 24px;
+${R} .${c.inputInner}:has(> .${c.comboboxClear}:not(.fn__none)) > .${c.comboboxTrigger} {
+    padding-inline-end: 48px;
+}
+${R}.${c.mobile} .${c.inputInner}:has(> .${c.comboboxClear}:not(.fn__none)) > .${c.comboboxTrigger} {
+    padding-inline-end: 50px;
 }
 ${R} .${c.comboboxTrigger}:disabled {
     opacity: .6;
@@ -2976,6 +3006,7 @@ ${R} .${c.kvListFooter} {
         flex: 1 1 100%;
         width: 100%;
         max-width: 100%;
+        margin-inline-start: 0;
         justify-content: flex-start;
         margin-top: 6px;
     }
@@ -2986,7 +3017,12 @@ ${R} .${c.kvListFooter} {
     }
     .b3-dialog__body ${R} .${c.customRow}:not(.${c.customBlock}) > .${c.customSlot} {
         width: 100%;
+        margin-inline-start: 0;
+        justify-content: flex-start;
         margin-top: 6px;
+    }
+    .b3-dialog__body ${R} .config-item:has(.${c.fieldError}:not(.fn__none)) {
+        padding-bottom: 22px;
     }
     .b3-dialog__body ${R} .config-item__main {
         flex: 1 1 100%;
@@ -3036,6 +3072,7 @@ ${R} .${c.kvListFooter} {
     .b3-dialog__body ${R} .config-item > .b3-select {
         width: 100%;
         max-width: 100%;
+        margin-inline-start: 0;
         margin-top: 6px;
     }
     .b3-dialog__body ${R} .${c.codeEditor} {

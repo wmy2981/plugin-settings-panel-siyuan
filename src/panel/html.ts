@@ -1220,8 +1220,6 @@ const EYE_OFF_SVG =
     '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2 2l12 12M6.7 6.8a1.9 1.9 0 0 0 2.5 2.5M4.4 4.8C2.6 6 1.5 8 1.5 8s2.5 4.2 6.5 4.2c1.4 0 2.6-.4 3.6-1M9.5 4a7 7 0 0 1 5 4s-.8 1.4-2.2 2.5"/></svg>';
 const COPY_SVG =
     '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></svg>';
-const CHEVRON_DOWN_SVG =
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4.2 6.2L8 10l3.8-3.8"/></svg>';
 
 export interface TextRowOptions {
     placeholder?: string;
@@ -1954,7 +1952,6 @@ export const comboboxRowHtml = (
             escapeHtml(title)
         }"${disabled ? " disabled" : ""}>
             <span class="fn__flex-1" data-psp-combobox-display="1">${triggerContent}</span>
-            <span class="${c.comboboxChevron}" aria-hidden="true">${CHEVRON_DOWN_SVG}</span>
         </button>
         ${clearBtn}
     </div>
