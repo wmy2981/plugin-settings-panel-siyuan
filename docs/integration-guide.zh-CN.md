@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 21 种控件写法
+## 4. 条目模型与 24 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 21 种控件字段示例
+### 4.2 24 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -339,7 +339,49 @@ const allFields: SettingField[] = [
         sortable: true,
         default: [{key: "Accept", value: "application/json", enabled: true}],
     },
-    // 16. 日历/时间选择（统一原生 .b3-text-field 边框样式；优先调用思源 openDatePicker 插件 API，旧版自动降级；内嵌清空叉号默认关闭）
+    // 16. 思源实体选择器（支持 notebook / 层级与检索 document / 工作空间 tag；支持单/多选 minItems/maxItems、includeClosed、notebookIds/excludeNotebooks、browseMode、maxDepth/maxListCount/searchLimit/searchDebounceMs、allowManualInput、自定义 loader/filter/resolveLabel/formatDisplay、clearable 与 validate）
+    {
+        kind: "entity",
+        key: "targetDoc",
+        title: "模板文档",
+        entityType: "document",
+        default: "",
+        browseMode: "both",
+        maxDepth: 4,
+        searchLimit: 25,
+        searchDebounceMs: 200,
+        showPath: true,
+        clearable: true,
+    },
+    // 17. 思源图标 / Emoji 选择器（扫描 ownerDocument 中 <symbol id="icon..."> 并支持独立窗口回退 + 内置分组 Unicode Emoji；支持 mode、defaultTab、symbolPrefix、symbols/excludeSymbols、自定义 emojis、行内 presets、allowCustom、confirmOnSelect、columns/previewSize/maxGridHeight、showCode/showLabelInGrid、clearable 与 validate）
+    {
+        kind: "icon",
+        key: "dockIcon",
+        title: "停靠栏图标",
+        default: "iconSparkles",
+        mode: "both",
+        presets: ["iconSparkles", "iconSettings", "🚀", "📚"],
+        allowCustom: true,
+        clearable: true,
+        columns: 8,
+        previewSize: 18,
+    },
+    // 18. 纯浏览器本地文件读取 / 导入控件（基于原生 <input type="file"> 与拖拽，零 Node/Electron API 依赖；支持 readAs: "text"|"dataURL"|"base64"|"json"|"none"、valueFormat: "content"|"object"、persist: false 动作模式、accept、multiple、maxSizeBytes/maxTotalSizeBytes/maxFiles、showPreview、copyable、downloadable、clearable、同步/异步 validate 与 onSelect）
+    {
+        kind: "file",
+        key: "brandImage",
+        title: "品牌图标",
+        default: null,
+        valueFormat: "object",
+        readAs: "dataURL",
+        accept: "image/png,image/jpeg,image/webp",
+        maxSizeBytes: 512 * 1024,
+        dragDrop: true,
+        showPreview: true,
+        clearable: true,
+        layout: "block",
+    },
+    // 19. 日历/时间选择（统一原生 .b3-text-field 边框样式；优先调用思源 openDatePicker 插件 API，旧版自动降级；内嵌清空叉号默认关闭）
     {
         kind: "date",
         key: "startDate",
@@ -348,7 +390,7 @@ const allFields: SettingField[] = [
         mode: "date",
         clearable: true,
     },
-    // 17. 颜色选择（统一原生 .b3-text-field 边框样式；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、可选内嵌 clearable 与旧版降级）
+    // 20. 颜色选择（统一原生 .b3-text-field 边框样式；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、可选内嵌 clearable 与旧版降级）
     {
         kind: "color",
         key: "accent",
@@ -357,7 +399,7 @@ const allFields: SettingField[] = [
         clearable: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 18. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
+    // 21. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -383,7 +425,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "自动暂停", description: "鼠标悬停或获得焦点时自动暂停，选择型模式不会自动切换。"},
         ],
     },
-    // 19. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
+    // 22. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",
@@ -396,7 +438,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 20. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
+    // 23. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
     {
         kind: "note",
         key: "about",
@@ -414,7 +456,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 21. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    // 24. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
     {
         kind: "custom",
         key: "accentColor",
@@ -565,6 +607,7 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 - `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗；移动端下这些方法与 `SettingsPanel.show()`（可通过 `mobile.sheet` 配置）均自动优先调用思源官方原生底部抽屉 API，并在旧版宿主不支持时自动回退至 `Dialog` / `Setting`。
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`：成对登记/撤回独立设置窗口的 toast 与弹窗原生桥接（兼容 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）。
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`：安全展示型富文本渲染及链接/图片协议校验工具。
+- `fetchSiYuanNotebooks` / `fetchSiYuanDocsByPath` / `searchSiYuanDocs` / `fetchSiYuanTags` / `resolveSiYuanDocHPath` / `scanDocumentIconSymbols` / `BUILTIN_EMOJI_GROUPS` / `readBrowserFile` / `matchesFileAccept` / `formatFileSize` / `downloadStoredFile`：纯浏览器思源实体拉取/检索、SVG 图标与 Emoji 扫描及本地文件读取/导出工具。
 
 ## 9. 常见问题排查
 

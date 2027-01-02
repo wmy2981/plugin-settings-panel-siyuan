@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [development.zh-CN.md](./development.zh-CN.md) | 本库维护者 / 贡献者 | 环境搭建、分支与提交规范、目录职责、代码约束、新增字段/配置项标准流程、测试编写、本地联调与 npm 发版全流程 |
 | [architecture.zh-CN.md](./architecture.zh-CN.md) | 维护者 / 深度定制者 | 分层架构图、面板生命周期、独立设置窗口 `ownerDocument` 隔离、多插件 CSS 作用域隔离、即改即存与回滚、搜索/折叠/移动端滑动与双存储引擎原理 |
-| [integration-guide.zh-CN.md](./integration-guide.zh-CN.md) | 思源插件开发者 | 安装、单文件/分文件/自定义存储接入、分组条目与独立顶层行、21 种控件全示例、全量配置项与热更新 API、内置设置项工厂、23 语种 i18n 与常见问题排查 |
+| [integration-guide.zh-CN.md](./integration-guide.zh-CN.md) | 思源插件开发者 | 安装、单文件/分文件/自定义存储接入、分组条目与独立顶层行、24 种控件全示例、全量配置项与热更新 API、内置设置项工厂、23 语种 i18n 与常见问题排查 |
 
 ## 推荐阅读路径
 

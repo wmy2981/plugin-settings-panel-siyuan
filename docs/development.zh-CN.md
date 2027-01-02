@@ -68,10 +68,13 @@ plugin-settings-panel-siyuan/
 │   │   ├── clipboard.ts          # 独立窗口安全剪贴板写入工具（Async API + execCommand 降级）
 │   │   ├── collapse-store.ts     # 实例级折叠状态存储与持久化
 │   │   ├── dialog.ts             # 跨独立窗口弹窗路由（Dialog / confirm / input / mobile sheet）
+│   │   ├── entity.ts             # 思源笔记本 / 文档 / 标签内核 HTTP API 与归一化工具
 │   │   ├── error.ts              # 实例级 ErrorReporter
+│   │   ├── file.ts               # 纯浏览器本地文件读取、类型/体积校验与 Blob 导出工具
 │   │   ├── frontend.ts           # 前端判别与移动端防软键盘自动聚焦
 │   │   ├── highlight.ts          # 思源宿主 window.hljs 按需加载器、语法高亮与代码块主题样式兜底
 │   │   ├── hotkey.ts             # 思源标准快捷键归一化、键盘事件转换与跨平台展示格式化
+│   │   ├── icon.ts               # ownerDocument <symbol id="icon..."> 扫描与内置分组 Emoji 词表
 │   │   ├── layer.ts              # 弹窗入场图层预热
 │   │   ├── link.ts               # 外链安全打开（先派发 open-link）
 │   │   ├── logger.ts             # 实例级分级日志器
@@ -86,7 +89,7 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # 设置面板 UI 编排与交互子模块
 │       ├── classes.ts            # 参数化类名工厂与作用域属性常量
 │       ├── css.ts                # 按插件名隔离的 CSS 生成器与 ownerDocument 注入
-│       ├── html.ts               # 思源原生风格 HTML 构造器（含转义与 21 种控件）
+│       ├── html.ts               # 思源原生风格 HTML 构造器（含转义与 24 种控件）
 │       ├── rows.ts               # 行标记、缓存分组、最后一行与 └ 引导线重算
 │       ├── layout.ts             # 桌面端宽度测量/视口轮询、独立窗口与移动端布局
 │       ├── edits.ts              # 即改即存、防抖合并、在途输入保护与失败回滚
@@ -100,6 +103,7 @@ plugin-settings-panel-siyuan/
 │       ├── code-editor.ts        # textarea 语法高亮叠层控制器（rAF、IME、ResizeObserver、独立窗口与只读代码块补绘）
 │       ├── hotkey.ts             # 快捷键录制 DOM 控制器（ownerDocument 捕获、搜索热键避让与重置）
 │       ├── combobox.ts           # 可搜索组合框下拉控制器（过滤、单/多选、自由输入与视口定位）
+│       ├── p1-pickers.ts         # P1 思源生态控件控制器（实体弹窗/标题回显、图标网格弹窗、本地文件读取/拖拽）
 │       ├── actions.ts            # 控件事件委托、kv-list 弹窗 CRUD 与 PanelActionContext 构造
 │       ├── render.ts             # 多页签/扁平化/无分类单页与分组/顶层行渲染
 │       ├── settings-panel.ts     # SettingsPanel 主编排类与热更新配置 API
@@ -111,6 +115,7 @@ plugin-settings-panel-siyuan/
     ├── core-utils.test.ts        # 版本、前端、可用性、搜索算法、23 语种与配套工具测试
     ├── rich-text.test.ts         # 展示型富文本渲染与 XSS 安全防护测试
     ├── p0-controls.test.ts       # P0 控件测试（异步选项、分组下拉、密钥、自由标签、快捷键、组合框、键值对、行内校验）
+    ├── p1-controls.test.ts       # P1 思源生态控件测试（笔记本/文档/标签实体、图标/Emoji、本地文件读取导入）
     └── settings-panel.test.ts    # 面板完整交互、隔离、独立窗口与内置预设项集成测试
 ```
 
@@ -183,7 +188,7 @@ plugin-settings-panel-siyuan/
 
 1. **纯逻辑**：版本比较、前端判别、可用性多原因排序、搜索匹配与安全高亮分段。
 2. **存储可靠性**：单文件与分文件读写、写后读回不一致回滚、并发/独占锁、导入失败快照回滚。
-3. **面板交互**：21 种控件渲染与提交、异步 `optionsProvider` 加载/回退/重试、行内校验、独立顶层行与分组主子行、防抖与关窗补写、只读禁用与提示。
+3. **面板交互**：24 种控件渲染与提交、异步 `optionsProvider` 加载/回退/重试、行内校验、独立顶层行与分组主子行、防抖与关窗补写、只读禁用与提示。
 4. **可配置性与热更新**：布局切换、搜索启停与快捷键、折叠模式与批量折叠、不可用显隐与懒读磁盘旧值、页签记忆。
 5. **边界与隔离**：Electron 独立设置窗口异步轮询与 `ownerDocument` 样式/提示路由、多插件同文档 CSS 作用域隔离。
 

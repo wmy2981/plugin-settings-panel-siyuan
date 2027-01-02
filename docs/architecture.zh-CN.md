@@ -88,8 +88,8 @@ sequenceDiagram
 
 - 每个面板实例根据 `style.classPrefix`（默认 `"siyuan-settings-panel"`）和 `style.scopeId`（默认由 `plugin.name` 归一化）生成独立 `<style id="${classPrefix}-css-${scopeId}">`。
 - 面板根元素写入 `data-psp-scope="${scopeId}"`，弹窗容器写入 `data-psp-dialog-scope="${scopeId}"`。
-- `buildPanelCss()` 生成的全部选择器均锚定在 `.${classPrefix}[data-psp-scope="${scopeId}"]`（展开时传送挂载至 `ownerDocument.body` 的组合框弹层锚定在 `.${comboboxMenu}[data-psp-scope="${scopeId}"]`），`@keyframes` 名称同样带 `${classPrefix}-${scopeId}` 前缀，保证同一文档内不同插件、甚至不同版本的本依赖样式完全隔离。
-- 全部输入类控件（`text`、`password`、`number`、`textarea`、`codeEditor`、`stepper`、`date`、`color`、`hotkey`、`combobox`、`tags`）统一复用思源原生 `.b3-text-field` 边框、背景与聚焦样式，内嵌式清空叉号默认关闭并按需开启；`combobox` 展开指示箭头复用思源原生 `--b3-select-background` 与 `<select class="b3-select">` 保持一致；动态 `kv-list` 在条目数量不变时采用就地 DOM 差量更新，完整保留思源原生 `.b3-switch` 滑动过渡动画；校验错误提示以脱离文档流方式固定展示在输入框下方，出现或消失时不会造成输入框位移。
+- `buildPanelCss()` 生成的全部选择器均锚定在 `.${classPrefix}[data-psp-scope="${scopeId}"]`（展开时传送挂载至 `ownerDocument.body` 的组合框弹层锚定在 `.${comboboxMenu}[data-psp-scope="${scopeId}"]`，实体与图标选择器弹窗锚定在 `.${pickerModal}[data-psp-modal-scope="${scopeId}"]`），`@keyframes` 名称同样带 `${classPrefix}-${scopeId}` 前缀，保证同一文档内不同插件、甚至不同版本的本依赖样式完全隔离。
+- 全部输入类控件（`text`、`password`、`number`、`textarea`、`codeEditor`、`stepper`、`date`、`color`、`hotkey`、`combobox`、`tags`、`entity`、`icon`）统一复用思源原生 `.b3-text-field` 边框、背景与聚焦样式，内嵌式清空叉号默认关闭并按需开启；`combobox` 展开指示箭头复用思源原生 `--b3-select-background` 与 `<select class="b3-select">` 保持一致；动态 `kv-list` 在条目数量不变时采用就地 DOM 差量更新，完整保留思源原生 `.b3-switch` 滑动过渡动画；校验错误提示以脱离文档流方式固定展示在输入框下方，出现或消失时不会造成输入框位移。
 - 每次 `attachDialog()` 都会比对 `<style>` 内容并在变化时重写，确保思源热重载插件时无需整页刷新即可更新 CSS。
 
 ### 3.2 布局与行结构契约
@@ -108,7 +108,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Input["控件触发 input / change"] --> Kind{控件类型}
-    Kind -- "switch / select / segmented / chips / wheel / tags / hotkey / combobox / kv-list / date / color / carousel" --> Immediate["commitControl() 立即提交"]
+    Kind -- "switch / select / segmented / chips / wheel / tags / hotkey / combobox / kv-list / entity / icon / file / date / color / carousel" --> Immediate["commitControl() 立即提交"]
     Kind -- "text / password / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 清除旧报错；无 validate 时进入 pending 防抖队列"]
     Kind -- "失焦 / change / 关面板 / 切布局 / 导出" --> Flush["commitInput() 失焦校验并提交 / flushPending()"]
     Debounce --> Flush
@@ -146,6 +146,6 @@ flowchart LR
 
 - 开启 `mobile.newTabBar` 后，移动端页签栏切换为内容自适应宽度、加宽边缘渐隐净空区并显示左右快捷滚动箭头。
 - 同时开启 `mobile.swipeToSwitch`（默认 `true`）且处于多页签非搜索态时，`PanelSwipe` 监听 `.b3-dialog__content` 触摸事件：
-  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、聚焦态或横向可滚动代码高亮编辑器（`[data-psp-code-editor]`）、组合框下拉菜单（`[data-psp-combobox-menu]`）、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
+  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、聚焦态或横向可滚动代码高亮编辑器（`[data-psp-code-editor]`）、组合框下拉菜单（`[data-psp-combobox-menu]`）、文件拖拽放置区（`[data-psp-file-dropzone]`）、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
   2. 进入双页舞台（`.__panes--swiping`）同步平推当前页与相邻页，并按两页最大高度临时撑开 `minHeight` 避免短页滑向长页被裁断；首尾边界施加橡皮筋阻尼。
   3. 依据距离比例或轻拂速度判定提交切页或回弹，完成后关闭舞台并按顶部搜索框吸顶阈值对齐滚动位置，防止搜索框跳动。

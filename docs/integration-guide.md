@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 21 Field Kinds
+## 4. Item Models & All 24 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 21 Field Kinds
+### 4.2 Examples for All 24 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -339,7 +339,49 @@ const allFields: SettingField[] = [
         sortable: true,
         default: [{key: "Accept", value: "application/json", enabled: true}],
     },
-    // 16. Date / Time picker (native .b3-text-field styling; calls native SiYuan openDatePicker API with automatic fallback on legacy versions; clearable defaults to false)
+    // 16. SiYuan entity picker (notebook / hierarchical & searchable document / workspace tag; single or multiple with minItems/maxItems, includeClosed, notebookIds/excludeNotebooks, browseMode, maxDepth/maxListCount/searchLimit/searchDebounceMs, allowManualInput, custom loader/filter/resolveLabel/formatDisplay, clearable & validate)
+    {
+        kind: "entity",
+        key: "targetDoc",
+        title: "Template Document",
+        entityType: "document",
+        default: "",
+        browseMode: "both",
+        maxDepth: 4,
+        searchLimit: 25,
+        searchDebounceMs: 200,
+        showPath: true,
+        clearable: true,
+    },
+    // 17. SiYuan Icon / Emoji picker (scans ownerDocument <symbol id="icon..."> with detached-window fallback + grouped Unicode Emojis; supports mode, defaultTab, symbolPrefix, symbols/excludeSymbols, custom emojis, inline presets, allowCustom, confirmOnSelect, columns/previewSize/maxGridHeight, showCode/showLabelInGrid, clearable & validate)
+    {
+        kind: "icon",
+        key: "dockIcon",
+        title: "Dock Icon",
+        default: "iconSparkles",
+        mode: "both",
+        presets: ["iconSparkles", "iconSettings", "🚀", "📚"],
+        allowCustom: true,
+        clearable: true,
+        columns: 8,
+        previewSize: 18,
+    },
+    // 18. Pure-browser local file reader / importer (uses native <input type="file"> & drag-and-drop without Node/Electron FS APIs; supports readAs: "text"|"dataURL"|"base64"|"json"|"none", valueFormat: "content"|"object", persist: false action mode, accept, multiple, maxSizeBytes/maxTotalSizeBytes/maxFiles, showPreview, copyable, downloadable, clearable, sync/async validate & onSelect)
+    {
+        kind: "file",
+        key: "brandImage",
+        title: "Brand Image",
+        default: null,
+        valueFormat: "object",
+        readAs: "dataURL",
+        accept: "image/png,image/jpeg,image/webp",
+        maxSizeBytes: 512 * 1024,
+        dragDrop: true,
+        showPreview: true,
+        clearable: true,
+        layout: "block",
+    },
+    // 19. Date / Time picker (native .b3-text-field styling; calls native SiYuan openDatePicker API with automatic fallback on legacy versions; clearable defaults to false)
     {
         kind: "date",
         key: "startDate",
@@ -348,7 +390,7 @@ const allFields: SettingField[] = [
         mode: "date",
         clearable: true,
     },
-    // 17. Color picker (native .b3-text-field styling; calls native SiYuan openColorPicker API with live preview, presets, opt-in clearable & legacy fallback)
+    // 20. Color picker (native .b3-text-field styling; calls native SiYuan openColorPicker API with live preview, presets, opt-in clearable & legacy fallback)
     {
         kind: "color",
         key: "accent",
@@ -357,7 +399,7 @@ const allFields: SettingField[] = [
         clearable: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 18. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
+    // 21. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
@@ -383,7 +425,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "Auto-Pause", description: "Autoplay pauses on hover/focus and never runs in selectable mode."},
         ],
     },
-    // 19. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
+    // 22. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
     {
         kind: "button",
         key: "export",
@@ -396,7 +438,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 20. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
+    // 23. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
     {
         kind: "note",
         key: "about",
@@ -414,7 +456,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 21. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    // 24. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
     {
         kind: "custom",
         key: "accentColor",
@@ -565,6 +607,7 @@ Beyond the panel itself, this package exports host helpers commonly used in acti
 - `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`: Opens SiYuan modals inside the target dialog/document's window. On mobile, all of these (as well as `SettingsPanel.show()`, controlled via `mobile.sheet`) automatically prefer SiYuan's official mobile bottom sheet API (`openMobileSheetDialog`, `openInputDialog({mobileSheet: true})`, `confirm({mobileSheet: true})`) and fall back to `Dialog` / `Setting` on older SiYuan hosts.
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`: Registers/unregisters both toast and modal bridges for independent settings windows (backward-compatible with `registerWindowShowMessage()` / `unregisterWindowShowMessage()`).
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`: Safe display rich-text rendering and URL/image protocol validation helpers.
+- `fetchSiYuanNotebooks` / `fetchSiYuanDocsByPath` / `searchSiYuanDocs` / `fetchSiYuanTags` / `resolveSiYuanDocHPath` / `scanDocumentIconSymbols` / `BUILTIN_EMOJI_GROUPS` / `readBrowserFile` / `matchesFileAccept` / `formatFileSize` / `downloadStoredFile`: Pure-browser helpers for SiYuan entity querying, SVG symbol / Emoji scanning, and local file reading/exporting.
 
 ## 9. Troubleshooting
 
