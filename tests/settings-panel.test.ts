@@ -1845,6 +1845,8 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain("[data-psp-color-field]");
         expect(css).toMatch(/\.siyuan-settings-panel--mobile\s*>\s*\.layout-tab-bar\s*\{[^}]*z-index:\s*20;/);
         expect(css).toMatch(/\.siyuan-settings-panel--mobile\s*>\s*\.siyuan-settings-panel__views\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*0;[^}]*isolation:\s*isolate;/);
+        expect(css).toMatch(/color-preset\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;[^}]*border-radius:\s*var\(--b3-border-radius,\s*6px\);/);
+        expect(css).toMatch(/carousel-nav\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;[^}]*border-radius:\s*var\(--b3-border-radius,\s*6px\);/);
 
         panel.dispose();
     });

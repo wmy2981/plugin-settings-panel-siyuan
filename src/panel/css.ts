@@ -1388,7 +1388,7 @@ ${R} .${c.segmentedThumb} {
     z-index: 0;
     pointer-events: none;
     box-sizing: border-box;
-    border-radius: max(2px, calc(var(--b3-border-radius, 6px) - 2px));
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: var(--b3-theme-surface-light);
     box-shadow: 0 0 0 1px var(--b3-border-color) inset;
     opacity: 0;
@@ -1414,7 +1414,7 @@ ${R} .${c.segmentedItem} {
     margin: 0;
     padding: 0 12px;
     border: 0;
-    border-radius: max(2px, calc(var(--b3-border-radius, 6px) - 2px));
+    border-radius: var(--b3-border-radius-s, 4px);
     background-color: transparent;
     color: var(--b3-theme-on-surface);
     font-family: inherit;
@@ -2072,22 +2072,24 @@ ${R} .${c.colorPresets} {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px;
 }
 ${R} .${c.colorPreset} {
-    width: 20px;
-    height: 20px;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
     padding: 0;
     margin: 0;
     border: 1px solid var(--b3-border-color);
-    border-radius: 50%;
+    border-radius: var(--b3-border-radius, 6px);
     cursor: pointer;
     box-sizing: border-box;
-    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
     ${R} .${c.colorPreset}:hover:not(:disabled) {
-        transform: scale(1.1);
+        transform: scale(1.06);
     }
 }
 ${R} .${c.colorPreset}:focus-visible {
@@ -2095,6 +2097,7 @@ ${R} .${c.colorPreset}:focus-visible {
     outline-offset: 1px;
 }
 ${R} .${c.colorPresetActive} {
+    border-color: var(--b3-theme-primary);
     box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 3.5px var(--b3-theme-primary);
 }
 ${R} .${c.colorPreset}:disabled {
@@ -2283,15 +2286,16 @@ ${R} .${c.carouselNav} {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     margin: 0;
     border: 1px solid var(--b3-border-color);
-    border-radius: var(--b3-border-radius-s, 4px);
+    border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-surface);
     color: var(--b3-theme-on-surface);
     cursor: pointer;
+    box-sizing: border-box;
     transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
@@ -2382,12 +2386,12 @@ ${P} .${c.inputActionBtn} {
     align-items: center;
     justify-content: center;
     overflow-anchor: none;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     margin: 0;
     border: 0;
-    border-radius: var(--b3-border-radius-s, 4px);
+    border-radius: var(--b3-border-radius, 6px);
     background: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
@@ -2461,6 +2465,7 @@ ${R} .${c.textareaToolbar} {
 ${R} .${c.textareaToolbar} > .${c.inputActionBtn} {
     width: 20px;
     height: 20px;
+    border-radius: var(--b3-border-radius-s, 4px);
 }
 ${R} .${c.textareaToolbar} > .${c.inputActionBtn} svg {
     width: 12px;
@@ -2501,10 +2506,13 @@ ${R} .${c.optionsStatus} {
     color: var(--b3-theme-on-surface-light);
 }
 ${R} .${c.optionsRetry} {
-    padding: 2px 8px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 10px;
     font-size: 12px;
     line-height: 18px;
-    min-height: 22px;
+    border-radius: var(--b3-border-radius, 6px);
+    box-sizing: border-box;
 }
 ${R} .${c.tagsBlock} {
     display: block;
@@ -2548,13 +2556,15 @@ ${R} .${c.tagItem} {
     gap: 4px;
     margin: 0;
     padding: 2px 8px;
+    min-height: 26px;
     max-width: 100%;
-    border-radius: var(--b3-border-radius-s, 4px);
+    border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-surface);
     border: 1px solid var(--b3-border-color);
     color: var(--b3-theme-on-background);
     font-size: 12px;
     line-height: 18px;
+    box-sizing: border-box;
 }
 ${R} .${c.tagLabel} {
     min-width: 0;
@@ -2572,7 +2582,7 @@ ${R} .${c.comboboxTagRemove} {
     padding: 0;
     margin: 0 -2px 0 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--b3-border-radius-s, 4px);
     background: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
@@ -2941,10 +2951,13 @@ ${P} .${c.optionsStatus} {
 }
 ${M} .${c.optionsRetry},
 ${P} .${c.optionsRetry} {
-    padding: 2px 8px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 10px;
     font-size: 12px;
     line-height: 18px;
-    min-height: 22px;
+    border-radius: var(--b3-border-radius, 6px);
+    box-sizing: border-box;
 }
 ${R} .${c.kvListRow} {
     display: block;
@@ -3101,9 +3114,10 @@ ${R} .${c.entityTag} {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    min-height: 26px;
     max-width: 100%;
     padding: 2px 8px;
-    border-radius: var(--b3-border-radius-s, 4px);
+    border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-surface);
     border: 1px solid var(--b3-border-color);
     font-size: 12px;
@@ -3120,7 +3134,7 @@ ${R} .${c.entityTagRemove} {
     padding: 0;
     margin: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--b3-border-radius-s, 4px);
     background: transparent;
     color: var(--b3-theme-on-surface-light);
     cursor: pointer;
@@ -3449,15 +3463,16 @@ ${P} .${c.pickerModal} > *:not(.${c.pickerBody}):not(.${c.fieldError}) {
 ${P} .${c.pickerTabs} {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 3px;
+    gap: 2px;
+    padding: 2px;
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-surface);
     border: 1px solid var(--b3-border-color);
 }
 ${P} .${c.pickerTab} {
     flex: 1 1 0;
-    padding: 4px 10px;
+    min-height: 24px;
+    padding: 2px 10px;
     border: 0;
     border-radius: var(--b3-border-radius-s, 4px);
     background: transparent;
