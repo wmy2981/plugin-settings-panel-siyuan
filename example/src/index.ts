@@ -567,6 +567,121 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                 ],
             }),
 
+            // 5.5. P1 SiYuan ecosystem controls (entity: notebook/document/tag, icon/emoji, local file)
+            defineGroupItem({
+                id: "p1-ecosystem",
+                category: "pickers",
+                title: "groupP1Title",
+                description: "groupP1Desc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "entity",
+                        key: "archiveNotebook",
+                        title: "fieldEntityNotebook",
+                        description: "fieldEntityNotebookDesc",
+                        entityType: "notebook",
+                        default: "",
+                        includeClosed: true,
+                        showIcon: true,
+                        showId: true,
+                        showRefresh: true,
+                        clearable: true,
+                    },
+                    {
+                        kind: "entity",
+                        key: "templateDoc",
+                        title: "fieldEntityDocument",
+                        description: "fieldEntityDocumentDesc",
+                        entityType: "document",
+                        default: "",
+                        browseMode: "both",
+                        maxDepth: 4,
+                        maxListCount: 64,
+                        searchLimit: 25,
+                        searchDebounceMs: 200,
+                        showPath: true,
+                        clearable: true,
+                    },
+                    {
+                        kind: "entity",
+                        key: "filterTags",
+                        title: "fieldEntityTags",
+                        description: "fieldEntityTagsDesc",
+                        entityType: "tag",
+                        default: [],
+                        multiple: true,
+                        maxItems: 5,
+                        showTagCount: true,
+                        allowManualInput: true,
+                        clearable: true,
+                    },
+                    {
+                        kind: "icon",
+                        key: "badgeIcon",
+                        title: "fieldIconPicker",
+                        description: "fieldIconPickerDesc",
+                        default: "iconSparkles",
+                        mode: "both",
+                        presets: ["iconSparkles", "iconSettings", "🚀", "📚", "✨"],
+                        allowCustom: true,
+                        clearable: true,
+                        columns: 8,
+                        previewSize: 18,
+                    },
+                    {
+                        kind: "file",
+                        key: "styleFile",
+                        title: "fieldFileText",
+                        description: "fieldFileTextDesc",
+                        default: "",
+                        accept: ".css,.txt,text/css",
+                        readAs: "text",
+                        maxSizeBytes: 65536,
+                        copyable: true,
+                        downloadable: true,
+                        clearable: true,
+                    },
+                    {
+                        kind: "file",
+                        key: "brandImage",
+                        title: "fieldFileImage",
+                        description: "fieldFileImageDesc",
+                        default: null,
+                        valueFormat: "object",
+                        readAs: "dataURL",
+                        accept: "image/png,image/jpeg,image/webp,image/gif",
+                        maxSizeBytes: 512 * 1024,
+                        dragDrop: true,
+                        showPreview: true,
+                        clearable: true,
+                        layout: "block",
+                    },
+                    {
+                        kind: "file",
+                        key: "importConfigFile",
+                        title: "fieldFileImportJson",
+                        description: "fieldFileImportJsonDesc",
+                        persist: false,
+                        readAs: "json",
+                        accept: ".json,application/json",
+                        buttonLabel: "btnImportLabel",
+                        onSelect: async (files, ctx) => {
+                            const first = files[0];
+                            if (!first || !first.content || typeof first.content !== "object" || Array.isArray(first.content)) {
+                                ctx.showMessage(ctx.i18n("msgInvalidJson"), 4000, "error");
+                                return;
+                            }
+                            const result = await ctx.importConfigs(first.content as Record<string, unknown>);
+                            ctx.showMessage(this.t("msgImported", {
+                                applied: result.applied.length,
+                                skipped: result.skipped.length,
+                            }));
+                        },
+                    },
+                ],
+            }),
+
             // 5. Carousel (selectable + display autoplay)
             defineGroupItem({
                 id: "carousel-group",
