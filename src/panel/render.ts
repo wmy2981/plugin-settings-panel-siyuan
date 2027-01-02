@@ -13,7 +13,7 @@ import {
     isMacPlatform,
     normalizeHotkey,
 } from "../core/hotkey";
-import {normalizeIconValue} from "../core/icon";
+import {normalizeIconValue, resolveIconDisplayLabel} from "../core/icon";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
@@ -1323,6 +1323,12 @@ export class PanelRender {
             }
             case "icon": {
                 const val = normalizeIconValue(config[field.key], field).value;
+                const displayLabel = val ?
+                    resolveIconDisplayLabel(val, {
+                        symbolPrefix: field.symbolPrefix,
+                        doc: this.host.root?.ownerDocument,
+                    }) :
+                    undefined;
                 return iconRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -1336,6 +1342,7 @@ export class PanelRender {
                         clearable: field.clearable === true,
                         showCode: field.showCode !== false,
                         symbolPrefix: field.symbolPrefix,
+                        displayLabel,
                         presets: field.presets,
                         showPresetsInline: field.showPresetsInline,
                         description: field.description ? this.host.t(field.description) : "",

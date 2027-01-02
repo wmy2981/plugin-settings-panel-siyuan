@@ -31,12 +31,15 @@ import {
     type FileField,
 } from "../core/file";
 import {
+    isCustomEmojiImagePath,
     isSiYuanIconSymbol,
     normalizeIconValue,
-    resolveEmojiOptions,
+    resolveEmojiCatalog,
     resolveIconColumns,
+    resolveIconDisplayLabel,
     resolveIconPreviewSize,
     scanDocumentIconSymbols,
+    validateIconInput,
 } from "../core/icon";
 import type {MobileSheetDialogOptions} from "../core/window-bridge";
 import type {
@@ -998,8 +1001,19 @@ ${footerHtml}`;
         const code = wrap.querySelector<HTMLElement>("[data-psp-icon-code]");
         if (code) {
             const ph = field.placeholder ? this.host.t(field.placeholder) : this.host.t("panel.icon.placeholder");
-            code.textContent = isEmpty ? ph : clean;
+            const label = isEmpty ?
+                ph :
+                resolveIconDisplayLabel(clean, {
+                    symbolPrefix: prefix,
+                    doc: wrap.ownerDocument,
+                });
+            code.textContent = label;
             code.classList.toggle(c.datePlaceholder, isEmpty);
+            if (!isEmpty && isSiYuanIconSymbol(clean, prefix)) {
+                code.dataset.pspIconSymbol = "1";
+            } else {
+                delete code.dataset.pspIconSymbol;
+            }
         }
         const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-icon-clear]");
         if (clearBtn) {
@@ -1087,12 +1101,17 @@ ${footerHtml}`;
                 excludeSymbols: field.excludeSymbols,
                 fallbackMainDocument: field.fallbackMainDocument,
             });
-        const emojis: IconEmojiOption[] = mode === "siyuan" ?
-            [] :
-            resolveEmojiOptions({
+        const emojiCatalog = mode === "siyuan" ?
+            {options: [] as IconEmojiOption[], groupLabels: {} as Record<string, string>, fromHost: false} :
+            resolveEmojiCatalog({
                 emojis: field.emojis,
                 replaceBuiltinEmojis: field.replaceBuiltinEmojis,
+                doc: ownerDoc,
             });
+        const emojis: IconEmojiOption[] = emojiCatalog.options;
+        const customEmojiPaths = new Set<string>(
+            emojis.filter((entry) => isCustomEmojiImagePath(entry.value)).map((entry) => entry.value),
+        );
 
         let activeTab: "siyuan" | "emoji";
         if (mode === "siyuan") {
@@ -1106,6 +1125,18 @@ ${footerHtml}`;
         } else {
             activeTab = "siyuan";
         }
+
+        const formatPreviewLabel = (val: string): string => {
+            const clean = val.trim();
+            if (!clean) {
+                return field.placeholder ? this.host.t(field.placeholder) : this.host.t("panel.icon.placeholder");
+            }
+            return resolveIconDisplayLabel(clean, {
+                symbolPrefix: prefix,
+                emojis,
+                doc: ownerDoc,
+            });
+        };
 
         const title = field.pickerTitle ? this.host.t(field.pickerTitle) : this.host.t(field.title);
         const searchPh = field.searchPlaceholder ?
@@ -1170,9 +1201,9 @@ ${footerHtml}`;
         const content = `<div class="b3-dialog__content ${c.pickerModal}" style="display:flex;flex-direction:column;gap:8px;padding-bottom:18px;position:relative;">
     <div class="${c.pickerPreviewBar}" data-psp-ip-preview-bar="1">
         <span class="${c.pickerPreviewGlyph}" data-psp-ip-preview-glyph="1">${iconGlyphHtml(draft, prefix)}</span>
-        <span class="${c.pickerPreviewText}" data-psp-ip-preview-text="1">${
-            escapeHtml(draft || (field.placeholder ? this.host.t(field.placeholder) : this.host.t("panel.icon.placeholder")))
-        }</span>
+        <span class="${c.pickerPreviewText}" data-psp-ip-preview-text="1"${
+            draft && isSiYuanIconSymbol(draft, prefix) ? ' data-psp-icon-symbol="1"' : ""
+        }>${escapeHtml(formatPreviewLabel(draft))}</span>
     </div>
     ${modalPresets}
     ${tabsHtml}
@@ -1220,8 +1251,12 @@ ${footerHtml}`;
                 previewGlyph.innerHTML = iconGlyphHtml(draft, prefix);
             }
             if (previewText) {
-                previewText.textContent = draft ||
-                    (field.placeholder ? this.host.t(field.placeholder) : this.host.t("panel.icon.placeholder"));
+                previewText.textContent = formatPreviewLabel(draft);
+                if (draft && isSiYuanIconSymbol(draft, prefix)) {
+                    previewText.dataset.pspIconSymbol = "1";
+                } else {
+                    delete previewText.dataset.pspIconSymbol;
+                }
             }
             if (customInput && customInput.value !== draft) {
                 customInput.value = draft;
@@ -1292,20 +1327,20 @@ ${footerHtml}`;
                 return;
             }
 
+            const renderEmojiTile = (entry: IconEmojiOption): string => {
+                const active = entry.value === draft;
+                const label = entry.label || resolveIconDisplayLabel(entry.value, {symbolPrefix: prefix, emojis, doc: ownerDoc});
+                return `<button class="${c.iconTile}${active ? ` ${c.iconTileActive}` : ""}" type="button" data-psp-ip-pick="${
+                    escapeHtml(entry.value)
+                }" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" aria-pressed="${
+                    active ? "true" : "false"
+                }"><span class="${c.iconTileGlyph}">${iconGlyphHtml(entry.value, prefix)}</span>${
+                    showLabelInGrid ? `<span class="${c.iconTileLabel}">${escapeHtml(label)}</span>` : ""
+                }</button>`;
+            };
+
             if (query) {
-                bodyEl.innerHTML = `<div class="${c.iconGrid}">${
-                    matched.map((entry) => {
-                        const active = entry.value === draft;
-                        const label = entry.label || entry.value;
-                        return `<button class="${c.iconTile}${active ? ` ${c.iconTileActive}` : ""}" type="button" data-psp-ip-pick="${
-                            escapeHtml(entry.value)
-                        }" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" aria-pressed="${
-                            active ? "true" : "false"
-                        }"><span class="${c.iconTileGlyph}">${escapeHtml(entry.value)}</span>${
-                            showLabelInGrid ? `<span class="${c.iconTileLabel}">${escapeHtml(label)}</span>` : ""
-                        }</button>`;
-                    }).join("")
-                }</div>`;
+                bodyEl.innerHTML = `<div class="${c.iconGrid}">${matched.map(renderEmojiTile).join("")}</div>`;
                 return;
             }
 
@@ -1318,21 +1353,12 @@ ${footerHtml}`;
             }
             const blocks: string[] = [];
             for (const [groupId, list] of grouped.entries()) {
+                const hostGroupTitle = emojiCatalog.groupLabels[groupId];
                 const groupTitleKey = EMOJI_GROUP_I18N[groupId];
-                const groupTitle = groupTitleKey ? this.host.t(groupTitleKey) : groupId;
+                const groupTitle = hostGroupTitle || (groupTitleKey ? this.host.t(groupTitleKey) : groupId);
                 blocks.push(
                     `<div class="${c.iconGroupTitle}">${escapeHtml(groupTitle)}</div><div class="${c.iconGrid}">${
-                        list.map((entry) => {
-                            const active = entry.value === draft;
-                            const label = entry.label || entry.value;
-                            return `<button class="${c.iconTile}${active ? ` ${c.iconTileActive}` : ""}" type="button" data-psp-ip-pick="${
-                                escapeHtml(entry.value)
-                            }" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" aria-pressed="${
-                                active ? "true" : "false"
-                            }"><span class="${c.iconTileGlyph}">${escapeHtml(entry.value)}</span>${
-                                showLabelInGrid ? `<span class="${c.iconTileLabel}">${escapeHtml(label)}</span>` : ""
-                            }</button>`;
-                        }).join("")
+                        list.map(renderEmojiTile).join("")
                     }</div>`,
                 );
             }
@@ -1379,21 +1405,39 @@ ${footerHtml}`;
         });
 
         const applyCustom = (): void => {
-            const val = (customInput?.value ?? "").trim();
-            if (!val) {
+            const raw = customInput?.value ?? "";
+            const check = validateIconInput(raw, {
+                mode,
+                symbolPrefix: prefix,
+                customEmojiPaths,
+            });
+            if (!check.valid) {
+                if (check.reason === "empty") {
+                    showError("");
+                    return;
+                }
+                const errKey = check.reason === "multipleEmojis" ?
+                    "panel.icon.multipleEmojis" :
+                    check.reason === "invalidSymbol" ?
+                        "panel.icon.invalidSymbol" :
+                        check.reason === "invalidEmoji" ?
+                            "panel.icon.invalidEmoji" :
+                            "panel.icon.invalidInput";
+                showError(this.host.t(errKey));
                 return;
             }
-            draft = val;
+            draft = check.value;
             showError("");
             syncPreview();
             if (!confirmOnSelect) {
-                commitIcon(val);
+                commitIcon(check.value);
             } else {
                 syncActiveTiles();
             }
         };
 
         searchInput?.addEventListener("input", renderGrid);
+        customInput?.addEventListener("input", () => showError(""));
         customApplyBtn?.addEventListener("click", applyCustom);
         customInput?.addEventListener("keydown", (event) => {
             if (event.key === "Enter" && !event.isComposing) {

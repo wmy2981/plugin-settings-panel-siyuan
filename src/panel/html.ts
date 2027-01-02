@@ -12,7 +12,11 @@ import {
     highlightCodeHtml,
     type NormalizedTextareaHighlight,
 } from "../core/highlight";
-import {isSiYuanIconSymbol} from "../core/icon";
+import {
+    isCustomEmojiImagePath,
+    isSiYuanIconSymbol,
+    resolveIconDisplayLabel,
+} from "../core/icon";
 import {
     escapeHtml,
     isSafeImageSrc,
@@ -2283,6 +2287,9 @@ export const iconGlyphHtml = (value: string, symbolPrefix = "icon"): string => {
     if (isSiYuanIconSymbol(clean, symbolPrefix)) {
         return `<svg aria-hidden="true"><use xlink:href="#${escapeHtml(clean)}"></use></svg>`;
     }
+    if (isCustomEmojiImagePath(clean)) {
+        return `<img src="/emojis/${escapeHtml(clean)}" alt="" loading="lazy"/>`;
+    }
     return `<span aria-hidden="true">${escapeHtml(clean)}</span>`;
 };
 
@@ -2292,6 +2299,7 @@ export interface IconControlOptions {
     clearable?: boolean;
     showCode?: boolean;
     symbolPrefix?: string;
+    displayLabel?: string;
     presets?: readonly string[];
     showPresetsInline?: boolean;
     disabled?: boolean;
@@ -2339,10 +2347,14 @@ export const iconRowHtml = (
     const previewHtml = `<span class="${c.iconPreview}${isEmpty ? ` ${c.iconPreviewEmpty}` : ""}" data-psp-icon-preview="${escapedKey}">${
         isEmpty ? "" : iconGlyphHtml(clean, prefix)
     }</span>`;
+    const displayLabel = isEmpty ?
+        options.placeholder :
+        (options.displayLabel ?? resolveIconDisplayLabel(clean, {symbolPrefix: prefix}));
+    const isSymbol = !isEmpty && isSiYuanIconSymbol(clean, prefix);
     const codeHtml = showCode ?
-        `<span class="${c.iconCode}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-icon-code="${escapedKey}">${
-            escapeHtml(isEmpty ? options.placeholder : clean)
-        }</span>` :
+        `<span class="${c.iconCode}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-icon-code="${escapedKey}"${
+            isSymbol ? ' data-psp-icon-symbol="1"' : ""
+        }>${escapeHtml(displayLabel)}</span>` :
         "";
     return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.iconRow}${
         extraClass(options.className)

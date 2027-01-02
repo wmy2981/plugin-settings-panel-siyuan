@@ -3131,6 +3131,12 @@ ${R} .${c.iconPreview} svg {
     height: 16px;
     fill: currentColor;
 }
+${R} .${c.iconPreview} img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    display: block;
+}
 ${R} .${c.iconPreviewEmpty} {
     border: 1px dashed var(--b3-border-color);
     border-radius: var(--b3-border-radius-s, 4px);
@@ -3142,9 +3148,12 @@ ${R} .${c.iconCode} {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-family: inherit;
     font-size: 12px;
     line-height: 20px;
+}
+${R} .${c.iconCode}[data-psp-icon-symbol="1"] {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 ${R} .${c.iconPresets},
 ${P} .${c.iconPresets} {
@@ -3177,6 +3186,13 @@ ${P} .${c.iconPreset} svg {
     width: 14px;
     height: 14px;
     fill: currentColor;
+}
+${R} .${c.iconPreset} img,
+${P} .${c.iconPreset} img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    display: block;
 }
 ${R} .${c.iconPresetActive},
 ${P} .${c.iconPresetActive} {
@@ -3528,13 +3544,22 @@ ${P} .${c.pickerPreviewGlyph} svg {
     height: 18px;
     fill: currentColor;
 }
+${P} .${c.pickerPreviewGlyph} img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    display: block;
+}
 ${P} .${c.pickerPreviewText} {
-    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-family: inherit;
     font-size: 12px;
     color: var(--b3-theme-on-background);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+${P} .${c.pickerPreviewText}[data-psp-icon-symbol="1"] {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 ${P} .${c.iconGroupTitle} {
     font-size: 11px;
@@ -3585,6 +3610,12 @@ ${P} .${c.iconTileGlyph} svg {
     width: var(--psp-icon-size, 18px);
     height: var(--psp-icon-size, 18px);
     fill: currentColor;
+}
+${P} .${c.iconTileGlyph} img {
+    width: var(--psp-icon-size, 18px);
+    height: var(--psp-icon-size, 18px);
+    object-fit: contain;
+    display: block;
 }
 ${P} .${c.iconTileLabel} {
     font-size: 10px;

@@ -465,7 +465,7 @@ describe("Issue #2 P1 panel controls", () => {
                     columns: 6,
                     previewSize: 20,
                     showLabelInGrid: true,
-                    validate: (val) => (val === "forbidden" ? "Blocked icon" : null),
+                    validate: (val) => (val === "iconForbidden" ? "Blocked icon" : null),
                 },
             }),
         ];
@@ -475,11 +475,14 @@ describe("Issue #2 P1 panel controls", () => {
         panel.show();
         await flushMicrotasks();
 
-        // Click inline preset
+        // Click inline preset & verify non-duplicate display (label instead of repeating 🚀)
         const rocketPreset = panel.root!.querySelector<HTMLButtonElement>('[data-psp-icon-preset="🚀"]')!;
         rocketPreset.click();
         await flushMicrotasks();
         expect(store.get("dockIcon").icon).toBe("🚀");
+        const iconCodeEl = panel.root!.querySelector<HTMLElement>('[data-psp-icon-code="dockIcon::icon"]')!;
+        expect(iconCodeEl.textContent).toBe("rocket");
+        expect(iconCodeEl.textContent).not.toBe("🚀");
 
         // Open icon modal (auto-selects emoji tab because current value is emoji!)
         panel.root!.querySelector<HTMLButtonElement>('[data-psp-icon-trigger="dockIcon::icon"]')!.click();
@@ -487,6 +490,7 @@ describe("Issue #2 P1 panel controls", () => {
         const modal = document.querySelector<HTMLElement>("[data-psp-icon-modal]")!;
         expect(modal).not.toBeNull();
         expect(modal.querySelector('[data-psp-ip-tab="emoji"]')?.getAttribute("aria-selected")).toBe("true");
+        expect(modal.querySelector<HTMLElement>("[data-psp-ip-preview-text]")!.textContent).toBe("rocket");
         const body = modal.querySelector<HTMLElement>("[data-psp-ip-body]")!;
         expect(body.style.getPropertyValue("--psp-icon-cols")).toBe("6");
         expect(body.style.getPropertyValue("--psp-icon-size")).toBe("20px");
@@ -500,12 +504,25 @@ describe("Issue #2 P1 panel controls", () => {
         expect(tiles.length).toBe(1);
         expect(tiles[0].dataset.pspIpPick).toBe("iconSettings");
 
-        // Try blocked custom value -> validation error prevents close
+        // Reject arbitrary plain text and multiple emojis in custom input
         const customInput = modal.querySelector<HTMLInputElement>("[data-psp-ip-custom-input]")!;
-        customInput.value = "forbidden";
-        modal.querySelector<HTMLButtonElement>("[data-psp-ip-custom-apply]")!.click();
+        const customApply = modal.querySelector<HTMLButtonElement>("[data-psp-ip-custom-apply]")!;
+        const errEl = modal.querySelector<HTMLElement>("[data-psp-ip-error]")!;
+        customInput.value = "plain-text";
+        customApply.click();
+        expect(errEl.classList.contains("fn__none")).toBe(false);
+        expect(errEl.textContent).toContain("single emoji");
+
+        customInput.value = "🚀🔥";
+        customApply.click();
+        expect(errEl.classList.contains("fn__none")).toBe(false);
+        expect(errEl.textContent).toContain("Only one emoji");
+
+        // Try blocked valid symbol -> field.validate error prevents close
+        customInput.value = "iconForbidden";
+        customApply.click();
         modal.querySelector<HTMLButtonElement>("[data-psp-ip-confirm]")!.click();
-        expect(modal.querySelector<HTMLElement>("[data-psp-ip-error]")!.textContent).toBe("Blocked icon");
+        expect(errEl.textContent).toBe("Blocked icon");
 
         // Pick valid iconSettings & confirm
         tiles[0].click();
@@ -520,6 +537,76 @@ describe("Issue #2 P1 panel controls", () => {
         expect(store.get("dockIcon").icon).toBe("");
 
         panel.dispose();
+    });
+
+    it("loads full SiYuan host window.siyuan.emojis (including custom images and localized labels)", async () => {
+        const win = window as unknown as {siyuan?: Record<string, unknown>;};
+        const prevSiyuan = win.siyuan;
+        win.siyuan = {
+            ...(prevSiyuan ?? {}),
+            config: {lang: "zh_CN"},
+            emojis: [
+                {
+                    id: "custom",
+                    title: "Custom",
+                    title_zh_cn: "自定义表情",
+                    items: [
+                        {unicode: "cat.png", description: "cat", description_zh_cn: "小猫", keywords: "cat meow"},
+                    ],
+                },
+                {
+                    id: "people",
+                    title: "Smileys & Emotion",
+                    title_zh_cn: "表情与情感",
+                    items: [
+                        {unicode: "1f600", description: "grinning face", description_zh_cn: "笑脸", keywords: "smile happy"},
+                        {unicode: "1f680", description: "rocket", description_zh_cn: "火箭", keywords: "rocket ship"},
+                    ],
+                },
+            ],
+        };
+        try {
+            const {plugin: rawPlugin} = createMemoryPlugin();
+            const plugin = rawPlugin as unknown as SiYuanPlugin;
+            const items = [
+                defineFieldItem({
+                    id: "hostEmoji",
+                    field: {
+                        kind: "icon",
+                        key: "icon",
+                        title: "Host Emoji",
+                        default: "🚀",
+                        mode: "emoji",
+                    },
+                }),
+            ];
+            const store = new SingleFileConfigStore(plugin);
+            await store.load(items);
+            const panel = new SettingsPanel({plugin, store, items, i18n: {locale: "zh-CN"}});
+            panel.show();
+            await flushMicrotasks();
+
+            // Trigger displays localized Chinese label "火箭" instead of duplicate "🚀"
+            expect(panel.root!.querySelector<HTMLElement>('[data-psp-icon-code="hostEmoji::icon"]')!.textContent).toBe("火箭");
+
+            panel.root!.querySelector<HTMLButtonElement>('[data-psp-icon-trigger="hostEmoji::icon"]')!.click();
+            await flushMicrotasks();
+            const modal = document.querySelector<HTMLElement>("[data-psp-icon-modal]")!;
+            expect(modal.textContent).toContain("自定义表情");
+            expect(modal.textContent).toContain("表情与情感");
+            expect(modal.querySelector<HTMLImageElement>('img[src="/emojis/cat.png"]')).not.toBeNull();
+            expect(modal.querySelector<HTMLButtonElement>('[data-psp-ip-pick="😀"]')).not.toBeNull();
+
+            // Selecting custom image emoji saves "cat.png" and renders <img>
+            modal.querySelector<HTMLButtonElement>('[data-psp-ip-pick="cat.png"]')!.click();
+            await flushMicrotasks();
+            expect(store.get("hostEmoji").icon).toBe("cat.png");
+            expect(panel.root!.querySelector<HTMLImageElement>('[data-psp-icon-preview="hostEmoji::icon"] img[src="/emojis/cat.png"]')).not.toBeNull();
+
+            panel.dispose();
+        } finally {
+            win.siyuan = prevSiyuan;
+        }
     });
 
     it("renders file controls for text/object/multi/action modes, drag-drop, accept/size/json validation, copy, download, and clear", async () => {
