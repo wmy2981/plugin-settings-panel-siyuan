@@ -108,7 +108,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Input["Control fires input / change"] --> Kind{Control Kind}
-    Kind -- "switch / select / segmented / chips / wheel / tags / hotkey / combobox / kv-list / entity / icon / file / date / color / carousel" --> Immediate["commitControl() commits immediately"]
+    Kind -- "switch / select / radio / range / segmented / chips / wheel / tags / hotkey / combobox / kv-list / entity / icon / file / date / color / carousel" --> Immediate["commitControl() commits immediately"]
     Kind -- "text / password / number / textarea / slider / stepper typing" --> Debounce["typeInput() clears stale error; queues debounced write when no validate"]
     Kind -- "blur / change / close / relayout / export" --> Flush["commitInput() validates on blur + commits / flushPending()"]
     Debounce --> Flush
@@ -146,6 +146,6 @@ Key Edge Protections:
 
 - Enabling `mobile.newTabBar` switches the mobile tab bar to content-sized tabs, wider edge-fade clearances, and left/right quick-scroll arrow buttons.
 - When `mobile.swipeToSwitch` is also enabled (default `true`) in tabs mode outside search, `PanelSwipe` listens to touch events on `.b3-dialog__content`:
-  1. Locks horizontal vs. vertical direction by displacement and slope, yielding naturally to vertical scrolling, focused text inputs, focused or horizontally scrollable code editors (`[data-psp-code-editor]`), open combobox menus (`[data-psp-combobox-menu]`), file dropzones (`[data-psp-file-dropzone]`), carousels (`[data-psp-carousel]`), and horizontally scrollable child containers.
+  1. Locks horizontal vs. vertical direction by displacement and slope, yielding naturally to vertical scrolling, focused text inputs, focused or horizontally scrollable code editors (`[data-psp-code-editor]`), open combobox menus (`[data-psp-combobox-menu]`), file dropzones (`[data-psp-file-dropzone]`), range sliders (`[data-psp-range-wrap]`), color alpha sliders (`[data-psp-color-alpha-wrap]`), carousels (`[data-psp-carousel]`), and horizontally scrollable child containers.
   2. Enters a dual-pane stage (`.__panes--swiping`) translating the current and adjacent panes in lockstep, temporarily setting `minHeight` to the taller pane so shorter panes do not clip mid-swipe, with rubber-band damping at the first/last tabs.
   3. Commits a tab switch or springs back based on distance ratio or flick velocity, then tears down the stage and aligns scroll position against the sticky search bar threshold to avoid jumpiness.

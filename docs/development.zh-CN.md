@@ -67,6 +67,7 @@ plugin-settings-panel-siyuan/
 │   │   ├── click.ts              # 实例级 PendingClickGuard（多分类按钮防重）
 │   │   ├── clipboard.ts          # 独立窗口安全剪贴板写入工具（Async API + execCommand 降级）
 │   │   ├── collapse-store.ts     # 实例级折叠状态存储与持久化
+│   │   ├── color.ts              # 多格式颜色解析、Alpha 透明度转换与 HEX/HEXA/RGBA/HSLA 输出
 │   │   ├── dialog.ts             # 跨独立窗口弹窗路由（Dialog / confirm / input / mobile sheet）
 │   │   ├── entity.ts             # 思源笔记本 / 文档 / 标签内核 HTTP API 与归一化工具
 │   │   ├── error.ts              # 实例级 ErrorReporter
@@ -79,7 +80,8 @@ plugin-settings-panel-siyuan/
 │   │   ├── link.ts               # 外链安全打开（先派发 open-link）
 │   │   ├── logger.ts             # 实例级分级日志器
 │   │   ├── message.ts            # 跨独立窗口 toast 路由与桥接
-│   │   ├── pickers.ts            # 原生 openDatePicker / openColorPicker 桥接与旧版弹窗降级
+│   │   ├── pickers.ts            # 原生 openDatePicker / openColorPicker 桥接（含 Alpha 支持与旧版弹窗降级）
+│   │   ├── range.ts              # 双端区间滑块边界、minGap/maxGap、推动/交叉、区间平移与刻度计算
 │   │   ├── rich-text.ts          # 安全展示型富文本渲染、链接/图片协议校验与 escapeHtml
 │   │   ├── search.ts             # 全局搜索纯算法（解析、同字段多语匹配、安全高亮分段）
 │   │   ├── storage-io.ts         # 低层 petal 存储 IO 与并发限流 mapLimit
@@ -89,7 +91,7 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # 设置面板 UI 编排与交互子模块
 │       ├── classes.ts            # 参数化类名工厂与作用域属性常量
 │       ├── css.ts                # 按插件名隔离的 CSS 生成器与 ownerDocument 注入
-│       ├── html.ts               # 思源原生风格 HTML 构造器（含转义与 24 种控件）
+│       ├── html.ts               # 思源原生风格 HTML 构造器（含转义与 29 种控件）
 │       ├── rows.ts               # 行标记、缓存分组、最后一行与 └ 引导线重算
 │       ├── layout.ts             # 桌面端宽度测量/视口轮询、独立窗口与移动端布局
 │       ├── edits.ts              # 即改即存、防抖合并、在途输入保护与失败回滚
@@ -116,6 +118,7 @@ plugin-settings-panel-siyuan/
     ├── rich-text.test.ts         # 展示型富文本渲染与 XSS 安全防护测试
     ├── p0-controls.test.ts       # P0 控件测试（异步选项、分组下拉、密钥、自由标签、快捷键、组合框、键值对、行内校验）
     ├── p1-controls.test.ts       # P1 思源生态控件测试（笔记本/文档/标签实体、图标/Emoji、本地文件读取导入）
+    ├── p2-controls.test.ts       # P2 控件测试（单选组、双端区间滑块、颜色 Alpha、分区标题、分割线与只读状态行）
     └── settings-panel.test.ts    # 面板完整交互、隔离、独立窗口与内置预设项集成测试
 ```
 

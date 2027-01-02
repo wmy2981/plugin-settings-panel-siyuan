@@ -67,6 +67,7 @@ plugin-settings-panel-siyuan/
 │   │   ├── click.ts              # Instance-scoped PendingClickGuard (multi-category dedupe)
 │   │   ├── clipboard.ts          # Detached-window-safe clipboard copy helper (Async API + execCommand fallback)
 │   │   ├── collapse-store.ts     # Instance-scoped collapse state store & persistence
+│   │   ├── color.ts              # Multi-format color parser, alpha conversion & HEX/HEXA/RGBA/HSLA formatter
 │   │   ├── dialog.ts             # Cross-window modal routing (Dialog / confirm / input / mobile sheet)
 │   │   ├── entity.ts             # SiYuan notebook / document / tag HTTP API client & normalization helpers
 │   │   ├── error.ts              # Instance-scoped ErrorReporter
@@ -79,7 +80,8 @@ plugin-settings-panel-siyuan/
 │   │   ├── link.ts               # Safe external link opener (emits open-link first)
 │   │   ├── logger.ts             # Instance-scoped leveled logger
 │   │   ├── message.ts            # Cross-window toast routing & bridge
-│   │   ├── pickers.ts            # Native openDatePicker / openColorPicker bridge with legacy dialog fallback
+│   │   ├── pickers.ts            # Native openDatePicker / openColorPicker bridge with alpha & legacy dialog fallback
+│   │   ├── range.ts              # Dual-thumb range bounds, minGap/maxGap, pushable/allowCross, track shift & tick resolution
 │   │   ├── rich-text.ts          # Safe display rich-text renderer, URL/image validators & escapeHtml
 │   │   ├── search.ts             # Pure global search engine (parsing, multi-locale match, safe highlight segments)
 │   │   ├── storage-io.ts         # Low-level petal storage I/O & bounded concurrency mapLimit
@@ -89,7 +91,7 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # Settings panel UI orchestrator & interactive submodules
 │       ├── classes.ts            # Parameterized class-name factory & scope attribute constants
 │       ├── css.ts                # Plugin-scoped CSS generator & ownerDocument injection
-│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 24 field kinds)
+│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 29 field kinds)
 │       ├── rows.ts               # Row markers, cached grouping, last-row & └ tree guide updates
 │       ├── layout.ts             # Desktop width sizing/viewport polling, detached window & mobile layouts
 │       ├── edits.ts              # Save-on-edit, debounced batching, in-flight input protection & rollback
@@ -116,6 +118,7 @@ plugin-settings-panel-siyuan/
     ├── rich-text.test.ts         # Safe display rich-text rendering & XSS protection tests
     ├── p0-controls.test.ts       # P0 controls (async options, optgroup, password, tags, hotkey, combobox, kv-list, inline validation) tests
     ├── p1-controls.test.ts       # P1 SiYuan ecosystem controls (entity notebook/document/tag, icon/emoji, local file) tests
+    ├── p2-controls.test.ts       # P2 controls (radio, range, color alpha, heading, divider, status) tests
     └── settings-panel.test.ts    # Full panel interaction, isolation, detached window & preset items tests
 ```
 

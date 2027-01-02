@@ -108,7 +108,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Input["控件触发 input / change"] --> Kind{控件类型}
-    Kind -- "switch / select / segmented / chips / wheel / tags / hotkey / combobox / kv-list / entity / icon / file / date / color / carousel" --> Immediate["commitControl() 立即提交"]
+    Kind -- "switch / select / radio / range / segmented / chips / wheel / tags / hotkey / combobox / kv-list / entity / icon / file / date / color / carousel" --> Immediate["commitControl() 立即提交"]
     Kind -- "text / password / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 清除旧报错；无 validate 时进入 pending 防抖队列"]
     Kind -- "失焦 / change / 关面板 / 切布局 / 导出" --> Flush["commitInput() 失焦校验并提交 / flushPending()"]
     Debounce --> Flush
@@ -146,6 +146,6 @@ flowchart LR
 
 - 开启 `mobile.newTabBar` 后，移动端页签栏切换为内容自适应宽度、加宽边缘渐隐净空区并显示左右快捷滚动箭头。
 - 同时开启 `mobile.swipeToSwitch`（默认 `true`）且处于多页签非搜索态时，`PanelSwipe` 监听 `.b3-dialog__content` 触摸事件：
-  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、聚焦态或横向可滚动代码高亮编辑器（`[data-psp-code-editor]`）、组合框下拉菜单（`[data-psp-combobox-menu]`）、文件拖拽放置区（`[data-psp-file-dropzone]`）、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
+  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、聚焦态或横向可滚动代码高亮编辑器（`[data-psp-code-editor]`）、组合框下拉菜单（`[data-psp-combobox-menu]`）、文件拖拽放置区（`[data-psp-file-dropzone]`）、双端区间滑块（`[data-psp-range-wrap]`）、颜色透明度滑块（`[data-psp-color-alpha-wrap]`）、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
   2. 进入双页舞台（`.__panes--swiping`）同步平推当前页与相邻页，并按两页最大高度临时撑开 `minHeight` 避免短页滑向长页被裁断；首尾边界施加橡皮筋阻尼。
   3. 依据距离比例或轻拂速度判定提交切页或回弹，完成后关闭舞台并按顶部搜索框吸顶阈值对齐滚动位置，防止搜索框跳动。

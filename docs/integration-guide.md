@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 24 Field Kinds
+## 4. Item Models & All 29 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 24 Field Kinds
+### 4.2 Examples for All 29 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
@@ -390,16 +390,95 @@ const allFields: SettingField[] = [
         mode: "date",
         clearable: true,
     },
-    // 20. Color picker (native .b3-text-field styling; calls native SiYuan openColorPicker API with live preview, presets, opt-in clearable & legacy fallback)
+    // 20. Color picker (native .b3-text-field styling; supports presets, live preview, opt-in clearable/copyable, Alpha opacity slider & HEX8/RGBA/HSLA formats, native openColorPicker & fallback dialog)
     {
         kind: "color",
         key: "accent",
         title: "Accent Color",
-        default: "",
+        default: "rgba(53, 117, 240, 0.5)",
+        alpha: true,
+        format: "rgba",
+        alphaStep: 0.05,
+        showAlphaSlider: true,
+        showAlphaPercent: true,
+        copyable: true,
         clearable: true,
-        presets: ["#3575f0", "#2e9e5b", "#e05252"],
+        presets: ["rgba(53, 117, 240, 0.5)", "rgba(46, 158, 91, 0.8)", "rgba(224, 82, 82, 0.7)"],
     },
-    // 21. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
+    // 21. Radio group with per-option descriptions (card/list appearances, vertical/horizontal/grid directions, columns, badges, icons, per-option disabled, allowDeselect & async optionsProvider)
+    {
+        kind: "radio",
+        key: "syncStrategy",
+        title: "Sync Strategy",
+        default: "balanced",
+        appearance: "card",
+        direction: "grid",
+        columns: 2,
+        allowDeselect: false,
+        options: [
+            {value: "balanced", label: "Balanced", description: "Periodic background sync.", badge: "Recommended", icon: "iconSparkles"},
+            {value: "manual", label: "Manual", description: "Only sync when requested."},
+            {value: "legacy", label: "Legacy", description: "Disabled option example.", disabled: true},
+        ],
+    },
+    // 22. Dual-thumb range slider (matches single-slider smooth slide-only gestures, GPU compositing & edge bounce; min/max/step, minGap/maxGap, pushable, allowCross, draggableTrack, ticks, dual numeric inputs & formatValue/formatRange)
+    {
+        kind: "range",
+        key: "wordRange",
+        title: "Target Word Range",
+        default: [200, 800],
+        min: 0,
+        max: 1000,
+        step: 50,
+        minGap: 100,
+        pushable: true,
+        draggableTrack: true,
+        showValue: true,
+        showInputs: true,
+        showTicks: true,
+        tickCount: 5,
+        unit: " words",
+    },
+    // 23. Section heading (non-persisted layout element: level 1/2/3, icon, badge/badgeTone, align, divider, compact & quick actions)
+    {
+        kind: "heading",
+        key: "sectionDiag",
+        title: "Diagnostics",
+        description: "Runtime health and telemetry.",
+        level: 2,
+        icon: "iconSparkles",
+        badge: "Live",
+        badgeTone: "info",
+        divider: true,
+    },
+    // 24. Divider (non-persisted separator: optional label, labelAlign, solid/dashed/dotted variant, compact/normal/relaxed spacing & inset)
+    {
+        kind: "divider",
+        key: "sepRuntime",
+        label: "Runtime Metrics",
+        labelAlign: "center",
+        variant: "dashed",
+        spacing: "normal",
+    },
+    // 25. Read-only status row (non-persisted: static value, sync function, or async statusProvider with tone, pulsing dot, badge, detail, progress bar, copyable, refreshable & actions)
+    {
+        kind: "status",
+        key: "serviceHealth",
+        title: "Service Connection",
+        tone: "success",
+        pulse: true,
+        copyable: true,
+        refreshable: true,
+        statusProvider: async () => ({
+            value: "Connected (18 ms)",
+            detail: "Index cache ready",
+            tone: "success",
+            badge: "Online",
+            progress: 82,
+            progressMax: 100,
+        }),
+    },
+    // 26. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
@@ -425,7 +504,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "Auto-Pause", description: "Autoplay pauses on hover/focus and never runs in selectable mode."},
         ],
     },
-    // 22. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
+    // 27. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
     {
         kind: "button",
         key: "export",
@@ -438,7 +517,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 23. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
+    // 28. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
     {
         kind: "note",
         key: "about",
@@ -456,7 +535,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 24. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    // 29. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
     {
         kind: "custom",
         key: "accentColor",
@@ -608,6 +687,7 @@ Beyond the panel itself, this package exports host helpers commonly used in acti
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`: Registers/unregisters both toast and modal bridges for independent settings windows (backward-compatible with `registerWindowShowMessage()` / `unregisterWindowShowMessage()`).
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`: Safe display rich-text rendering and URL/image protocol validation helpers.
 - `fetchSiYuanNotebooks` / `fetchSiYuanDocsByPath` / `searchSiYuanDocs` / `fetchSiYuanTags` / `resolveSiYuanDocHPath` / `scanDocumentIconSymbols` / `BUILTIN_EMOJI_GROUPS` / `readBrowserFile` / `matchesFileAccept` / `formatFileSize` / `downloadStoredFile`: Pure-browser helpers for SiYuan entity querying, SVG symbol / Emoji scanning, and local file reading/exporting.
+- `parseColor` / `formatColor` / `normalizeColorForField` / `withColorAlpha` / `colorToAlpha` / `colorToCss` / `normalizeRangeValue` / `updateRangeThumb` / `shiftRangeTrack` / `resolveRangeTicks`: Pure-logic helpers for multi-format alpha color conversion (`hex`/`hexa`/`rgba`/`hsla`) and dual-thumb range constraints.
 
 ## 9. Troubleshooting
 

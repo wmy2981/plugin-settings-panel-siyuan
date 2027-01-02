@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 24 种控件写法
+## 4. 条目模型与 29 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,7 +179,7 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 24 种控件字段示例
+### 4.2 29 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
@@ -390,16 +390,95 @@ const allFields: SettingField[] = [
         mode: "date",
         clearable: true,
     },
-    // 20. 颜色选择（统一原生 .b3-text-field 边框样式；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、可选内嵌 clearable 与旧版降级）
+    // 20. 颜色选择（统一原生 .b3-text-field 边框样式；支持预设色板、实时预览、可选 clearable/copyable、Alpha 透明度滑块与 HEX8/RGBA/HSLA 格式、原生 openColorPicker 及降级弹窗）
     {
         kind: "color",
         key: "accent",
         title: "强调色",
-        default: "",
+        default: "rgba(53, 117, 240, 0.5)",
+        alpha: true,
+        format: "rgba",
+        alphaStep: 0.05,
+        showAlphaSlider: true,
+        showAlphaPercent: true,
+        copyable: true,
         clearable: true,
-        presets: ["#3575f0", "#2e9e5b", "#e05252"],
+        presets: ["rgba(53, 117, 240, 0.5)", "rgba(46, 158, 91, 0.8)", "rgba(224, 82, 82, 0.7)"],
     },
-    // 21. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
+    // 21. 带选项说明的单选组（支持 card/list 外观、vertical/horizontal/grid 排列、网格列数、徽章、图标、单项禁用、allowDeselect 与异步 optionsProvider）
+    {
+        kind: "radio",
+        key: "syncStrategy",
+        title: "同步策略",
+        default: "balanced",
+        appearance: "card",
+        direction: "grid",
+        columns: 2,
+        allowDeselect: false,
+        options: [
+            {value: "balanced", label: "均衡模式", description: "按间隔自动后台同步。", badge: "推荐", icon: "iconSparkles"},
+            {value: "manual", label: "手动同步", description: "仅在手动触发时同步。"},
+            {value: "legacy", label: "旧版引擎", description: "单项禁用态示例。", disabled: true},
+        ],
+    },
+    // 22. 双端区间滑块（与单数字滑块一致的丝滑手势、GPU 合成跟手与边缘回弹；支持 min/max/step、minGap/maxGap、pushable、allowCross、draggableTrack、刻度标尺、双数值输入框与 formatValue/formatRange）
+    {
+        kind: "range",
+        key: "wordRange",
+        title: "目标字数区间",
+        default: [200, 800],
+        min: 0,
+        max: 1000,
+        step: 50,
+        minGap: 100,
+        pushable: true,
+        draggableTrack: true,
+        showValue: true,
+        showInputs: true,
+        showTicks: true,
+        tickCount: 5,
+        unit: " 字",
+    },
+    // 23. 分区标题（非持久化布局元素：支持 1/2/3 级视觉层级、图标、徽章及配色、对齐方式、分割线、紧凑模式与右侧快捷动作）
+    {
+        kind: "heading",
+        key: "sectionDiag",
+        title: "运行诊断",
+        description: "服务连通性与缓存指标概览。",
+        level: 2,
+        icon: "iconSparkles",
+        badge: "实时",
+        badgeTone: "info",
+        divider: true,
+    },
+    // 24. 分割线（非持久化分隔元素：支持可选内嵌文字、对齐方式、solid/dashed/dotted 线型、compact/normal/relaxed 留白与缩进）
+    {
+        kind: "divider",
+        key: "sepRuntime",
+        label: "运行指标",
+        labelAlign: "center",
+        variant: "dashed",
+        spacing: "normal",
+    },
+    // 25. 只读状态行（非持久化展示元素：支持静态文案、同步函数或异步 statusProvider，含状态圆点/呼吸动效、徽章、详情、进度条、复制、一键刷新与配套动作）
+    {
+        kind: "status",
+        key: "serviceHealth",
+        title: "服务连通状态",
+        tone: "success",
+        pulse: true,
+        copyable: true,
+        refreshable: true,
+        statusProvider: async () => ({
+            value: "已连接（18 ms）",
+            detail: "工作空间索引缓存就绪",
+            tone: "success",
+            badge: "在线",
+            progress: 82,
+            progressMax: 100,
+        }),
+    },
+    // 26. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -425,7 +504,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "自动暂停", description: "鼠标悬停或获得焦点时自动暂停，选择型模式不会自动切换。"},
         ],
     },
-    // 22. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
+    // 27. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",
@@ -438,7 +517,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 23. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
+    // 28. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
     {
         kind: "note",
         key: "about",
@@ -456,7 +535,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 24. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    // 29. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
     {
         kind: "custom",
         key: "accentColor",
@@ -608,6 +687,7 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`：成对登记/撤回独立设置窗口的 toast 与弹窗原生桥接（兼容 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）。
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`：安全展示型富文本渲染及链接/图片协议校验工具。
 - `fetchSiYuanNotebooks` / `fetchSiYuanDocsByPath` / `searchSiYuanDocs` / `fetchSiYuanTags` / `resolveSiYuanDocHPath` / `scanDocumentIconSymbols` / `BUILTIN_EMOJI_GROUPS` / `readBrowserFile` / `matchesFileAccept` / `formatFileSize` / `downloadStoredFile`：纯浏览器思源实体拉取/检索、SVG 图标与 Emoji 扫描及本地文件读取/导出工具。
+- `parseColor` / `formatColor` / `normalizeColorForField` / `withColorAlpha` / `colorToAlpha` / `colorToCss` / `normalizeRangeValue` / `updateRangeThumb` / `shiftRangeTrack` / `resolveRangeTicks`：多格式 Alpha 颜色转换（`hex`/`hexa`/`rgba`/`hsla`）与双端区间约束纯逻辑工具。
 
 ## 9. 常见问题排查
 
