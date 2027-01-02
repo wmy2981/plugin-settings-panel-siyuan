@@ -4,14 +4,15 @@
 
 ## 参考演示内容
 
-- **完整 29 种原生风格控件**（所有输入类控件统一使用思源原生 `.b3-text-field` 边框样式，内嵌式清空叉号默认关闭并支持通过 `clearable` 按需开启）：
-  - **开关与文本输入**：`switch`、`text`（支持 `secret`/`copyable`/`clearable`/`monospace`/`trim`/`maxLength` 与行内 `validate` 校验）、`password`、`textarea`（纯文本与零依赖 `highlight` 代码高亮编辑：横向滚动 CSS、软换行 JSON 与行内校验）
-  - **数值与滑块**：`number`（支持 `clearable` 与 `validate`）、`slider`（对照演示默认 `"smooth"` 丝滑版与 `"native"` 思源原生版）、`range`（双端区间滑块，支持最小/最大间距、触碰推动、拖动高亮区间平移、刻度标尺与双数值输入框）、`stepper`
-  - **选择与标签**：`select`（异步 `optionsProvider` 与 `<optgroup>` 分组）、`radio`（带选项说明的单选组，支持卡片/列表外观、多列网格、图标徽章与异步加载）、`segmented`、`chips`、`wheel`、`tags`（自由标签输入、正方形居中 `+` 按钮、粘贴批量拆分、`addOnBlur` 与去重）、`combobox`（挂载至 `ownerDocument.body` 的可搜索单/多选组合框，支持自由输入与异步选项）
+- **完整 37 种原生风格控件**（所有输入类控件统一使用思源原生 `.b3-text-field` 边框样式，内嵌式清空叉号默认关闭并支持通过 `clearable` 按需开启）：
+  - **开关与文本输入**：`switch`、`text`（支持 `secret`/`copyable`/`clearable`/`monospace`/`trim`/`maxLength`、行内 `validate` 校验与模板占位符 `variables` 快捷插入）、`password`、`textarea`（纯文本与零依赖 `highlight` 代码高亮编辑：横向滚动 CSS、软换行 JSON、行内校验与模板占位符 `variables`）
+  - **数值与滑块**：`number`（支持 `clearable` 与 `validate`）、`slider`（对照演示默认 `"smooth"` 丝滑版与 `"native"` 思源原生版）、`range`（双端区间滑块，支持最小/最大间距、触碰推动、拖动高亮区间平移、刻度标尺与双数值输入框）、`stepper`、`duration`（带单位换算与预设的时长控件）、`spacing`（支持等比/轴向联动与盒模型布局的四向间距盒子）
+  - **选择、列表与标签**：`select`（异步 `optionsProvider` 与 `<optgroup>` 分组）、`radio`（带选项说明的单选组，支持卡片/列表外观、多列网格、图标徽章与异步加载）、`checkbox-group`（多选框组与大列表开关筛选模式，支持检索、全选/清空/反选、仅看已选、已选计数、限高滚动、`.b3-switch` 就地差量更新与行尾 `code`/`count`）、`sortable-list`（可排序勾选列表，支持拖拽手柄、上下移、锁定项、批量操作与重置）、`object-list`（结构化对象列表，支持多字段 Schema 弹窗/移动端抽屉编辑、行内开关、排序、复制、唯一校验与确认删除）、`segmented`、`chips`、`wheel`、`tags`、`combobox`
   - **快捷键与键值对**：`hotkey`（思源快捷键录制器）、`kv-list`（跨窗口弹窗编辑的动态键值对列表，完整保留思源原生开关动画与排序）
-  - **思源实体、图标与文件**：`entity`（思源笔记本、树形/搜索文档与工作空间标签选择器）、`icon`（扫描 `ownerDocument` 思源内置 `<symbol id="icon...">` 与分组 Unicode Emoji 选择器，支持预设与自定义输入）、`file`（纯浏览器本地文件读取与导入，支持 `text`/`dataURL`/`base64`/`json`/`none`、拖拽上传、图片预览、复制与下载）
-  - **日期、颜色与轮播**：`date`（日期与时间）、`color`（预设色板、实时预览与 Alpha 透明度支持：行内透明度滑块、HEX8/RGBA/HSLA 格式与一键复制）、`carousel`（选择持久化型 + 自动轮播展示型）
-  - **结构、状态与扩展**：`heading`（多级分区标题、图标、徽章与快捷动作）、`divider`（实线/虚线/点线与可选文字标签分割线）、`status`（静态/异步只读状态行，支持呼吸圆点、进度条、复制与一键刷新）、`button`（支持内置二次确认 `confirm`）、`note`（富文本、Callout、代码高亮围栏块与动作按钮）、`custom`（完整 `normalize` / `render` / `update` / `destroy` 生命周期）
+  - **思源实体、图标与文件**：`entity`（思源笔记本、树形/搜索文档、工作空间标签、模板 `template`、工作空间文件树 `workspace-file`、内容块 `block` 与数据库 `av` 选择器）、`icon`、`file`
+  - **日期、周期、颜色与轮播**：`date`、`date-range`（日期/时间区间选择器，支持跨午夜时段与快捷预设）、`schedule`（可视化定时周期与 Cron 选择器，内置下次触发时间预览）、`color`、`carousel`
+  - **结构、提示、状态与扩展**：`heading`、`divider`、`status`、`alert`（独立语义提示条，支持多色调/变体/关闭与内联动作）、`button`、`note`（富文本、Callout、可选语义配色 `tone` 与动作按钮）、`custom`
+- **独立「新增与增强（#6）」示例分类**：在专属页签中集中展示 Issue #6 的全部新增与增量增强控件。
 - **移动端原生抽屉与自动降级**：面板主窗口与所有内置弹窗在移动端均优先调用思源官方原生底部抽屉 API（`openMobileSheetDialog` 等），旧版宿主不支持时自动回退至 `Dialog` / `Setting`。
 - **面板自身设置热更新**：通过 `createPanelSettingsItems()` 演示搜索、折叠模式、多页签/扁平布局、独立窗口打开方式、移动端新版页签、显示不可用设置与禁用文字选择的运行时热更新。
 - **搜索栏渐变模糊背景开关**：在「面板设置」中提供桌面端专属开关（仅示例插件提供，库内通过 `search.backdropBlur` 与 `updateConfig` 热更新），演示搜索栏悬浮渐隐模糊效果及移动端自动忽略。
