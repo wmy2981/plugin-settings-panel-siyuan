@@ -1947,8 +1947,16 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
                         title: "开始日期",
                         default: "2026-05-01",
                         mode: "date",
+                        clearable: true,
                         min: "2026-01-01",
                         max: "2026-12-31",
+                    },
+                    {
+                        kind: "date",
+                        key: "defaultNoClearDate",
+                        title: "默认无清空日期",
+                        default: "2026-05-02",
+                        mode: "date",
                     },
                     {
                         kind: "date",
@@ -1979,11 +1987,14 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const textEl = wrap.querySelector<HTMLElement>("[data-psp-date-text]")!;
         expect(textEl.textContent).toBe("2026-05-01");
         expect(clearBtn.classList.contains("fn__none")).toBe(false);
-        expect(trigger.classList.contains("b3-text-field")).toBe(false);
+        expect(trigger.classList.contains("b3-text-field")).toBe(true);
+        // 未显式开启 clearable 时默认不渲染内嵌清空叉号
+        const defaultNoClearWrap = panel.root!.querySelector<HTMLElement>(
+            '[data-psp-date-wrap="schedule-demo::defaultNoClearDate"]',
+        )!;
+        expect(defaultNoClearWrap.querySelector("[data-psp-date-clear]")).toBeNull();
         const dateStyleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
         expect(dateStyleEl.textContent).toContain("height: 28px;");
-        expect(dateStyleEl.textContent).toContain("background-color: var(--b3-menu-background, var(--b3-theme-background));");
-        expect(dateStyleEl.textContent).toContain("box-shadow: inset 0 0 0 1px var(--b3-border-color);");
         expect(dateStyleEl.textContent).not.toMatch(/date-trigger\s*\{[^}]*min-height:\s*36px/);
         expect(dateStyleEl.textContent).not.toMatch(/color-trigger\s*\{[^}]*min-height:\s*36px/);
 
@@ -2093,7 +2104,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-clear]")!;
         const presetGreen = wrap.querySelector<HTMLButtonElement>('[data-psp-color-preset="#2e9e5b"]')!;
         expect(clearBtn.classList.contains("fn__none")).toBe(true);
-        expect(trigger.classList.contains("b3-text-field")).toBe(false);
+        expect(trigger.classList.contains("b3-text-field")).toBe(true);
 
         // 1. 点击预设色板直接生效
         presetGreen.click();

@@ -32,6 +32,9 @@ export const mockState = {
         destroy(): void;
     }) | null,
     disableNativeDatePicker: false,
+    disableMobileSheet: false,
+    disableNativeInputDialog: false,
+    disableNativeConfirm: false,
     colorPickerCalls: [] as Record<string, unknown>[],
     colorPickerHandler: null as ((options: Record<string, unknown>) => {
         result: Promise<unknown>;
@@ -75,6 +78,9 @@ export const resetMockState = (): void => {
     mockState.datePickerCalls = [];
     mockState.datePickerHandler = null;
     mockState.disableNativeDatePicker = false;
+    mockState.disableMobileSheet = false;
+    mockState.disableNativeInputDialog = false;
+    mockState.disableNativeConfirm = false;
     mockState.colorPickerCalls = [];
     mockState.colorPickerHandler = null;
     mockState.disableNativeColorPicker = false;
@@ -159,6 +165,9 @@ export class Dialog {
 }
 
 export const openMobileSheetDialog = (options: {content?: string;} = {}): Dialog => {
+    if (mockState.disableMobileSheet) {
+        throw new Error("openMobileSheetDialog unavailable in mock legacy host");
+    }
     mockState.mobileSheetCalls.push(options);
     return new Dialog(options);
 };
@@ -167,6 +176,9 @@ const escapeMockAttr = (value: string): string =>
     value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export const openInputDialog = (options: Record<string, unknown>): Dialog => {
+    if (mockState.disableNativeInputDialog) {
+        throw new Error("openInputDialog unavailable in mock legacy host");
+    }
     mockState.inputDialogCalls.push(options);
     return new Dialog({content: `<input data-dialog-input value="${escapeMockAttr(String(options.value ?? ""))}">`});
 };
@@ -204,6 +216,9 @@ export const confirm = (
     text?: string,
     ...rest: unknown[]
 ): Dialog | void => {
+    if (mockState.disableNativeConfirm) {
+        throw new Error("confirm unavailable in mock legacy host");
+    }
     mockState.confirmCalls.push(typeof optionsOrTitle === "string" ? [optionsOrTitle, text, ...rest] : optionsOrTitle);
     if (typeof optionsOrTitle === "string") {
         return;
