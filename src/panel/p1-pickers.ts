@@ -411,9 +411,9 @@ export class PanelP1Pickers {
         const debounceMs = typeof field.searchDebounceMs === "number" && Number.isFinite(field.searchDebounceMs) && field.searchDebounceMs >= 0 ?
             Math.floor(field.searchDebounceMs) :
             220;
-        const maxModalHeight = typeof field.maxModalHeight === "number" && Number.isFinite(field.maxModalHeight) && field.maxModalHeight >= 160 ?
+        const explicitMaxModalHeight = typeof field.maxModalHeight === "number" && Number.isFinite(field.maxModalHeight) && field.maxModalHeight >= 160 ?
             Math.round(field.maxModalHeight) :
-            380;
+            undefined;
 
         const currentNorm = normalizeEntityValue(this.host.store.get(itemId)[key], field).value;
         const draft = new Set<string>(Array.isArray(currentNorm) ? currentNorm : (currentNorm ? [currentNorm] : []));
@@ -469,9 +469,12 @@ export class PanelP1Pickers {
             </div>` :
             "";
 
+        const bodyStyleAttr = explicitMaxModalHeight ?
+            ` style="--psp-picker-max-height:min(${explicitMaxModalHeight}px, 100%);"` :
+            "";
         const content = `<div class="b3-dialog__content ${c.pickerModal}" style="display:flex;flex-direction:column;gap:8px;padding-bottom:18px;position:relative;">
     ${searchRowHtml}
-    <div class="${c.pickerBody}" style="max-height:${maxModalHeight}px;" data-psp-ep-body="1">
+    <div class="${c.pickerBody}"${bodyStyleAttr} data-psp-ep-body="1">
         <div class="${c.pickerEmpty}">${escapeHtml(this.host.t("panel.options.loading"))}</div>
     </div>
     ${manualRowHtml}
@@ -499,6 +502,7 @@ ${footerHtml}`;
         const dialog = this.host.openMobileSheetDialog({
             title,
             width: field.modalWidth ?? "520px",
+            height: isMobileFrontend() ? undefined : (explicitMaxModalHeight ? undefined : "min(560px, 80vh)"),
             content,
             destroyCallback: () => {
                 closed = true;
@@ -1133,9 +1137,9 @@ ${footerHtml}`;
         const confirmOnSelect = field.confirmOnSelect === true;
         const columns = resolveIconColumns(field.columns);
         const previewSize = resolveIconPreviewSize(field.previewSize);
-        const maxGridHeight = typeof field.maxGridHeight === "number" && Number.isFinite(field.maxGridHeight) && field.maxGridHeight >= 140 ?
+        const explicitMaxGridHeight = typeof field.maxGridHeight === "number" && Number.isFinite(field.maxGridHeight) && field.maxGridHeight >= 140 ?
             Math.round(field.maxGridHeight) :
-            300;
+            undefined;
         const showLabelInGrid = field.showLabelInGrid === true;
         const currentValue = normalizeIconValue(this.host.store.get(itemId)[key], field).value;
         let draft = currentValue;
@@ -1247,6 +1251,9 @@ ${footerHtml}`;
             </div>` :
             "";
 
+        const iconBodyMaxCss = explicitMaxGridHeight ?
+            `--psp-picker-max-height:min(${explicitMaxGridHeight}px, 100%);` :
+            "";
         const content = `<div class="b3-dialog__content ${c.pickerModal}" style="display:flex;flex-direction:column;gap:8px;padding-bottom:18px;position:relative;">
     <div class="${c.pickerPreviewBar}" data-psp-ip-preview-bar="1">
         <span class="${c.pickerPreviewGlyph}" data-psp-ip-preview-glyph="1">${iconGlyphHtml(draft, prefix)}</span>
@@ -1257,7 +1264,7 @@ ${footerHtml}`;
     ${modalPresets}
     ${tabsHtml}
     ${searchHtml}
-    <div class="${c.pickerBody}" style="max-height:${maxGridHeight}px;--psp-icon-cols:${columns};--psp-icon-size:${previewSize}px;" data-psp-ip-body="1"></div>
+    <div class="${c.pickerBody}" style="${iconBodyMaxCss}--psp-icon-cols:${columns};--psp-icon-size:${previewSize}px;" data-psp-ip-body="1"></div>
     ${customRowHtml}
     <div class="${c.fieldError} fn__none" data-psp-ip-error="1" role="alert"></div>
 </div>
@@ -1266,6 +1273,7 @@ ${footerHtml}`;
         const dialog = this.host.openMobileSheetDialog({
             title,
             width: field.modalWidth ?? "480px",
+            height: isMobileFrontend() ? undefined : (explicitMaxGridHeight ? undefined : "min(540px, 80vh)"),
             content,
             destroyCallback: () => {
                 this.activeDialogs.delete(dialog);

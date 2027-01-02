@@ -363,7 +363,6 @@ ${footerHtml}`;
         const dialog = this.host.openMobileSheetDialog({
             title,
             width: "100%",
-            height: "auto",
             content,
             destroyCallback: () => {
                 if (this.openState?.dialog === dialog) {

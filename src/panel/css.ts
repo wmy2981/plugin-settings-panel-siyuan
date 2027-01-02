@@ -3225,15 +3225,17 @@ ${P} .${c.iconPreset} {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
     padding: 0;
     margin: 0;
     border: 1px solid var(--b3-border-color);
-    border-radius: var(--b3-border-radius-s, 4px);
+    border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-background);
     color: var(--b3-theme-on-background);
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1;
     cursor: pointer;
     box-sizing: border-box;
@@ -3241,8 +3243,8 @@ ${P} .${c.iconPreset} {
 }
 ${R} .${c.iconPreset} svg,
 ${P} .${c.iconPreset} svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     fill: currentColor;
 }
 ${R} .${c.iconPreset} img,
@@ -3425,11 +3427,24 @@ ${R} .${c.fileItemActions} {
     gap: 2px;
     flex: 0 0 auto;
 }
+${P} .b3-dialog__body:has(> .${c.pickerModal}) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
 ${P} .${c.pickerModal} {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
     min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
     color: var(--b3-theme-on-background);
+}
+${P} .${c.pickerModal} > *:not(.${c.pickerBody}):not(.${c.fieldError}) {
+    flex-shrink: 0;
 }
 ${P} .${c.pickerTabs} {
     display: flex;
@@ -3471,13 +3486,16 @@ ${P} .${c.pickerManualRow} > .b3-text-field {
     min-width: 0;
 }
 ${P} .${c.pickerBody} {
+    flex: 1 1 auto;
+    min-height: 120px;
+    max-height: var(--psp-picker-max-height, none);
     overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--b3-border-color);
     border-radius: var(--b3-border-radius, 6px);
     background-color: var(--b3-theme-background);
     padding: 6px;
     box-sizing: border-box;
-    min-height: 120px;
     transition: opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${P} .${c.pickerBody}[data-psp-loading="1"] {

@@ -838,6 +838,9 @@ describe("Issue #2 P1 panel controls", () => {
             expect(css).not.toContain("data:image/svg+xml");
             expect(css).toContain(`[data-psp-modal-scope="${panel.scopeId}"] .${panel.classes.inputActionBtn}`);
             expect(css).toContain(`[data-psp-modal-scope="${panel.scopeId}"] .${panel.classes.comboboxOptionCheck}`);
+            expect(css).toMatch(/icon-preset\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;[^}]*border-radius:\s*var\(--b3-border-radius,\s*6px\);/);
+            expect(css).toMatch(/b3-dialog__body:has\(>\s*\.[^)]*picker-modal\)\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow:\s*hidden;/);
+            expect(css).toMatch(/picker-body\s*\{[^}]*flex:\s*1 1 auto;[^}]*overflow-y:\s*auto;/);
             expect(panel.root!.querySelector("svg path, svg circle, svg rect, svg line")).toBeNull();
             expect(panel.root!.innerHTML).toContain('xlink:href="#iconEye"');
             expect(panel.root!.innerHTML).toContain('xlink:href="#iconCopy"');
