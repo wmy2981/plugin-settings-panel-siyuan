@@ -8,6 +8,7 @@ import type {
 import {PendingClickGuard} from "../core/click";
 import {copyTextToClipboard} from "../core/clipboard";
 import type {ErrorReporter} from "../core/error";
+import {isMobileFrontend} from "../core/frontend";
 import {openExternalLink} from "../core/link";
 import {
     openColorPickerBridge,
@@ -1882,7 +1883,9 @@ export class PanelActions {
         };
         keyInput?.addEventListener("keydown", onModalKeyDown);
         valInput?.addEventListener("keydown", onModalKeyDown);
-        keyInput?.focus({preventScroll: true});
+        if (!isMobileFrontend()) {
+            keyInput?.focus({preventScroll: true});
+        }
     }
 
     private openDateFieldPicker(wrap: HTMLElement, trigger: HTMLButtonElement, encoded: string): void {

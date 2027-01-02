@@ -16,6 +16,7 @@ import {
     type EntityField,
 } from "../core/entity";
 import type {ErrorReporter} from "../core/error";
+import {isMobileFrontend} from "../core/frontend";
 import {
     downloadStoredFile,
     formatFileSize,
@@ -1022,7 +1023,9 @@ ${footerHtml}`;
         } else {
             void loadRoot();
         }
-        searchInput?.focus({preventScroll: true});
+        if (!isMobileFrontend()) {
+            searchInput?.focus({preventScroll: true});
+        }
     }
 
     // ------------------------------------------------------------ 图标 / Emoji 选择器
@@ -1497,7 +1500,9 @@ ${footerHtml}`;
         });
 
         renderGrid();
-        searchInput?.focus({preventScroll: true});
+        if (!isMobileFrontend()) {
+            searchInput?.focus({preventScroll: true});
+        }
     }
 
     // ------------------------------------------------------------ 本地文件读取 / 导入控件

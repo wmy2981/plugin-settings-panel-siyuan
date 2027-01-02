@@ -16,6 +16,7 @@ import type {
     TDatePickerType,
 } from "siyuan";
 import {openMobileSheetDialogInDocument} from "./dialog";
+import {isMobileFrontend} from "./frontend";
 import {escapeHtml} from "./rich-text";
 import {normalizeColorValue} from "./store";
 
@@ -157,7 +158,9 @@ export const openDatePickerBridge = (options: DatePickerBridgeOptions): IDatePic
         dialog.destroy();
     });
     syncConfirmDisabled();
-    input?.focus({preventScroll: true});
+    if (!isMobileFrontend()) {
+        input?.focus({preventScroll: true});
+    }
 
     return {
         result,

@@ -850,6 +850,7 @@ describe("Issue #2 P1 panel controls", () => {
             expect(mockState.mobileSheetCalls.length).toBe(prevSheetCount + 1);
             const entityModal = document.querySelector<HTMLElement>("[data-psp-entity-modal]")!;
             expect(entityModal.getAttribute("data-psp-modal-scope")).toBe(panel.scopeId);
+            expect(document.activeElement).not.toBe(entityModal.querySelector("[data-psp-ep-search]"));
             const dynImg = entityModal.querySelector<HTMLImageElement>('img[src="/api/icon/getDynamicIcon?type=8&content=D"]');
             expect(dynImg).not.toBeNull();
             expect(entityModal.textContent).not.toContain("api/icon/getDynamicIcon");
@@ -863,6 +864,7 @@ describe("Issue #2 P1 panel controls", () => {
             expect(mockState.dialogCalls.length).toBe(prevDialogCount + 1);
             const iconModal = document.querySelector<HTMLElement>("[data-psp-icon-modal]")!;
             expect(iconModal).not.toBeNull();
+            expect(document.activeElement).not.toBe(iconModal.querySelector("[data-psp-ip-search]"));
 
             panel.dispose();
         } finally {
