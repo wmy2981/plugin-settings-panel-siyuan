@@ -8,6 +8,8 @@ import {
     normalizeColorForField,
     resolveColorAlphaStep,
 } from "../core/color";
+import {normalizeDateRangeValue} from "../core/date-range";
+import {normalizeDurationValue} from "../core/duration";
 import {isEntityMultiple, normalizeEntityValue, resolveEntityLimits} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
 import {isFileMultiple, isFileObjectFormat, isFilePersisted, normalizeFileValue} from "../core/file";
@@ -20,10 +22,16 @@ import {
 } from "../core/hotkey";
 import {normalizeIconValue, resolveIconDisplayLabel} from "../core/icon";
 import {
+    normalizeCheckboxGroupValue,
+    normalizeObjectListValue,
+} from "../core/list-controls";
+import {
     normalizeRangeValue,
     resolveRangeBounds,
     resolveRangeTicks,
 } from "../core/range";
+import {normalizeScheduleValue} from "../core/schedule";
+import {normalizeSpacingValue} from "../core/spacing";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
@@ -65,6 +73,19 @@ import type {
 import type {PanelClasses} from "./classes";
 import type {PanelCollapse} from "./collapse-dom";
 import {
+    alertRowHtml,
+    checkboxGroupRowHtml,
+    dateRangeRowHtml,
+    durationRowHtml,
+    objectListRowHtml,
+    renderAlertBodyHtml,
+    scheduleRowHtml,
+    sortableListRowHtml,
+    spacingRowHtml,
+    templateVariablesBarHtml,
+} from "./issue6-html";
+import type {PanelIssue6Controls} from "./issue6-controls";
+import {
     actionButtonHtml,
     asyncOptionsStatusHtml,
     buttonRowHtml,
@@ -82,6 +103,7 @@ import {
     fileRowHtml,
     headingRowHtml,
     hotkeyRowHtml,
+    iconGlyphHtml,
     iconRowHtml,
     kvListRowHtml,
     markLastChildRow,
@@ -224,6 +246,7 @@ export class PanelRender {
     constructor(
         private readonly host: PanelRenderHost,
         private readonly collapse: PanelCollapse,
+        private readonly issue6?: PanelIssue6Controls,
     ) {}
 
     disposeCustomFields(): void {
@@ -1414,7 +1437,7 @@ export class PanelRender {
         const c = this.host.classes;
         const panelRichText = this.host.isRichTextEnabled();
         const disabled = rowDisabled ||
-            (field.kind !== "note" && field.kind !== "heading" && field.kind !== "divider" && field.disabled === true);
+            (field.kind !== "note" && field.kind !== "alert" && field.kind !== "heading" && field.kind !== "divider" && field.disabled === true);
         const richText = field.kind !== "note" && field.kind !== "divider" && field.richText !== undefined ?
             field.richText :
             panelRichText;
@@ -1646,7 +1669,17 @@ export class PanelRender {
                 const val = normalizeEntityValue(config[field.key], field).value;
                 const defaultPh = field.entityType === "notebook" ?
                     "panel.entity.placeholderNotebook" :
-                    (field.entityType === "document" ? "panel.entity.placeholderDocument" : "panel.entity.placeholderTag");
+                    (field.entityType === "document" ?
+                        "panel.entity.placeholderDocument" :
+                        (field.entityType === "template" ?
+                            "panel.entity.placeholderTemplate" :
+                            (field.entityType === "workspace-file" ?
+                                "panel.entity.placeholderWorkspaceFile" :
+                                (field.entityType === "block" ?
+                                    "panel.entity.placeholderBlock" :
+                                    (field.entityType === "av" ?
+                                        "panel.entity.placeholderAv" :
+                                        "panel.entity.placeholderTag")))));
                 return entityRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -1983,6 +2016,19 @@ export class PanelRender {
             }
             case "note": {
                 const noteFormat = field.format ?? (panelRichText ? "rich" : "plain");
+                const toneIconHtml = field.tone && field.icon !== false ?
+                    `<span class="${c.alertIcon}" aria-hidden="true">${
+                        iconGlyphHtml(
+                            typeof field.icon === "string" && field.icon ?
+                                field.icon :
+                                (field.tone === "success" ?
+                                    "iconCheck" :
+                                    (field.tone === "warning" ?
+                                        "iconWarning" :
+                                        (field.tone === "danger" ? "iconCloseRound" : "iconInfo"))),
+                        )
+                    }</span>` :
+                    undefined;
                 return noteRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -2013,7 +2059,251 @@ export class PanelRender {
                     field.className,
                     noteFormat === "rich",
                     field.actionsLayout ?? "column",
+                    field.tone ?
+                        {tone: field.tone, variant: field.variant, iconHtml: toneIconHtml} :
+                        undefined,
                 );
+            }
+            case "alert": {
+                const rawText = field.text ?? field.description ?? "";
+                const bodyHtml = renderAlertBodyHtml(
+                    c,
+                    rawText ? this.host.t(rawText) : "",
+                    field.values,
+                    field.labels,
+                    richText,
+                    this.host.root?.ownerDocument,
+                );
+                const actionsHtml = (field.actions ?? [])
+                    .map((action) =>
+                        actionButtonHtml(
+                            bindKey(item.id, action.key),
+                            this.host.actionLabel(action.label, item.id),
+                            {
+                                disabled,
+                                appearance: action.appearance,
+                                tone: action.tone,
+                                icon: action.icon,
+                                iconSvg: action.iconSvg,
+                            },
+                        )
+                    )
+                    .join("");
+                return alertRowHtml(c, bindKey(item.id, field.key), {
+                    title: field.title ? this.host.t(field.title) : undefined,
+                    bodyHtml,
+                    tone: field.tone,
+                    variant: field.variant,
+                    icon: field.icon,
+                    iconSvg: field.iconSvg,
+                    closable: field.closable,
+                    closeLabel: this.host.t("panel.alert.close"),
+                    actionsHtml,
+                    actionsLayout: field.actionsLayout ?? "row",
+                    compact: field.compact,
+                    richText,
+                    isChild,
+                    className: field.className,
+                });
+            }
+            case "checkbox-group": {
+                const encoded = bindKey(item.id, field.key);
+                const selected = normalizeCheckboxGroupValue(config[field.key], field).value;
+                const issue6 = this.issue6;
+                const resolved = issue6 ?
+                    issue6.resolveCheckboxGroupOptions(encoded, field) :
+                    {status: "ready" as const, options: field.options ?? []};
+                let statusHtml = "";
+                if (resolved.status === "loading") {
+                    statusHtml = `<div class="${c.optionsStatus}">${
+                        escapeHtml(field.loadingText ? this.host.t(field.loadingText) : this.host.t("panel.options.loading"))
+                    }</div>`;
+                } else if (resolved.status === "error" && resolved.options.length === 0) {
+                    const retryBtn = field.retryable !== false ?
+                        `<button class="b3-button b3-button--outline ${c.optionsRetry}" type="button" data-psp-issue6-retry="checkbox-group" data-psp-retry-key="${escapeHtml(encoded)}">${
+                            escapeHtml(this.host.t("panel.common.retry"))
+                        }</button>` :
+                        "";
+                    statusHtml = `<div class="${c.optionsStatus}"><span>${
+                        escapeHtml(field.errorText ? this.host.t(field.errorText) : this.host.t("panel.options.loadFailed"))
+                    }</span>${retryBtn}</div>`;
+                }
+                const labels = issue6 ?
+                    issue6.checkboxGroupLabels() :
+                    {
+                        searchPlaceholder: this.host.t("panel.checkboxGroup.searchPlaceholder"),
+                        selectAll: this.host.t("panel.checkboxGroup.selectAll"),
+                        clearAll: this.host.t("panel.checkboxGroup.clearAll"),
+                        invert: this.host.t("panel.checkboxGroup.invert"),
+                        selectedOnly: this.host.t("panel.checkboxGroup.selectedOnly"),
+                        selectedCountTemplate: this.host.t("panel.checkboxGroup.selectedCount"),
+                        empty: this.host.t("panel.checkboxGroup.empty"),
+                        noMatch: this.host.t("panel.checkboxGroup.noMatch"),
+                        clear: this.host.t("panel.common.clear"),
+                    };
+                return checkboxGroupRowHtml(c, encoded, this.host.t(field.title), resolved.options, selected, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    statusHtml: statusHtml || undefined,
+                    translate: (k) => this.host.t(k),
+                });
+            }
+            case "sortable-list": {
+                const encoded = bindKey(item.id, field.key);
+                const issue6 = this.issue6;
+                const resolved = issue6 ?
+                    issue6.resolveSortableListOptions(encoded, field) :
+                    {status: "ready" as const, options: field.options ?? []};
+                let statusHtml = "";
+                if (resolved.status === "loading") {
+                    statusHtml = `<div class="${c.optionsStatus}">${
+                        escapeHtml(field.loadingText ? this.host.t(field.loadingText) : this.host.t("panel.options.loading"))
+                    }</div>`;
+                } else if (resolved.status === "error" && resolved.options.length === 0) {
+                    const retryBtn = field.retryable !== false ?
+                        `<button class="b3-button b3-button--outline ${c.optionsRetry}" type="button" data-psp-issue6-retry="sortable-list" data-psp-retry-key="${escapeHtml(encoded)}">${
+                            escapeHtml(this.host.t("panel.common.retry"))
+                        }</button>` :
+                        "";
+                    statusHtml = `<div class="${c.optionsStatus}"><span>${
+                        escapeHtml(field.errorText ? this.host.t(field.errorText) : this.host.t("panel.options.loadFailed"))
+                    }</span>${retryBtn}</div>`;
+                }
+                const labels = issue6 ?
+                    issue6.sortableListLabels() :
+                    {
+                        searchPlaceholder: this.host.t("panel.checkboxGroup.searchPlaceholder"),
+                        selectAll: this.host.t("panel.checkboxGroup.selectAll"),
+                        clearAll: this.host.t("panel.checkboxGroup.clearAll"),
+                        invert: this.host.t("panel.checkboxGroup.invert"),
+                        enabledCountTemplate: this.host.t("panel.sortableList.enabledCount"),
+                        dragHandle: this.host.t("panel.sortableList.dragHandle"),
+                        moveUp: this.host.t("panel.common.moveUp"),
+                        moveDown: this.host.t("panel.common.moveDown"),
+                        reset: this.host.t("panel.common.reset"),
+                        locked: this.host.t("panel.sortableList.locked"),
+                        empty: this.host.t("panel.sortableList.empty"),
+                        clear: this.host.t("panel.common.clear"),
+                    };
+                return sortableListRowHtml(c, encoded, this.host.t(field.title), config[field.key], resolved.options, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    statusHtml: statusHtml || undefined,
+                    translate: (k) => this.host.t(k),
+                });
+            }
+            case "object-list": {
+                const encoded = bindKey(item.id, field.key);
+                const records = normalizeObjectListValue(config[field.key], field).value;
+                const issue6 = this.issue6;
+                const labels = issue6 ?
+                    issue6.objectListLabels() :
+                    {
+                        add: this.host.t("panel.common.add"),
+                        edit: this.host.t("panel.common.edit"),
+                        delete: this.host.t("panel.common.delete"),
+                        duplicate: this.host.t("panel.objectList.duplicate"),
+                        moveUp: this.host.t("panel.common.moveUp"),
+                        moveDown: this.host.t("panel.common.moveDown"),
+                        dragHandle: this.host.t("panel.sortableList.dragHandle"),
+                        empty: this.host.t("panel.objectList.empty"),
+                        searchPlaceholder: this.host.t("panel.checkboxGroup.searchPlaceholder"),
+                        countTemplate: this.host.t("panel.objectList.count"),
+                        clear: this.host.t("panel.common.clear"),
+                    };
+                return objectListRowHtml(c, encoded, this.host.t(field.title), records, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    translate: (k) => this.host.t(k),
+                });
+            }
+            case "duration": {
+                const encoded = bindKey(item.id, field.key);
+                const val = normalizeDurationValue(config[field.key], field).value;
+                const labels = this.issue6 ?
+                    this.issue6.durationLabels() :
+                    {
+                        unitLabel: (u: string) => this.host.t(`panel.duration.unit.${u}`),
+                        clear: this.host.t("panel.common.clear"),
+                    };
+                return durationRowHtml(c, encoded, this.host.t(field.title), val, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    translate: (k) => this.host.t(k),
+                });
+            }
+            case "date-range": {
+                const encoded = bindKey(item.id, field.key);
+                const val = normalizeDateRangeValue(config[field.key], field).value;
+                const labels = this.issue6 ?
+                    this.issue6.dateRangeLabels() :
+                    {
+                        startPlaceholder: this.host.t("panel.dateRange.startPlaceholder"),
+                        endPlaceholder: this.host.t("panel.dateRange.endPlaceholder"),
+                        clear: this.host.t("panel.common.clear"),
+                    };
+                return dateRangeRowHtml(c, encoded, this.host.t(field.title), val, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    translate: (k) => this.host.t(k),
+                });
+            }
+            case "schedule": {
+                const encoded = bindKey(item.id, field.key);
+                const val = normalizeScheduleValue(config[field.key], field).value;
+                const labels = this.issue6 ?
+                    this.issue6.scheduleLabels() :
+                    {
+                        modeLabel: (m: string) => this.host.t(`panel.schedule.mode.${m}`),
+                        every: this.host.t("panel.schedule.every"),
+                        unitMinute: this.host.t("panel.schedule.unit.minute"),
+                        unitHour: this.host.t("panel.schedule.unit.hour"),
+                        atTime: this.host.t("panel.schedule.atTime"),
+                        onDay: this.host.t("panel.schedule.onDay"),
+                        daySuffix: this.host.t("panel.schedule.daySuffix"),
+                        weekdays: this.host.t("panel.schedule.weekdays"),
+                        weekdayShort: (d: number) => this.host.t(`panel.schedule.weekday.${d}`),
+                        cronLabel: this.host.t("panel.schedule.cronLabel"),
+                        nextRuns: this.host.t("panel.schedule.nextRuns"),
+                        disabledText: this.host.t("panel.schedule.disabled"),
+                    };
+                return scheduleRowHtml(c, encoded, this.host.t(field.title), val, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    translate: (k) => this.host.t(k),
+                });
+            }
+            case "spacing": {
+                const encoded = bindKey(item.id, field.key);
+                const val = normalizeSpacingValue(config[field.key], field).value;
+                const labels = this.issue6 ?
+                    this.issue6.spacingLabels() :
+                    {
+                        sideLabel: (s: string) => this.host.t(`panel.spacing.${s}`),
+                        link: this.host.t("panel.spacing.link"),
+                        unlink: this.host.t("panel.spacing.unlink"),
+                        linkAxis: this.host.t("panel.spacing.linkAxis"),
+                        reset: this.host.t("panel.common.reset"),
+                    };
+                return spacingRowHtml(c, encoded, this.host.t(field.title), val, field, labels, {
+                    description: field.description ? this.host.t(field.description) : "",
+                    disabled,
+                    isChild,
+                    richText,
+                    translate: (k) => this.host.t(k),
+                });
             }
             case "button":
                 return buttonRowHtml(
@@ -2108,13 +2398,26 @@ export class PanelRender {
                 );
             }
             case "text": {
+                const encoded = bindKey(item.id, field.key);
                 const value = String(config[field.key] ?? field.default);
                 const hasEnhanced = Boolean(
-                    field.secret || field.copyable || field.clearable || field.monospace || field.validate,
+                    field.secret || field.copyable || field.clearable || field.monospace || field.validate || (field.variables && field.variables.length > 0),
                 );
+                const varsHtml = field.variables && field.variables.length > 0 ?
+                    templateVariablesBarHtml(c, encoded, field.variables, {
+                        label: field.variablesLabel,
+                        insertMode: field.variablesInsertMode,
+                        maxVisible: field.variablesMaxVisible,
+                        disabled,
+                        insertLabelTemplate: this.host.t("panel.variables.insert"),
+                        moreLabelTemplate: this.host.t("panel.variables.more"),
+                        lessLabel: this.host.t("panel.variables.less"),
+                        translate: (k) => this.host.t(k),
+                    }) :
+                    "";
                 return textRowHtml(
                     c,
-                    bindKey(item.id, field.key),
+                    encoded,
                     this.host.t(field.title),
                     value,
                     {
@@ -2135,6 +2438,8 @@ export class PanelRender {
                         hideLabel: hasEnhanced ? this.host.t("panel.password.hide") : undefined,
                         copyLabel: hasEnhanced ? this.host.t("panel.common.copy") : undefined,
                         clearLabel: hasEnhanced ? this.host.t("panel.common.clear") : undefined,
+                        variablesBarHtml: varsHtml || undefined,
+                        variablesPosition: field.variablesPosition,
                         isChild,
                         className: field.className,
                         richText,
@@ -2171,10 +2476,23 @@ export class PanelRender {
                 );
             }
             case "textarea": {
+                const encoded = bindKey(item.id, field.key);
                 const value = String(config[field.key] ?? field.default);
+                const varsHtml = field.variables && field.variables.length > 0 ?
+                    templateVariablesBarHtml(c, encoded, field.variables, {
+                        label: field.variablesLabel,
+                        insertMode: field.variablesInsertMode,
+                        maxVisible: field.variablesMaxVisible,
+                        disabled,
+                        insertLabelTemplate: this.host.t("panel.variables.insert"),
+                        moreLabelTemplate: this.host.t("panel.variables.more"),
+                        lessLabel: this.host.t("panel.variables.less"),
+                        translate: (k) => this.host.t(k),
+                    }) :
+                    "";
                 return textareaRowHtml(
                     c,
-                    bindKey(item.id, field.key),
+                    encoded,
                     this.host.t(field.title),
                     value,
                     {
@@ -2191,6 +2509,8 @@ export class PanelRender {
                         hasValidate: Boolean(field.validate),
                         copyLabel: field.copyable ? this.host.t("panel.common.copy") : undefined,
                         clearLabel: field.clearable ? this.host.t("panel.common.clear") : undefined,
+                        variablesBarHtml: varsHtml || undefined,
+                        variablesPosition: field.variablesPosition,
                         highlight: normalizeTextareaHighlight(field.highlight),
                         ownerDocument: this.host.root?.ownerDocument,
                         isChild,

@@ -13,6 +13,7 @@ import {
     TABBAR_HEIGHT_VAR,
     type PanelClasses,
 } from "./classes";
+import {buildIssue6Css} from "./issue6-css";
 
 export const buildPanelCss = (
     c: PanelClasses,
@@ -5002,6 +5003,7 @@ ${R} .config-item:not(.${c.unavailable}) .${c.status}[aria-disabled="true"] {
         margin-top: 0;
     }
 }
+${buildIssue6Css(c, R, P, narrowBreakpoint)}
 `;
     return customCss.trim() ? `${baseCss}\n${customCss}\n` : baseCss;
 };

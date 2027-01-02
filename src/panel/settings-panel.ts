@@ -59,12 +59,14 @@ import {
     type PanelLayoutMode,
     type PanelLifecycleContext,
     type PanelLogger,
+    type ScheduleValue,
     type SettingField,
     type SettingsItemInput,
     type SettingsPanelConfig,
     type SettingsPanelOptions,
     type SettingsStoreAdapter,
     type SettingsWindowMode,
+    type SpacingValue,
 } from "../types";
 import {PanelActions} from "./actions";
 import {PanelCarousel} from "./carousel";
@@ -81,6 +83,7 @@ import {PanelCombobox} from "./combobox";
 import {ensurePanelCss} from "./css";
 import {PanelEdits} from "./edits";
 import {PanelHotkey} from "./hotkey";
+import {PanelIssue6Controls} from "./issue6-controls";
 import type {
     AsyncOptionsState,
     KvListLabels,
@@ -286,6 +289,7 @@ export class SettingsPanel {
     private readonly hotkey: PanelHotkey;
     private readonly combobox: PanelCombobox;
     private readonly p1Pickers: PanelP1Pickers;
+    private readonly issue6: PanelIssue6Controls;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -331,7 +335,8 @@ export class SettingsPanel {
         this.hotkey = new PanelHotkey(this);
         this.combobox = new PanelCombobox(this);
         this.p1Pickers = new PanelP1Pickers(this);
-        this.renderer = new PanelRender(this, this.collapse);
+        this.issue6 = new PanelIssue6Controls(this);
+        this.renderer = new PanelRender(this, this.collapse, this.issue6);
         this.actions = new PanelActions(
             this,
             this.edits,
@@ -594,6 +599,42 @@ export class SettingsPanel {
         this.p1Pickers.syncFileDisplay(container, encodedKey, value);
     }
 
+    syncDurationValue(wrap: HTMLElement, encodedKey: string, value: number): void {
+        this.issue6.syncDurationDisplay(wrap, encodedKey, value);
+    }
+
+    syncDateRangeValue(wrap: HTMLElement, encodedKey: string, value: {start: string; end: string;}): void {
+        this.issue6.syncDateRangeDisplay(wrap, encodedKey, value);
+    }
+
+    syncScheduleValue(wrap: HTMLElement, encodedKey: string, value: unknown): void {
+        this.issue6.syncScheduleDisplay(wrap, encodedKey, value as ScheduleValue | string);
+    }
+
+    syncSpacingValue(wrap: HTMLElement, encodedKey: string, value: unknown): void {
+        this.issue6.syncSpacingDisplay(wrap, encodedKey, value as SpacingValue);
+    }
+
+    syncCheckboxGroupValue(container: HTMLElement, encodedKey: string, value: readonly string[]): void {
+        this.issue6.syncCheckboxGroupDisplay(container, encodedKey, value);
+    }
+
+    syncSortableListValue(encodedKey: string, value: unknown): void {
+        this.issue6.syncSortableListDisplay(encodedKey, value);
+    }
+
+    syncObjectListValue(encodedKey: string, value: readonly Record<string, unknown>[]): void {
+        this.issue6.syncObjectListDisplay(encodedKey, value);
+    }
+
+    confirmDialog(options: ConfirmDialogOptions): Dialog {
+        return this.confirm(options);
+    }
+
+    invalidateSearchIndex(): void {
+        this.search.invalidateIndex();
+    }
+
     buildActionContext(itemId: string): PanelActionContext {
         return this.actionContext(itemId);
     }
@@ -643,6 +684,10 @@ export class SettingsPanel {
 
     syncSegmentedValue(container: HTMLElement, value: string, animate: boolean): void {
         this.segmented.selectValue(container, value, animate);
+    }
+
+    syncSegmentedTrack(track: HTMLElement, animate: boolean): void {
+        this.segmented.syncTrack(track, animate);
     }
 
     syncWheelValue(container: HTMLElement, value: string, animate: boolean): void {
@@ -1225,6 +1270,7 @@ export class SettingsPanel {
         this.hotkey.dispose();
         this.combobox.dispose();
         this.p1Pickers.dispose();
+        this.issue6.dispose();
         this.pendingMessages = [];
 
         const handleDestroy = (): void => {
@@ -1250,6 +1296,7 @@ export class SettingsPanel {
             this.hotkey.dispose();
             this.combobox.dispose();
             this.p1Pickers.dispose();
+            this.issue6.dispose();
             this.collapseUnsubscribe?.();
             this.collapseUnsubscribe = undefined;
             this.collapseModeUnsubscribe?.();
@@ -1472,6 +1519,7 @@ export class SettingsPanel {
         this.hotkey.dispose();
         this.combobox.dispose();
         this.p1Pickers.dispose();
+        this.issue6.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1561,6 +1609,7 @@ export class SettingsPanel {
         this.edits.invalidateControlIndex();
         this.search.invalidateIndex();
         this.actions.bindControls(panel);
+        this.issue6.bind(panel);
         this.codeEditor.bind(panel);
         this.p1Pickers.hydrateEntities(panel);
         if (!full) {
@@ -1640,6 +1689,7 @@ export class SettingsPanel {
             this.hotkey.dispose();
             this.combobox.dispose();
             this.p1Pickers.dispose();
+            this.issue6.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();

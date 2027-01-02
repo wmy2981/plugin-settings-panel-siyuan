@@ -2390,7 +2390,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-entity], [data-psp-icon-wrap], [data-psp-file], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-radio], [data-psp-range-wrap], [data-psp-status], [data-psp-carousel]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-entity], [data-psp-icon-wrap], [data-psp-file], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-radio], [data-psp-range-wrap], [data-psp-status], [data-psp-carousel], [data-psp-duration-wrap], [data-psp-daterange-wrap], [data-psp-schedule-wrap], [data-psp-spacing-wrap], [data-psp-cbgroup], [data-psp-slist], [data-psp-olist], [data-psp-variables], [data-psp-alert]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -2852,7 +2852,7 @@ export class PanelActions {
             if (field.kind === "button" && field.key === key) {
                 return field;
             }
-            if (field.kind === "note" || field.kind === "heading" || field.kind === "status") {
+            if (field.kind === "note" || field.kind === "heading" || field.kind === "status" || field.kind === "alert") {
                 const action = field.actions?.find((entry) => entry.key === key);
                 if (action) {
                     return action;

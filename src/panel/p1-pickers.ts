@@ -6,6 +6,7 @@
 import type {Dialog} from "siyuan";
 import {copyTextToClipboard} from "../core/clipboard";
 import {
+    defaultEntityIconName,
     fetchSiYuanNotebooks,
     isEntityMultiple,
     loadEntityOptions,
@@ -13,6 +14,7 @@ import {
     resolveEntityLimits,
     resolveSiYuanDefaultEntityIcon,
     resolveSiYuanDocHPath,
+    searchSiYuanAttributeViews,
     type EntityField,
 } from "../core/entity";
 import type {ErrorReporter} from "../core/error";
@@ -154,6 +156,18 @@ export class PanelP1Pickers {
         if (field.entityType === "document") {
             return this.host.t("panel.entity.placeholderDocument");
         }
+        if (field.entityType === "template") {
+            return this.host.t("panel.entity.placeholderTemplate");
+        }
+        if (field.entityType === "workspace-file") {
+            return this.host.t("panel.entity.placeholderWorkspaceFile");
+        }
+        if (field.entityType === "block") {
+            return this.host.t("panel.entity.placeholderBlock");
+        }
+        if (field.entityType === "av") {
+            return this.host.t("panel.entity.placeholderAv");
+        }
         return this.host.t("panel.entity.placeholderTag");
     }
 
@@ -185,6 +199,7 @@ export class PanelP1Pickers {
             return;
         }
         let needNotebooks = false;
+        let needAvs = false;
         const targets: Array<{
             container: HTMLElement;
             encoded: string;
@@ -214,6 +229,9 @@ export class PanelP1Pickers {
             if (field.entityType === "notebook" && !field.resolveLabel && !field.loader) {
                 needNotebooks = true;
             }
+            if (field.entityType === "av" && !field.resolveLabel && !field.loader) {
+                needAvs = true;
+            }
             targets.push({container, encoded, field, values: unresolved});
         }
 
@@ -227,6 +245,16 @@ export class PanelP1Pickers {
                     const notebooks = await fetchSiYuanNotebooks({includeClosed: true});
                     notebooks.forEach((nb) => {
                         this.entityCache.set(nb.id, nb);
+                    });
+                } catch {
+                    // ignore hydration error
+                }
+            }
+            if (needAvs) {
+                try {
+                    const avs = await searchSiYuanAttributeViews({query: ""});
+                    avs.forEach((av) => {
+                        this.entityCache.set(av.id, av);
                     });
                 } catch {
                     // ignore hydration error
@@ -252,13 +280,26 @@ export class PanelP1Pickers {
                         } catch {
                             // ignore
                         }
-                    } else if (target.field.entityType === "document") {
+                    } else if (target.field.entityType === "document" || target.field.entityType === "block") {
                         const hPath = await resolveSiYuanDocHPath(id);
                         if (hPath) {
                             const title = hPath.split("/").filter(Boolean).pop() || hPath;
-                            this.entityCache.set(id, {id, label: title, description: hPath});
+                            this.entityCache.set(id, {
+                                id,
+                                label: target.field.entityType === "block" ? `${title} (${id})` : title,
+                                description: hPath,
+                            });
                             updated = true;
                         }
+                    } else if (target.field.entityType === "template" || target.field.entityType === "workspace-file") {
+                        const base = id.split("/").filter(Boolean).pop() || id;
+                        this.entityCache.set(id, {
+                            id,
+                            label: base,
+                            description: id,
+                            icon: defaultEntityIconName(target.field.entityType),
+                        });
+                        updated = true;
                     } else if (target.field.entityType === "tag") {
                         this.entityCache.set(id, {id, label: id.startsWith("#") ? id : `#${id}`});
                         updated = true;
@@ -424,8 +465,20 @@ export class PanelP1Pickers {
         const searchPh = field.searchPlaceholder ?
             this.host.t(field.searchPlaceholder) :
             this.host.t(
-                field.entityType === "document" ? "panel.entity.searchDocsPlaceholder" : "panel.entity.searchPlaceholder",
+                field.entityType === "document" ?
+                    "panel.entity.searchDocsPlaceholder" :
+                    (field.entityType === "block" ?
+                        "panel.entity.searchBlocksPlaceholder" :
+                        (field.entityType === "av" ?
+                            "panel.entity.searchAvPlaceholder" :
+                            "panel.entity.searchPlaceholder")),
             );
+        const isRemoteSearchType =
+            field.entityType === "document" ||
+            field.entityType === "block" ||
+            field.entityType === "av" ||
+            field.entityType === "template";
+        const isTreeType = field.entityType === "document" || field.entityType === "workspace-file";
         const emptyText = field.emptyText ? this.host.t(field.emptyText) : this.host.t("panel.entity.empty");
 
         const searchRowHtml = searchable || showRefresh ?
@@ -505,6 +558,7 @@ ${footerHtml}`;
             title,
             width: field.modalWidth ?? "520px",
             height: isMobileFrontend() ? undefined : (explicitMaxModalHeight ? undefined : "min(560px, 80vh)"),
+            mobileSheet: {initiallyExpanded: false},
             content,
             destroyCallback: () => {
                 closed = true;
@@ -593,26 +647,30 @@ ${footerHtml}`;
         const renderFlatRow = (item: EntityOption, depth: number, isContainerOnly: boolean, nodeKey?: string): string => {
             const selected = !isContainerOnly && draft.has(item.id);
             const rowDisabled = !isContainerOnly && multiple && !selected && max !== undefined && draft.size >= max;
-            const canExpand = field.entityType === "document" &&
+            const canExpand = isTreeType &&
                 (isContainerOnly || item.hasChildren === true) &&
                 (maxDepth === undefined || depth < maxDepth) &&
                 Boolean(nodeKey);
             const isExpanded = nodeKey ? expandedNodes.has(nodeKey) : false;
             const isLoading = nodeKey ? loadingNodes.has(nodeKey) : false;
-            const role = isContainerOnly || field.entityType === "notebook" ?
-                "notebook" :
-                (field.entityType === "tag" ? "tag" : (item.hasChildren ? "folder" : "file"));
-            const fallbackIcon = resolveSiYuanDefaultEntityIcon(role, el.ownerDocument);
+            const fallbackIcon = field.entityType === "notebook" || field.entityType === "document" || field.entityType === "tag" ?
+                resolveSiYuanDefaultEntityIcon(
+                    isContainerOnly || field.entityType === "notebook" ?
+                        "notebook" :
+                        (field.entityType === "tag" ? "tag" : (item.hasChildren ? "folder" : "file")),
+                    el.ownerDocument,
+                ) :
+                (item.isDirectory ? "iconFolder" : defaultEntityIconName(field.entityType));
 
             const expandHtml = canExpand ?
                 `<button class="${c.pickerItemExpand}" type="button" data-psp-ep-expand="${escapeHtml(nodeKey!)}" data-psp-ep-nb="${
-                    escapeHtml(item.notebookId ?? item.id)
+                    escapeHtml(item.notebookId ?? (field.entityType === "document" ? item.id : ""))
                 }" data-psp-ep-path="${escapeHtml(item.path ?? "/")}" data-psp-ep-depth="${depth}" aria-label="${
                     escapeHtml(this.host.t(isExpanded ? "panel.entity.collapse" : "panel.entity.expand"))
                 }"><svg aria-hidden="true"><use xlink:href="#${
                     isLoading ? "iconRefresh" : (isExpanded ? "iconDown" : "iconRight")
                 }"></use></svg></button>` :
-                (field.entityType === "document" && searchResults === null ? `<span class="${c.pickerItemExpand}" aria-hidden="true"></span>` : "");
+                (isTreeType && searchResults === null ? `<span class="${c.pickerItemExpand}" aria-hidden="true"></span>` : "");
 
             const checkHtml = !isContainerOnly && multiple ?
                 `<span class="${c.comboboxOptionCheck}" aria-hidden="true">${
@@ -635,12 +693,17 @@ ${footerHtml}`;
             if (item.closed) {
                 badges.push(`<span class="b3-chip b3-chip--small ${c.pickerItemBadge}">${escapeHtml(this.host.t("panel.entity.closed"))}</span>`);
             }
+            if (item.badge) {
+                badges.push(`<span class="b3-chip b3-chip--small ${c.pickerItemBadge}">${escapeHtml(item.badge)}</span>`);
+            }
             if (showTagCount && typeof item.count === "number") {
                 badges.push(`<span class="b3-chip b3-chip--small ${c.pickerItemBadge}">${item.count}</span>`);
             }
             const indentStyle = depth > 0 ? ` style="padding-inline-start:${8 + depth * 18}px;"` : "";
             const rowActionAttr = isContainerOnly ?
-                `data-psp-ep-expand-row="${escapeHtml(nodeKey ?? "")}" data-psp-ep-nb="${escapeHtml(item.notebookId ?? item.id)}" data-psp-ep-path="${escapeHtml(item.path ?? "/")}" data-psp-ep-depth="${depth}"` :
+                `data-psp-ep-expand-row="${escapeHtml(nodeKey ?? "")}" data-psp-ep-nb="${
+                    escapeHtml(item.notebookId ?? (field.entityType === "document" ? item.id : ""))
+                }" data-psp-ep-path="${escapeHtml(item.path ?? "/")}" data-psp-ep-depth="${depth}"` :
                 `data-psp-ep-pick="${escapeHtml(item.id)}"`;
 
             return `<div class="${c.pickerItem}${selected ? ` ${c.pickerItemSelected}` : ""}"${indentStyle} ${rowActionAttr} role="option" aria-selected="${
@@ -669,9 +732,14 @@ ${footerHtml}`;
                     escapeHtml(emptyText)
                 }</div>`;
             }
-            return children.map((doc) => {
-                const nodeKey = `${doc.notebookId ?? ""}::${doc.path ?? doc.id}`;
-                let html = renderFlatRow(doc, depth, false, nodeKey);
+            return children.map((entry) => {
+                const isContainerOnly = field.entityType === "workspace-file" &&
+                    entry.isDirectory === true &&
+                    field.allowDirectory !== true;
+                const nodeKey = field.entityType === "workspace-file" ?
+                    `fs::${entry.path ?? entry.id}` :
+                    `${entry.notebookId ?? ""}::${entry.path ?? entry.id}`;
+                let html = renderFlatRow(entry, depth, isContainerOnly, nodeKey);
                 if (expandedNodes.has(nodeKey)) {
                     html += renderTreeBranch(nodeKey, depth + 1);
                 }
@@ -695,8 +763,8 @@ ${footerHtml}`;
             }
             const query = (searchInput?.value ?? "").trim().toLowerCase();
 
-            // Document search results mode
-            if (field.entityType === "document" && searchResults !== null) {
+            // Remote search results mode (document / block / av / template)
+            if (isRemoteSearchType && searchResults !== null) {
                 if (searchResults.length === 0) {
                     bodyEl.innerHTML = `<div class="${c.pickerEmpty}">${escapeHtml(emptyText)}</div>`;
                     return;
@@ -729,12 +797,43 @@ ${footerHtml}`;
                 return;
             }
 
-            // Notebook or Tag flat filterable list
+            // Workspace-file directory tree mode
+            if (field.entityType === "workspace-file") {
+                const filterTree = (list: readonly EntityOption[]): EntityOption[] => {
+                    if (!query) {
+                        return [...list];
+                    }
+                    return list.filter((item) =>
+                        item.label.toLowerCase().includes(query) ||
+                        item.id.toLowerCase().includes(query) ||
+                        (item.description?.toLowerCase().includes(query) ?? false)
+                    );
+                };
+                const visibleRoots = filterTree(rootItems);
+                if (visibleRoots.length === 0) {
+                    bodyEl.innerHTML = `<div class="${c.pickerEmpty}">${escapeHtml(emptyText)}</div>`;
+                    return;
+                }
+                const rows = visibleRoots.map((entry) => {
+                    const isContainerOnly = entry.isDirectory === true && field.allowDirectory !== true;
+                    const nodeKey = `fs::${entry.path ?? entry.id}`;
+                    let html = renderFlatRow(entry, 0, isContainerOnly, nodeKey);
+                    if (expandedNodes.has(nodeKey)) {
+                        html += renderTreeBranch(nodeKey, 1);
+                    }
+                    return html;
+                });
+                bodyEl.innerHTML = `<div class="${c.pickerList}" role="listbox">${rows.join("")}</div>`;
+                return;
+            }
+
+            // Notebook, Tag, Template, Block, AV flat filterable list
             const filtered = query ?
                 rootItems.filter((item) =>
                     item.label.toLowerCase().includes(query) ||
                     item.id.toLowerCase().includes(query) ||
-                    (item.description?.toLowerCase().includes(query) ?? false)
+                    (item.description?.toLowerCase().includes(query) ?? false) ||
+                    (item.badge?.toLowerCase().includes(query) ?? false)
                 ) :
                 rootItems;
             if (filtered.length === 0) {
@@ -793,10 +892,23 @@ ${footerHtml}`;
             }
             setBodyLoading(true, preserveContent);
             try {
-                const items = await loadEntityOptions(field, {
-                    entityType: field.entityType,
-                    query: "",
-                });
+                if (field.entityType === "block" && notebookNames.size === 0 && !field.loader) {
+                    try {
+                        const nbs = await fetchSiYuanNotebooks({includeClosed: field.includeClosed});
+                        nbs.forEach((nb) => notebookNames.set(nb.id, nb.label));
+                    } catch {
+                        // ignore notebook name prefetch failure
+                    }
+                }
+                const items = await loadEntityOptions(
+                    field,
+                    {
+                        entityType: field.entityType,
+                        query: "",
+                        path: field.entityType === "workspace-file" ? (field.rootPath ?? "/data") : undefined,
+                    },
+                    notebookNames,
+                );
                 if (closed || seq !== loadSeq) {
                     return;
                 }
@@ -841,16 +953,18 @@ ${footerHtml}`;
             loadingNodes.add(nodeKey);
             renderList();
             try {
-                const docs = await loadEntityOptions(
+                const children = await loadEntityOptions(
                     field,
-                    {entityType: "document", query: "", notebookId, path},
+                    field.entityType === "workspace-file" ?
+                        {entityType: "workspace-file", query: "", path} :
+                        {entityType: "document", query: "", notebookId, path},
                     notebookNames,
                 );
                 if (closed) {
                     return;
                 }
-                cacheItems(docs);
-                treeChildren.set(nodeKey, docs);
+                cacheItems(children);
+                treeChildren.set(nodeKey, children);
             } catch (error) {
                 if (closed) {
                     return;
@@ -879,7 +993,7 @@ ${footerHtml}`;
             try {
                 const results = await loadEntityOptions(
                     field,
-                    {entityType: "document", query: clean},
+                    {entityType: field.entityType, query: clean},
                     notebookNames,
                 );
                 if (closed || seq !== loadSeq) {
@@ -950,7 +1064,7 @@ ${footerHtml}`;
             const target = event.target as HTMLElement | null;
             const refreshHit = target?.closest?.("[data-psp-ep-refresh]") as HTMLElement | null;
             if (refreshHit) {
-                if (field.entityType === "document" && searchInput?.value.trim()) {
+                if (isRemoteSearchType && searchInput?.value.trim()) {
                     void runDocSearch(searchInput.value, {preserveContent: true});
                 } else {
                     void loadRoot({preserveContent: true});
@@ -963,7 +1077,7 @@ ${footerHtml}`;
                 const nodeKey = expandBtn.dataset.pspEpExpand ?? "";
                 const nb = expandBtn.dataset.pspEpNb ?? "";
                 const path = expandBtn.dataset.pspEpPath ?? "/";
-                if (nodeKey && nb) {
+                if (nodeKey && (field.entityType === "workspace-file" || nb)) {
                     void toggleExpandNode(nodeKey, nb, path);
                 }
                 return;
@@ -973,7 +1087,7 @@ ${footerHtml}`;
                 const nodeKey = expandRow.dataset.pspEpExpandRow ?? "";
                 const nb = expandRow.dataset.pspEpNb ?? "";
                 const path = expandRow.dataset.pspEpPath ?? "/";
-                if (nodeKey && nb) {
+                if (nodeKey && (field.entityType === "workspace-file" || nb)) {
                     void toggleExpandNode(nodeKey, nb, path);
                 }
                 return;
@@ -989,11 +1103,11 @@ ${footerHtml}`;
 
         searchInput?.addEventListener("input", () => {
             const query = searchInput.value;
-            if (field.entityType !== "document") {
+            if (!isRemoteSearchType) {
                 renderList();
                 return;
             }
-            if (browseMode === "tree") {
+            if (field.entityType === "document" && browseMode === "tree") {
                 renderList();
                 return;
             }
@@ -1279,6 +1393,7 @@ ${footerHtml}`;
             title,
             width: field.modalWidth ?? "480px",
             height: isMobileFrontend() ? undefined : (explicitMaxGridHeight ? undefined : "min(540px, 80vh)"),
+            mobileSheet: {initiallyExpanded: false},
             content,
             destroyCallback: () => {
                 this.activeDialogs.delete(dialog);

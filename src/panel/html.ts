@@ -1343,6 +1343,8 @@ export interface TextRowOptions {
     hideLabel?: string;
     copyLabel?: string;
     clearLabel?: string;
+    variablesBarHtml?: string;
+    variablesPosition?: "below" | "above";
     isChild?: boolean;
     className?: string;
     richText?: boolean;
@@ -1369,8 +1371,11 @@ export const textRowHtml = (
     const autocompleteVal = options.autocomplete ?? (secret ? "off" : undefined);
     const autocompleteAttr = autocompleteVal ? ` autocomplete="${escapeHtml(autocompleteVal)}"` : "";
     const spellcheckVal = options.spellcheck === true ? "true" : "false";
+    const varsBarHtml = options.variablesBarHtml ?? "";
+    const varsAbove = Boolean(varsBarHtml) && options.variablesPosition === "above";
+    const varsBelow = Boolean(varsBarHtml) && options.variablesPosition !== "above";
     const hasEnhanced = secret || copyable || clearable || monospace || Boolean(error) ||
-        options.hasValidate === true;
+        options.hasValidate === true || Boolean(varsBarHtml);
 
     if (!hasEnhanced) {
         return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${escapedKey}">
@@ -1420,6 +1425,22 @@ export const textRowHtml = (
         `<div class="${c.inputInner} fn__flex-1">${inputElHtml}${clearBtnHtml}</div>` :
         inputElHtml;
     const groupClasses = `${c.inputGroup} fn__flex-center fn__size200${error ? ` ${c.inputGroupInvalid}` : ""}`;
+    if (varsBarHtml) {
+        return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <div class="${c.textareaWrap}${error ? ` ${c.inputGroupInvalid}` : ""}" data-psp-input-group="${escapedKey}">
+        ${varsAbove ? varsBarHtml : ""}
+        <div class="${c.inputControl}">
+            ${innerHtml}
+            ${actionsHtml}
+        </div>
+        ${varsBelow ? varsBarHtml : ""}
+        <div class="${c.fieldError}${error ? "" : " fn__none"}" data-psp-field-error="${escapedKey}" role="alert">${
+            escapeHtml(error)
+        }</div>
+    </div>
+</div>`;
+    }
     return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
     <span class="fn__space"></span>
@@ -1457,6 +1478,8 @@ export const textareaRowHtml = (
         hasValidate?: boolean;
         copyLabel?: string;
         clearLabel?: string;
+        variablesBarHtml?: string;
+        variablesPosition?: "below" | "above";
         highlight?: NormalizedTextareaHighlight;
         ownerDocument?: Document;
         isChild?: boolean;
@@ -1499,7 +1522,10 @@ export const textareaRowHtml = (
     const errorHtml = `<div class="${c.fieldError}${error ? "" : " fn__none"}" data-psp-field-error="${escapedKey}" role="alert">${
         escapeHtml(error)
     }</div>`;
-    const hasMeta = hasOverlayActions || Boolean(error) || options.hasValidate === true;
+    const varsBarHtml = options.variablesBarHtml ?? "";
+    const varsAbove = Boolean(varsBarHtml) && options.variablesPosition === "above";
+    const varsBelow = Boolean(varsBarHtml) && options.variablesPosition !== "above";
+    const hasMeta = hasOverlayActions || Boolean(error) || options.hasValidate === true || Boolean(varsBarHtml);
 
     if (!hl) {
         const invalidCls = error ? ` ${c.inputGroupInvalid}` : "";
@@ -1511,7 +1537,7 @@ export const textareaRowHtml = (
             `<div class="${c.textareaField}">${taHtml}${overlayToolbarHtml}</div>` :
             taHtml;
         const body = hasMeta ?
-            `<div class="${c.textareaWrap}${invalidCls}" data-psp-input-group="${escapedKey}">${fieldHtml}${errorHtml}</div>` :
+            `<div class="${c.textareaWrap}${invalidCls}" data-psp-input-group="${escapedKey}">${varsAbove ? varsBarHtml : ""}${fieldHtml}${varsBelow ? varsBarHtml : ""}${errorHtml}</div>` :
             taHtml;
         return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
     ${mainHtml(c, title, options.description, options.richText !== false)}
@@ -1549,7 +1575,7 @@ export const textareaRowHtml = (
         ${overlayToolbarHtml}
     </div>`;
     const body = hasMeta ?
-        `<div class="${c.textareaWrap}${error ? ` ${c.inputGroupInvalid}` : ""}" data-psp-input-group="${escapedKey}">${editorHtml}${errorHtml}</div>` :
+        `<div class="${c.textareaWrap}${error ? ` ${c.inputGroupInvalid}` : ""}" data-psp-input-group="${escapedKey}">${varsAbove ? varsBarHtml : ""}${editorHtml}${varsBelow ? varsBarHtml : ""}${errorHtml}</div>` :
         editorHtml;
 
     return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.textareaRow}${extraClass(options.className)}" data-psp-row="${escapedKey}">
@@ -1637,14 +1663,47 @@ export const noteRowHtml = (
     className?: string,
     richText = true,
     actionsLayout: "column" | "row" = "column",
-): string =>
-    `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
+    toneOptions?: {tone?: "neutral" | "info" | "success" | "warning" | "danger"; variant?: "subtle" | "outlined" | "left-accent"; iconHtml?: string;},
+): string => {
+    if (toneOptions?.tone) {
+        const noteToneCls = toneOptions.tone === "neutral" ?
+            c.noteToneNeutral :
+            (toneOptions.tone === "success" ?
+                c.noteToneSuccess :
+                (toneOptions.tone === "warning" ?
+                    c.noteToneWarning :
+                    (toneOptions.tone === "danger" ? c.noteToneDanger : c.noteToneInfo)));
+        const alertToneCls = toneOptions.tone === "neutral" ?
+            c.alertToneNeutral :
+            (toneOptions.tone === "success" ?
+                c.alertToneSuccess :
+                (toneOptions.tone === "warning" ?
+                    c.alertToneWarning :
+                    (toneOptions.tone === "danger" ? c.alertToneDanger : c.alertToneInfo)));
+        const variantCls = toneOptions.variant === "outlined" ?
+            `${c.alertOutlined} ${c.noteOutlined}` :
+            (toneOptions.variant === "left-accent" ? `${c.alertLeftAccent} ${c.noteLeftAccent}` : c.alertSubtle);
+        return `<div class="b3-label config-item ${c.note} ${c.noteToned} ${noteToneCls}${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
+    <div class="${c.alert} ${variantCls} ${alertToneCls}">
+        ${toneOptions.iconHtml ?? ""}
+        <div class="${c.alertBody}">
+            <div class="${c.noteBody}${richText ? ` ${c.richText}` : ""}">${bodyHtml}</div>${
+                actionsHtml ?
+                    `<div class="${c.alertActions}${actionsLayout === "row" ? ` ${c.alertActionsRow}` : ""}">${actionsHtml}</div>` :
+                    ""
+            }
+        </div>
+    </div>
+</div>`;
+    }
+    return `<div class="b3-label config-item ${c.note}${childCls(c, isChild)}${extraClass(className)}" data-psp-row="${escapeHtml(key)}">
     <div class="${c.noteBody}${richText ? ` ${c.richText}` : ""}">${bodyHtml}</div>${
         actionsHtml ?
             `<div class="${c.noteActions}${actionsLayout === "row" ? ` ${c.noteActionsRow}` : ""}">${actionsHtml}</div>` :
             ""
     }
 </div>`;
+};
 
 export const customRowHtml = (
     c: PanelClasses,
@@ -2276,6 +2335,17 @@ const entityRoleOf = (entityType: SiYuanEntityType, hasChildren?: boolean): SiYu
     return hasChildren ? "folder" : "file";
 };
 
+const resolveEntityFallbackIcon = (
+    entityType: SiYuanEntityType,
+    hasChildren: boolean | undefined,
+    ownerDocument: Document | null | undefined,
+): string => {
+    if (entityType === "notebook" || entityType === "document" || entityType === "tag") {
+        return resolveSiYuanDefaultEntityIcon(entityRoleOf(entityType, hasChildren), ownerDocument);
+    }
+    return defaultEntityIconName(entityType);
+};
+
 export const entityTriggerDisplayHtml = (
     c: PanelClasses,
     value: string,
@@ -2283,12 +2353,12 @@ export const entityTriggerDisplayHtml = (
 ): string => {
     const showIcon = options.showIcon !== false;
     if (!value) {
-        const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType), options.ownerDocument);
+        const fallback = resolveEntityFallbackIcon(options.entityType, undefined, options.ownerDocument);
         const iconHtml = showIcon ? entityIconHtml("", fallback, c.entityIcon) : "";
         return `${iconHtml}<span class="${c.entityValue} ${c.entityPlaceholder}">${escapeHtml(options.placeholder)}</span>`;
     }
     const info = formatEntityLabel(value, options);
-    const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType, info.hasChildren), options.ownerDocument);
+    const fallback = resolveEntityFallbackIcon(options.entityType, info.hasChildren, options.ownerDocument);
     const iconHtml = showIcon ? entityIconHtml(info.icon, fallback, c.entityIcon) : "";
     return `${iconHtml}<span class="${c.entityValue}" title="${escapeHtml(info.titleAttr)}">${escapeHtml(info.label)}</span>`;
 };
@@ -2309,7 +2379,7 @@ export const entityTagsHtml = (
     const lockedByMin = minItems > 0 && values.length <= minItems;
     return values.map((id) => {
         const info = formatEntityLabel(id, options);
-        const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType, info.hasChildren), options.ownerDocument);
+        const fallback = resolveEntityFallbackIcon(options.entityType, info.hasChildren, options.ownerDocument);
         const iconHtml = showIcon ? entityIconHtml(info.icon, fallback, c.entityIcon) : "";
         const removeLabel = options.removeLabelTemplate.replace(/\{tag\}/g, info.label);
         const removeBtn = disabled ?

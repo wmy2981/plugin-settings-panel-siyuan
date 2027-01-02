@@ -7,11 +7,19 @@ import {
     colorToHexRgb,
     sameColorValue,
 } from "../core/color";
+import {normalizeDateRangeValue} from "../core/date-range";
+import {normalizeDurationValue} from "../core/duration";
 import {normalizeEntityValue} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
 import {isFilePersisted, normalizeFileValue} from "../core/file";
 import {normalizeIconValue} from "../core/icon";
+import {
+    normalizeCheckboxGroupValue,
+    normalizeObjectListValue,
+} from "../core/list-controls";
 import {normalizeRangeValue, resolveRangeBounds} from "../core/range";
+import {normalizeScheduleValue} from "../core/schedule";
+import {normalizeSpacingValue} from "../core/spacing";
 import {
     normalizeChipsValue,
     normalizeComboboxValue,
@@ -66,6 +74,13 @@ export interface PanelEditsHost {
     syncEntityValue?(container: HTMLElement, encodedKey: string, value: string | readonly string[]): void;
     syncIconValue?(wrap: HTMLElement, encodedKey: string, value: string): void;
     syncFileValue?(container: HTMLElement, encodedKey: string, value: unknown): void;
+    syncDurationValue?(wrap: HTMLElement, encodedKey: string, value: number): void;
+    syncDateRangeValue?(wrap: HTMLElement, encodedKey: string, value: {start: string; end: string;}): void;
+    syncScheduleValue?(wrap: HTMLElement, encodedKey: string, value: unknown): void;
+    syncSpacingValue?(wrap: HTMLElement, encodedKey: string, value: unknown): void;
+    syncCheckboxGroupValue?(container: HTMLElement, encodedKey: string, value: readonly string[]): void;
+    syncSortableListValue?(encodedKey: string, value: unknown): void;
+    syncObjectListValue?(encodedKey: string, value: readonly Record<string, unknown>[]): void;
     kvListLabelsOf?(field: Extract<SettingField, {kind: "kv-list";}>): KvListLabels;
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatRangeThumb?(itemId: string, key: string, value: number, thumb: "start" | "end"): string;
@@ -103,6 +118,13 @@ interface ItemControlGroup {
     entities: ControlBinding<HTMLElement>[];
     icons: ControlBinding<HTMLElement>[];
     files: ControlBinding<HTMLElement>[];
+    durations: ControlBinding<HTMLElement>[];
+    dateRanges: ControlBinding<HTMLElement>[];
+    schedules: ControlBinding<HTMLElement>[];
+    spacings: ControlBinding<HTMLElement>[];
+    checkboxGroups: ControlBinding<HTMLElement>[];
+    sortableLists: ControlBinding<HTMLElement>[];
+    objectLists: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -1225,6 +1247,13 @@ export class PanelEdits {
                     entities: [],
                     icons: [],
                     files: [],
+                    durations: [],
+                    dateRanges: [],
+                    schedules: [],
+                    spacings: [],
+                    checkboxGroups: [],
+                    sortableLists: [],
+                    objectLists: [],
                     inputs: [],
                 };
                 map.set(itemId, group);
@@ -1419,6 +1448,76 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).files.push({element: fileEl, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-duration-wrap]").forEach((el) => {
+            const encoded = el.dataset.pspDurationWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).durations.push({element: el, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-daterange-wrap]").forEach((el) => {
+            const encoded = el.dataset.pspDaterangeWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).dateRanges.push({element: el, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-schedule-wrap]").forEach((el) => {
+            const encoded = el.dataset.pspScheduleWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).schedules.push({element: el, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-spacing-wrap]").forEach((el) => {
+            const encoded = el.dataset.pspSpacingWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).spacings.push({element: el, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-cbgroup]").forEach((el) => {
+            const encoded = el.dataset.pspCbgroup;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).checkboxGroups.push({element: el, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-slist]").forEach((el) => {
+            const encoded = el.dataset.pspSlist;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).sortableLists.push({element: el, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-olist]").forEach((el) => {
+            const encoded = el.dataset.pspOlist;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).objectLists.push({element: el, encoded, key});
             }
         });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
@@ -1616,6 +1715,83 @@ export class PanelEdits {
                     if (field && isFilePersisted(field)) {
                         const val = normalizeFileValue(config[key], field).value;
                         this.host.syncFileValue?.(element, encoded, val);
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.durations) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "duration";}> =>
+                            entry.kind === "duration" && entry.key === key,
+                    );
+                    if (field) {
+                        this.host.syncDurationValue?.(element, encoded, normalizeDurationValue(config[key], field).value);
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.dateRanges) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "date-range";}> =>
+                            entry.kind === "date-range" && entry.key === key,
+                    );
+                    if (field) {
+                        this.host.syncDateRangeValue?.(element, encoded, normalizeDateRangeValue(config[key], field).value);
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.schedules) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "schedule";}> =>
+                            entry.kind === "schedule" && entry.key === key,
+                    );
+                    if (field) {
+                        this.host.syncScheduleValue?.(element, encoded, normalizeScheduleValue(config[key], field).value);
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.spacings) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "spacing";}> =>
+                            entry.kind === "spacing" && entry.key === key,
+                    );
+                    if (field) {
+                        this.host.syncSpacingValue?.(element, encoded, normalizeSpacingValue(config[key], field).value);
+                    }
+                }
+            }
+            for (const {element, encoded, key} of group.checkboxGroups) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "checkbox-group";}> =>
+                            entry.kind === "checkbox-group" && entry.key === key,
+                    );
+                    if (field) {
+                        this.host.syncCheckboxGroupValue?.(element, encoded, normalizeCheckboxGroupValue(config[key], field).value);
+                    }
+                }
+            }
+            for (const {encoded, key} of group.sortableLists) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.host.syncSortableListValue?.(encoded, config[key]);
+                }
+            }
+            for (const {encoded, key} of group.objectLists) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "object-list";}> =>
+                            entry.kind === "object-list" && entry.key === key,
+                    );
+                    if (field) {
+                        this.host.syncObjectListValue?.(encoded, normalizeObjectListValue(config[key], field).value);
                     }
                 }
             }

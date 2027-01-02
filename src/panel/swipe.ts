@@ -111,7 +111,10 @@ const shouldIgnoreTouchTarget = (target: EventTarget | null, boundary: HTMLEleme
         target.closest("[data-psp-range-wrap]") ||
         target.closest("[data-psp-color-alpha-wrap]") ||
         target.closest("[data-psp-combobox-menu]") ||
-        target.closest("[data-psp-file-dropzone]")
+        target.closest("[data-psp-file-dropzone]") ||
+        target.closest("[data-psp-scroll-lock]") ||
+        target.closest("[data-psp-slist-item][draggable='true']") ||
+        target.closest("[data-psp-olist-item][draggable='true']")
     ) {
         return true;
     }
