@@ -72,10 +72,10 @@ const panel = new SettingsPanel({
 
 #### Added
 
-- **P0 Controls & Validation**: Added `password`, `tags`, `hotkey`, `combobox` (portaled to `ownerDocument.body` on desktop and native half-screen bottom sheet on mobile), and `kv-list` (in-place DOM sync, cross-window modal CRUD, reordering, optional `confirmDelete`, and secret values), along with async `optionsProvider` and `<optgroup>` support for `select`, blur-only inline `validate` with zero-shift errors, and configurable search placeholders.
-- **P1 SiYuan Ecosystem Controls**: Added `entity` (`notebook` / `document` / `tag` pickers via SiYuan kernel HTTP APIs), `icon` (host `ownerDocument` `<symbol>` scanning + SiYuan native emoji catalog), and `file` (pure-browser file picker and drag-and-drop reader).
-- **P2 Controls & Color Alpha**: Added `radio` (card/list radio group), `range` (dual-thumb range slider with smooth drag parity), `color` Alpha opacity slider and HEX8/RGBA/HSLA formatting, `heading`, `divider`, and `status` (static/async telemetry rows).
-- **Syntax Highlighting**: Added zero-dependency host `window.hljs` code syntax highlighting for `textarea`.
+- **Input, Selection & Validation Controls** ([#2](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/2)): Added `password`, `tags`, `hotkey`, `combobox` (portaled to `ownerDocument.body` on desktop and native half-screen bottom sheet on mobile), and `kv-list` (in-place DOM sync, cross-window modal CRUD, reordering, optional `confirmDelete`, and secret values), along with async `optionsProvider` and `<optgroup>` support for `select`, blur-only inline `validate` with zero-shift errors, and configurable search placeholders.
+- **SiYuan Ecosystem Controls** ([#2](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/2)): Added `entity` (`notebook` / `document` / `tag` pickers via SiYuan kernel HTTP APIs), `icon` (host `ownerDocument` `<symbol>` scanning + SiYuan native emoji catalog), and `file` (pure-browser file picker and drag-and-drop reader).
+- **Radio, Range, Layout & Color Alpha** ([#2](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/2)): Added `radio` (card/list radio group), `range` (dual-thumb range slider with smooth drag parity), `color` Alpha opacity slider and HEX8/RGBA/HSLA formatting, `heading`, `divider`, and `status` (static/async telemetry rows).
+- **Syntax Highlighting** ([#1](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/1)): Added zero-dependency host `window.hljs` code syntax highlighting for `textarea`.
 - **Disabled Option States**: Added grayed disabled styling for non-interactive and min/max-locked options across all controls.
 
 #### Changed
@@ -136,10 +136,10 @@ const panel = new SettingsPanel({
 
 #### 新增
 
-- **P0 控件与行内校验**：新增 `password`、`tags`、`hotkey`、`combobox`（桌面端挂载至 `ownerDocument.body` 防裁切、移动端采用思源原生半屏底部抽屉）与 `kv-list`（就地差量更新、跨窗口弹窗增删改、排序、可选 `confirmDelete` 确认与密钥脱敏）；为 `select` 增加异步 `optionsProvider` 与 `<optgroup>` 分组；支持失焦触发且无布局抖动的行内 `validate` 校验与可配置搜索占位文案。
-- **P1 思源生态控件**：新增 `entity`（基于内核 HTTP API 的笔记本 / 文档 / 标签选择器）、`icon`（扫描宿主 `ownerDocument` `<symbol>` 图标与思源原生 Emoji 目录）与 `file`（纯浏览器本地文件读取与拖拽导入）。
-- **P2 控件与颜色透明度**：新增 `radio`（卡片/列表单选组）、`range`（支持丝滑拖拽的双端区间滑块）、`color` Alpha 透明度滑块及 HEX8/RGBA/HSLA 格式、`heading`、`divider` 与 `status`（静态/异步只读状态行）。
-- **代码高亮**：为 `textarea` 新增零依赖宿主 `window.hljs` 语法高亮支持。
+- **输入、选择与校验控件**（[#2](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/2)）：新增 `password`、`tags`、`hotkey`、`combobox`（桌面端挂载至 `ownerDocument.body` 防裁切、移动端采用思源原生半屏底部抽屉）与 `kv-list`（就地差量更新、跨窗口弹窗增删改、排序、可选 `confirmDelete` 确认与密钥脱敏）；为 `select` 增加异步 `optionsProvider` 与 `<optgroup>` 分组；支持失焦触发且无布局抖动的行内 `validate` 校验与可配置搜索占位文案。
+- **思源生态控件**（[#2](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/2)）：新增 `entity`（基于内核 HTTP API 的笔记本 / 文档 / 标签选择器）、`icon`（扫描宿主 `ownerDocument` `<symbol>` 图标与思源原生 Emoji 目录）与 `file`（纯浏览器本地文件读取与拖拽导入）。
+- **单选、区间、布局与颜色透明度**（[#2](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/2)）：新增 `radio`（卡片/列表单选组）、`range`（支持丝滑拖拽的双端区间滑块）、`color` Alpha 透明度滑块及 HEX8/RGBA/HSLA 格式、`heading`、`divider` 与 `status`（静态/异步只读状态行）。
+- **代码高亮**（[#1](https://github.com/wmy2981/plugin-settings-panel-siyuan/issues/1)）：为 `textarea` 新增零依赖宿主 `window.hljs` 语法高亮支持。
 - **禁用态展示**：所有控件统一为不可交互项及达到 min/max 锁定的选项提供灰显禁用状态。
 
 #### 变更
