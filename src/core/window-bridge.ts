@@ -5,14 +5,16 @@
  * 插件在 `plugin.json` 中声明 `settingsWindow: true` 并在 `onload()` 注册桥接后，
  * 主窗口的设置面板即可通过 `Symbol.for` 将 toast 与各类 modal 直接路由到独立设置窗口自身。
  */
-import {
-    confirm,
+import * as siyuanApi from "siyuan";
+import type {
+    confirm as siyuanConfirm,
     Dialog,
+    MobileSheetOptions,
     openInputDialog,
     openMobileSheetDialog,
-    showMessage,
-    type MobileSheetOptions,
 } from "siyuan";
+
+export type {MobileSheetOptions};
 
 export type MessageType = "info" | "error";
 
@@ -38,7 +40,7 @@ export interface WindowDialogBridge {
     openDialog?: (options: DialogOptions) => Dialog;
     openMobileSheetDialog?: (options: MobileSheetDialogOptions) => Dialog;
     openInputDialog?: (options: InputDialogOptions) => Dialog;
-    confirm?: typeof confirm;
+    confirm?: typeof siyuanConfirm;
 }
 
 export const SHOW_MESSAGE_BRIDGE = Symbol.for("plugin-settings-panel-siyuan:showMessage");
@@ -62,7 +64,9 @@ const registerShowMessageOnly = (): void => {
     showMessageRefCount++;
     if (!registeredShowMessage) {
         const bridge: ShowMessageFn = (text, timeout, type) => {
-            showMessage(text, timeout, type);
+            if (typeof siyuanApi.showMessage === "function") {
+                siyuanApi.showMessage(text, timeout, type);
+            }
         };
         registeredShowMessage = bridge;
     }
@@ -95,17 +99,17 @@ export const registerWindowDialogBridge = (): void => {
     dialogRefCount++;
     if (!registeredDialogBridge) {
         const bridge: WindowDialogBridge = {};
-        if (typeof Dialog === "function") {
-            bridge.openDialog = (options) => new Dialog(options);
+        if (typeof siyuanApi.Dialog === "function") {
+            bridge.openDialog = (options) => new siyuanApi.Dialog(options);
         }
-        if (typeof openMobileSheetDialog === "function") {
-            bridge.openMobileSheetDialog = (options) => openMobileSheetDialog(options);
+        if (typeof (siyuanApi as {openMobileSheetDialog?: unknown;}).openMobileSheetDialog === "function") {
+            bridge.openMobileSheetDialog = (options) => siyuanApi.openMobileSheetDialog(options);
         }
-        if (typeof openInputDialog === "function") {
-            bridge.openInputDialog = (options) => openInputDialog(options);
+        if (typeof (siyuanApi as {openInputDialog?: unknown;}).openInputDialog === "function") {
+            bridge.openInputDialog = (options) => siyuanApi.openInputDialog(options);
         }
-        if (typeof confirm === "function") {
-            bridge.confirm = confirm;
+        if (typeof (siyuanApi as {confirm?: unknown;}).confirm === "function") {
+            bridge.confirm = siyuanApi.confirm;
         }
         registeredDialogBridge = bridge;
     }

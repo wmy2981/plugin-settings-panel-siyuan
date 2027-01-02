@@ -5,6 +5,7 @@ import type {Plugin} from "siyuan";
 import {
     normalizeItem,
     type ItemConfig,
+    type KeyValueEntry,
     type MultiFileStoreOptions,
     type NormalizedSettingsItem,
     type PanelLogger,
@@ -13,6 +14,7 @@ import {
     type SettingsStoreAdapter,
     type SingleFileStoreOptions,
 } from "../types";
+import {normalizeHotkey} from "./hotkey";
 import {createPanelLogger} from "./logger";
 import {
     CONFIG_IO_CONCURRENCY,
@@ -309,15 +311,161 @@ export const normalizeColorValue = (raw: unknown, allowEmpty = false): string | 
     return undefined;
 };
 
-/** 判定颜色字段是否允许空值。 */
+/** 判定颜色字段是否允许空值（用于存储归一化；内嵌清空按钮需显式开启 `clearable`/`allowClear`）。 */
 export const isColorClearable = (
-    field: Pick<Extract<SettingField, {kind: "color";}>, "default" | "allowClear">,
-): boolean => field.allowClear === true || (field.allowClear !== false && field.default.trim() === "");
+    field: Pick<Extract<SettingField, {kind: "color";}>, "default" | "clearable" | "allowClear">,
+): boolean => {
+    const explicit = field.clearable ?? field.allowClear;
+    return explicit === true || (explicit !== false && field.default.trim() === "");
+};
 
 /** 判定轮播字段是否处于选择持久化模式。 */
 export const isCarouselSelectable = (
     field: Pick<Extract<SettingField, {kind: "carousel";}>, "default" | "selectable">,
 ): boolean => field.selectable === true || (field.selectable !== false && typeof field.default === "string");
+
+/** 归一化自由标签列表值：按规则去空白、去重并钳制上限。 */
+export const normalizeTagsValue = (
+    raw: readonly string[],
+    field: Pick<Extract<SettingField, {kind: "tags";}>, "trim" | "allowDuplicates" | "maxItems">,
+): string[] => {
+    const trim = field.trim !== false;
+    const allowDuplicates = field.allowDuplicates === true;
+    const maxItems = typeof field.maxItems === "number" && Number.isFinite(field.maxItems) && field.maxItems >= 0 ?
+        Math.floor(field.maxItems) :
+        undefined;
+    const result: string[] = [];
+    const seen = new Set<string>();
+    for (const entry of raw) {
+        if (typeof entry !== "string") {
+            continue;
+        }
+        const value = trim ? entry.trim() : entry;
+        if (!value) {
+            continue;
+        }
+        if (!allowDuplicates && seen.has(value)) {
+            continue;
+        }
+        if (maxItems !== undefined && result.length >= maxItems) {
+            break;
+        }
+        seen.add(value);
+        result.push(value);
+    }
+    return result;
+};
+
+/** 判定组合框是否处于多选模式。 */
+export const isComboboxMultiple = (
+    field: Pick<Extract<SettingField, {kind: "combobox";}>, "multiple" | "default">,
+): boolean => field.multiple === true || (field.multiple !== false && Array.isArray(field.default));
+
+/** 判定组合框是否允许清空值（用于存储归一化；内嵌清空按钮需显式开启 `clearable`/`allowClear`）。 */
+export const isComboboxClearable = (
+    field: Pick<Extract<SettingField, {kind: "combobox";}>, "multiple" | "default" | "clearable" | "allowClear">,
+): boolean => {
+    const explicit = field.clearable ?? field.allowClear;
+    return explicit === true ||
+        (explicit !== false && (isComboboxMultiple(field) || field.default === ""));
+};
+
+/** 归一化组合框单选/多选值。 */
+export const normalizeComboboxValue = (
+    raw: unknown,
+    field: Pick<
+        Extract<SettingField, {kind: "combobox";}>,
+        "default" | "options" | "optionsProvider" | "multiple" | "allowCustom" | "clearable" | "allowClear" | "maxItems"
+    >,
+): {value: string | string[]; valid: boolean;} => {
+    const allowed = field.options && !field.optionsProvider && !field.allowCustom ?
+        new Set(field.options.map((option) => option.value)) :
+        undefined;
+    const allowClear = isComboboxClearable(field);
+    if (isComboboxMultiple(field)) {
+        const maxItems = typeof field.maxItems === "number" && Number.isFinite(field.maxItems) && field.maxItems >= 0 ?
+            Math.floor(field.maxItems) :
+            undefined;
+        const normalizeList = (input: readonly unknown[]): string[] => {
+            const list: string[] = [];
+            const seen = new Set<string>();
+            for (const item of input) {
+                if (typeof item !== "string" || item === "") {
+                    continue;
+                }
+                if (seen.has(item)) {
+                    continue;
+                }
+                if (allowed && !allowed.has(item)) {
+                    continue;
+                }
+                if (maxItems !== undefined && list.length >= maxItems) {
+                    break;
+                }
+                seen.add(item);
+                list.push(item);
+            }
+            return list;
+        };
+        if (Array.isArray(raw) && raw.every((entry) => typeof entry === "string")) {
+            return {value: normalizeList(raw), valid: true};
+        }
+        const fallback = Array.isArray(field.default) ? normalizeList(field.default) : [];
+        return {value: fallback, valid: false};
+    }
+    const fallback = typeof field.default === "string" ? field.default : "";
+    if (typeof raw === "string") {
+        if (raw === "" && allowClear) {
+            return {value: "", valid: true};
+        }
+        if (!allowed || allowed.has(raw)) {
+            return {value: raw, valid: true};
+        }
+    }
+    return {value: fallback, valid: false};
+};
+
+/** 归一化动态键值对列表：过滤非法条目、按需去重与钳制上限。 */
+export const normalizeKeyValueList = (
+    raw: readonly unknown[],
+    field: Pick<
+        Extract<SettingField, {kind: "kv-list";}>,
+        "allowDuplicateKeys" | "allowEmptyValue" | "enableToggle" | "maxItems"
+    >,
+): KeyValueEntry[] => {
+    const allowDup = field.allowDuplicateKeys === true;
+    const allowEmptyValue = field.allowEmptyValue !== false;
+    const enableToggle = field.enableToggle === true;
+    const maxItems = typeof field.maxItems === "number" && Number.isFinite(field.maxItems) && field.maxItems >= 0 ?
+        Math.floor(field.maxItems) :
+        undefined;
+    const result: KeyValueEntry[] = [];
+    const seen = new Set<string>();
+    for (const entry of raw) {
+        if (!isPlainObject(entry) || typeof entry.key !== "string" || typeof entry.value !== "string") {
+            continue;
+        }
+        const key = entry.key.trim();
+        if (!key) {
+            continue;
+        }
+        if (!allowEmptyValue && entry.value === "") {
+            continue;
+        }
+        if (!allowDup && seen.has(key)) {
+            continue;
+        }
+        if (maxItems !== undefined && result.length >= maxItems) {
+            break;
+        }
+        seen.add(key);
+        const normalized: KeyValueEntry = enableToggle ?
+            {key, value: entry.value, enabled: entry.enabled !== false} :
+            {key, value: entry.value};
+        result.push(normalized);
+    }
+    return result;
+};
 
 /** 根据字段 schema 归一化任意输入，非法字段自动回落默认值。 */
 export const normalizeConfig = (
@@ -388,7 +536,19 @@ export const normalizeConfig = (
         }
         const value = hasOwn(source, field.key) ? source[field.key] : undefined;
         if (typeof value === "undefined") {
-            result[field.key] = field.kind === "chips" ? normalizeChipsValue(field.default, field) : field.default;
+            if (field.kind === "chips") {
+                result[field.key] = normalizeChipsValue(field.default, field);
+            } else if (field.kind === "tags") {
+                result[field.key] = normalizeTagsValue(field.default, field);
+            } else if (field.kind === "hotkey") {
+                result[field.key] = normalizeHotkey(field.default);
+            } else if (field.kind === "combobox") {
+                result[field.key] = normalizeComboboxValue(field.default, field).value;
+            } else if (field.kind === "kv-list") {
+                result[field.key] = normalizeKeyValueList(field.default, field);
+            } else {
+                result[field.key] = field.default;
+            }
             continue;
         }
         switch (field.kind) {
@@ -401,6 +561,7 @@ export const normalizeConfig = (
                 }
                 break;
             case "text":
+            case "password":
             case "textarea":
                 if (typeof value === "string") {
                     result[field.key] = value;
@@ -456,6 +617,58 @@ export const normalizeConfig = (
                 } else {
                     warn?.(`"${field.key}" should be string[], got ${JSON.stringify(value)}, falling back to default`);
                     result[field.key] = normalizeChipsValue(field.default, field);
+                }
+                break;
+            case "tags":
+                if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) {
+                    result[field.key] = normalizeTagsValue(value, field);
+                } else {
+                    warn?.(`"${field.key}" should be string[], got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = normalizeTagsValue(field.default, field);
+                }
+                break;
+            case "hotkey": {
+                const fallback = normalizeHotkey(field.default);
+                if (typeof value === "string") {
+                    const trimmed = value.trim();
+                    if (trimmed === "") {
+                        result[field.key] = field.allowClear === false && fallback ? fallback : "";
+                    } else {
+                        const normalized = normalizeHotkey(trimmed);
+                        if (normalized) {
+                            result[field.key] = normalized;
+                        } else {
+                            warn?.(`"${field.key}" should be valid hotkey string, got ${JSON.stringify(value)}, falling back to default`);
+                            result[field.key] = fallback;
+                        }
+                    }
+                } else {
+                    warn?.(`"${field.key}" should be string, got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = fallback;
+                }
+                break;
+            }
+            case "combobox": {
+                const checked = normalizeComboboxValue(value, field);
+                if (checked.valid) {
+                    result[field.key] = checked.value;
+                } else {
+                    warn?.(`"${field.key}" has invalid combobox value ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = checked.value;
+                }
+                break;
+            }
+            case "kv-list":
+                if (
+                    Array.isArray(value) &&
+                    value.every((entry) =>
+                        isPlainObject(entry) && typeof entry.key === "string" && typeof entry.value === "string"
+                    )
+                ) {
+                    result[field.key] = normalizeKeyValueList(value, field);
+                } else {
+                    warn?.(`"${field.key}" should be KeyValueEntry[], got ${JSON.stringify(value)}, falling back to default`);
+                    result[field.key] = normalizeKeyValueList(field.default, field);
                 }
                 break;
             case "date": {

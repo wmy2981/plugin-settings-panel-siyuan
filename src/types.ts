@@ -10,6 +10,7 @@ import type {
     DialogOptions,
     InputDialogOptions,
     MobileSheetDialogOptions,
+    MobileSheetOptions,
 } from "./core/window-bridge";
 
 /** 设置项适用的前端标识。 */
@@ -30,10 +31,32 @@ export type DatePickerMode = "date" | "datetime-local" | "time";
 /** 单个条目的配置键值对象。 */
 export type ItemConfig = Record<string, unknown>;
 
-/** 下拉选项。label 支持纯文本或 i18n key。 */
+/** 下拉选项。label 与 group 支持纯文本或 i18n key。 */
 export interface SettingOption {
     value: string;
     label: string;
+    /** 可选分组标题（在 `select` 中渲染为原生 `<optgroup>`，在 `combobox` 中渲染为分组标题）。 */
+    group?: string;
+}
+
+/** 可搜索组合框选项（支持分组、副标题说明与图标）。 */
+export interface ComboboxOption extends SettingOption {
+    /** 选项副标题说明（纯文本或 i18n key，参与输入过滤）。 */
+    description?: string;
+    /** 思源内置 SVG symbol 名（如 `iconSparkles`）。 */
+    icon?: string;
+    /** 自定义完整 SVG 标记（优先级高于 `icon`）。 */
+    iconSvg?: string;
+}
+
+/** 动态键值对列表条目。 */
+export interface KeyValueEntry {
+    /** 键名。 */
+    key: string;
+    /** 键值。 */
+    value: string;
+    /** 可选启用状态（仅当字段开启 `enableToggle: true` 时生效并持久化）。 */
+    enabled?: boolean;
 }
 
 /** 分段滑块选项。label 支持纯文本或 i18n key，可选附带图标。 */
@@ -172,6 +195,7 @@ export interface PanelClasses {
     readonly note: string;
     readonly noteBody: string;
     readonly noteActions: string;
+    readonly noteActionsRow: string;
     readonly richText: string;
     readonly richTable: string;
     readonly textareaRow: string;
@@ -268,6 +292,82 @@ export interface PanelClasses {
     readonly customRow: string;
     readonly customBlock: string;
     readonly customSlot: string;
+    readonly inputGroup: string;
+    readonly inputGroupInvalid: string;
+    readonly inputControl: string;
+    readonly inputInner: string;
+    readonly inputClear: string;
+    readonly inputHasClear: string;
+    readonly inputActions: string;
+    readonly inputActionBtn: string;
+    readonly inputMonospace: string;
+    readonly textareaWrap: string;
+    readonly textareaField: string;
+    readonly textareaClear: string;
+    readonly textareaToolbar: string;
+    readonly fieldError: string;
+    readonly optionsStatus: string;
+    readonly optionsRetry: string;
+    readonly tagsRow: string;
+    readonly tagsBlock: string;
+    readonly tags: string;
+    readonly tagsList: string;
+    readonly tagItem: string;
+    readonly tagLabel: string;
+    readonly tagRemove: string;
+    readonly tagsInputRow: string;
+    readonly tagsInput: string;
+    readonly tagsAddBtn: string;
+    readonly hotkeyRow: string;
+    readonly hotkey: string;
+    readonly hotkeyTrigger: string;
+    readonly hotkeyRecording: string;
+    readonly hotkeyValue: string;
+    readonly hotkeyPlaceholder: string;
+    readonly hotkeyClear: string;
+    readonly hotkeyActions: string;
+    readonly hotkeyBtn: string;
+    readonly comboboxRow: string;
+    readonly comboboxBlock: string;
+    readonly combobox: string;
+    readonly comboboxTrigger: string;
+    readonly comboboxTriggerOpen: string;
+    readonly comboboxValue: string;
+    readonly comboboxPlaceholder: string;
+    readonly comboboxTags: string;
+    readonly comboboxTag: string;
+    readonly comboboxTagRemove: string;
+    readonly comboboxClear: string;
+    readonly comboboxChevron: string;
+    readonly comboboxMenu: string;
+    readonly comboboxSearchField: string;
+    readonly comboboxSearch: string;
+    readonly comboboxList: string;
+    readonly comboboxGroup: string;
+    readonly comboboxOption: string;
+    readonly comboboxOptionActive: string;
+    readonly comboboxOptionSelected: string;
+    readonly comboboxOptionCheck: string;
+    readonly comboboxOptionIcon: string;
+    readonly comboboxOptionText: string;
+    readonly comboboxOptionLabel: string;
+    readonly comboboxOptionDesc: string;
+    readonly comboboxCustomOption: string;
+    readonly comboboxEmpty: string;
+    readonly kvListRow: string;
+    readonly kvList: string;
+    readonly kvListItems: string;
+    readonly kvListItem: string;
+    readonly kvListItemDisabled: string;
+    readonly kvListToggle: string;
+    readonly kvListMain: string;
+    readonly kvListKey: string;
+    readonly kvListValue: string;
+    readonly kvListValueSecret: string;
+    readonly kvListItemActions: string;
+    readonly kvListBtn: string;
+    readonly kvListEmpty: string;
+    readonly kvListFooter: string;
 }
 
 /** 页签分类声明。 */
@@ -404,7 +504,21 @@ export interface PanelLifecycleContext {
     readonly currentTab: string | undefined;
 }
 
-/** 面板支持的 16 种设置字段类型（含数值滑块 `slider`、步进器 `stepper`、分段滑块 `segmented`、多选芯片 `chips`、滚筒选择器 `wheel`、日历选择 `date`、颜色选择 `color`、轮播 `carousel` 与自绘控件 `custom`）。 */
+/** 按钮点击前的可选二次确认弹窗配置。 */
+export interface ButtonConfirmOptions {
+    /** 确认弹窗标题（默认复用按钮所属字段标题）。 */
+    title?: string;
+    /** 确认正文文案（纯文本或 i18n key）。 */
+    text: string;
+    /** 是否按危险删除样式展示确认按钮（默认 `false`）。 */
+    isDelete?: boolean;
+    /** 自定义确认按钮文案（纯文本或 i18n key）。 */
+    confirmLabel?: string;
+    /** 自定义取消按钮文案（纯文本或 i18n key）。 */
+    cancelLabel?: string;
+}
+
+/** 面板支持的 21 种设置字段类型（全部支持按需禁用、富文本开关与细粒度特性参数配置）。 */
 export type SettingField =
     | {
         kind: "switch";
@@ -412,6 +526,10 @@ export type SettingField =
         title: string;
         description?: string;
         default: boolean;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -421,6 +539,61 @@ export type SettingField =
         description?: string;
         default: string;
         placeholder?: string;
+        /** HTML 输入类型（未开启 `secret` 时生效，默认 `"text"`）。 */
+        inputType?: "text" | "url" | "email" | "tel" | "search";
+        /** 是否以敏感掩码模式输入（支持显隐切换与 `autocomplete="off"`，默认 `false`）。 */
+        secret?: boolean;
+        /** 开启 `secret` 时是否允许切换明文/掩码显示（默认 `true`）。 */
+        revealable?: boolean;
+        /** 是否显示一键复制按钮（默认 `false`）。 */
+        copyable?: boolean;
+        /** 是否在输入框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 是否使用等宽字体展示（默认 `false`）。 */
+        monospace?: boolean;
+        /** 最大字符长度限制（原生 `maxlength`）。 */
+        maxLength?: number;
+        /** 原生 `autocomplete` 属性（`secret: true` 时默认 `"off"`）。 */
+        autocomplete?: string;
+        /** 是否开启浏览器拼写检查（默认 `false`）。 */
+        spellcheck?: boolean;
+        /** 提交落盘时是否自动裁剪首尾空白（默认 `false`）。 */
+        trim?: boolean;
+        /** 行内格式校验钩子：返回非空错误文案（纯文本或 i18n key）时显示行内提示并阻止落盘，返回 `null`/`undefined` 表示通过。 */
+        validate?: (value: string) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "password";
+        key: string;
+        title: string;
+        description?: string;
+        default: string;
+        placeholder?: string;
+        /** 是否允许切换明文/掩码显示（默认 `true`）。 */
+        revealable?: boolean;
+        /** 是否显示一键复制按钮（默认 `true`）。 */
+        copyable?: boolean;
+        /** 是否在输入框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 是否使用等宽字体展示（默认 `true`）。 */
+        monospace?: boolean;
+        /** 最大字符长度限制（原生 `maxlength`）。 */
+        maxLength?: number;
+        /** 原生 `autocomplete` 属性（默认 `"off"`）。 */
+        autocomplete?: string;
+        /** 提交落盘时是否自动裁剪首尾空白（默认 `false`）。 */
+        trim?: boolean;
+        /** 行内格式校验钩子：返回非空错误文案（纯文本或 i18n key）时显示行内提示并阻止落盘。 */
+        validate?: (value: string) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -431,6 +604,20 @@ export type SettingField =
         default: string;
         placeholder?: string;
         rows?: number;
+        /** 拖拽调整尺寸方向（默认 `"vertical"`）。 */
+        resize?: "none" | "vertical" | "horizontal" | "both";
+        /** 最大字符长度限制（原生 `maxlength`）。 */
+        maxLength?: number;
+        /** 是否开启浏览器拼写检查（默认 `false`）。 */
+        spellcheck?: boolean;
+        /** 是否显示一键复制按钮（默认 `false`）。 */
+        copyable?: boolean;
+        /** 是否在输入区内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 是否使用等宽字体展示（未启用 `highlight` 时生效，默认 `false`）。 */
+        monospace?: boolean;
+        /** 行内格式校验钩子：返回非空错误文案（纯文本或 i18n key）时显示行内提示并阻止落盘。 */
+        validate?: (value: string) => string | null | undefined;
         /**
          * 可选代码语法高亮配置（零外部依赖，按需复用思源宿主 `window.hljs` 并自动跟随思源亮/暗代码块高亮主题）。
          * - 传字符串：等价于 `{language}`（如 `"css"`、`"json"`、`"javascript"`）；
@@ -438,6 +625,10 @@ export type SettingField =
          * - 省略或语言为空：渲染原有裸 `<textarea>`，零额外 DOM 与运行期开销。
          */
         highlight?: string | TextareaHighlightOptions;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -450,6 +641,18 @@ export type SettingField =
         max?: number;
         step?: number;
         unit?: string;
+        /** 占位提示文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 是否在输入框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 是否使用等宽字体展示（默认 `false`）。 */
+        monospace?: boolean;
+        /** 行内数值校验钩子：返回非空错误文案（纯文本或 i18n key）时显示行内提示并阻止落盘。 */
+        validate?: (value: number) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -481,6 +684,12 @@ export type SettingField =
          * - `false`：始终仅通过提示气泡显示数值。
          */
         showValue?: boolean;
+        /** 是否启用悬停提示气泡（默认 `true`）。 */
+        showTooltip?: boolean;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -499,8 +708,16 @@ export type SettingField =
         unit?: string;
         /** 是否允许直接在中间输入框键入数值（默认 `true`；设为 `false` 时仅通过 `−`/`+` 与方向键调整）。 */
         editable?: boolean;
+        /** 是否支持长按 `−`/`+` 连续加减（默认 `true`）。 */
+        repeatOnHold?: boolean;
+        /** `PageUp`/`PageDown` 的步进倍率（默认 `10`）。 */
+        pageStep?: number;
         /** 自定义展示文案格式化函数（`editable: false` 时用于展示文本，始终用于 `aria-valuetext`）。 */
         formatValue?: (value: number) => string;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -509,8 +726,18 @@ export type SettingField =
         title: string;
         description?: string;
         default: string;
+        /** 静态选项列表（支持 `group` 字段渲染原生 `<optgroup>`，同时作为异步加载失败时的回退列表）。 */
         options?: SettingOption[];
-        optionsProvider?: () => SettingOption[];
+        /** 动态选项提供函数，支持同步数组或异步 `Promise`（内置加载态与错误回退）。 */
+        optionsProvider?: () => SettingOption[] | Promise<SettingOption[]>;
+        /** 异步选项加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步选项加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -520,13 +747,19 @@ export type SettingField =
         description?: string;
         default: string;
         options?: SegmentedOption[];
-        optionsProvider?: () => SegmentedOption[];
+        optionsProvider?: () => SegmentedOption[] | Promise<SegmentedOption[]>;
+        /** 是否开启滑块平移动画（默认 `true`）。 */
+        animated?: boolean;
         /**
          * 渲染布局：
          * - `"block"`（默认）：标题与说明下方整行铺开（复刻思源集市/代码片段页签栏风格）；
          * - `"row"`：标题右侧行内展示（窄屏自动换行铺满）。
          */
         layout?: "row" | "block";
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -536,7 +769,14 @@ export type SettingField =
         description?: string;
         default: readonly string[];
         options?: ChipOption[];
-        optionsProvider?: () => ChipOption[];
+        /** 动态选项提供函数，支持同步数组或异步 `Promise`（内置加载态与错误回退）。 */
+        optionsProvider?: () => ChipOption[] | Promise<ChipOption[]>;
+        /** 异步选项加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步选项加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 异步加载失败时是否显示重试按钮（默认 `true`）。 */
+        retryable?: boolean;
         /** 最少需保持选中的数量（默认 `0`，允许全部取消选中）。 */
         min?: number;
         /** 最多允许同时选中的数量（省略或传入 `undefined` / `Infinity` 表示不限）。 */
@@ -549,6 +789,10 @@ export type SettingField =
         layout?: "row" | "block";
         /** 是否在选中芯片前显示勾选图标（默认 `true`）。 */
         showCheckIcon?: boolean;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -558,7 +802,14 @@ export type SettingField =
         description?: string;
         default: string;
         options?: SettingOption[];
-        optionsProvider?: () => SettingOption[];
+        /** 动态选项提供函数，支持同步数组或异步 `Promise`（内置加载态与错误回退）。 */
+        optionsProvider?: () => SettingOption[] | Promise<SettingOption[]>;
+        /** 异步选项加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步选项加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 异步加载失败时是否显示重试按钮（默认 `true`）。 */
+        retryable?: boolean;
         /** 同时可见行数（自动归一化为奇数，范围 `3`..`7`，默认 `5`）。 */
         visibleItems?: number;
         /** 单项高度（px，默认 `28`，与思源下拉选择器一致）。 */
@@ -569,6 +820,174 @@ export type SettingField =
          * - `"block"`：标题与说明下方整行铺开。
          */
         layout?: "row" | "block";
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "tags";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认标签列表。 */
+        default: readonly string[];
+        /** 输入框占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 粘贴或输入批量拆分分隔符（默认 `/[\r\n,;，；]+/`，可传正则或分隔符字符串数组）。 */
+        separators?: readonly string[] | RegExp;
+        /** 是否自动去除首尾空白（默认 `true`）。 */
+        trim?: boolean;
+        /** 是否允许重复标签（默认 `false`）。 */
+        allowDuplicates?: boolean;
+        /** 最多允许添加的标签数量（省略或 `Infinity` 表示不限）。 */
+        maxItems?: number;
+        /** 是否在标签输入框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** 是否显示右侧正方形 `+` 添加按钮（默认 `true`）。 */
+        showAddButton?: boolean;
+        /** 失焦时是否自动提交输入框中的未添加文本（默认 `false`）。 */
+        addOnBlur?: boolean;
+        /** 输入框为空时按 `Backspace` 是否删除最后一个标签（默认 `true`）。 */
+        backspaceToRemove?: boolean;
+        /** 粘贴含分隔符文本时是否自动批量拆分为多条标签（默认 `true`）。 */
+        pasteSplit?: boolean;
+        /** 单个标签校验钩子：返回非空错误文案（纯文本或 i18n key）时阻止添加并展示行内提示。 */
+        validate?: (tag: string, existing: readonly string[]) => string | null | undefined;
+        /** 渲染布局：`"block"`（默认）或 `"row"`。 */
+        layout?: "row" | "block";
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "hotkey";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认思源快捷键字符串（如 `"⌥⇧P"`、`"⌘K"` 或 `""`）。 */
+        default: string;
+        /** 空值时的占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 录制中提示文案（纯文本或 i18n key）。 */
+        recordingPlaceholder?: string;
+        /** 是否允许录制不含修饰键的普通单键（默认 `false`，功能键 `F1`–`F24` 始终允许）。 */
+        allowSingleKey?: boolean;
+        /** 是否在快捷键框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** @deprecated 请优先使用 `clearable`；显式设为 `true` 时显示内嵌清空叉号按钮（默认 `false`）。 */
+        allowClear?: boolean;
+        /** 是否显示重置为默认快捷键按钮（默认在 `default !== ""` 时为 `true`）。 */
+        allowReset?: boolean;
+        /** 自定义快捷键校验/冲突检测钩子：返回非空错误文案（纯文本或 i18n key）时阻止落盘并显示提示。 */
+        validate?: (hotkey: string) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "combobox";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认值：单选模式为 `string`，多选模式（`multiple: true`）为 `readonly string[]`。 */
+        default: string | readonly string[];
+        /** 静态选项列表（支持 `group` 分组与 `description` 说明，同时作为异步回退）。 */
+        options?: ComboboxOption[];
+        /** 动态选项提供函数，支持同步数组或异步 `Promise`（内置加载态与错误回退）。 */
+        optionsProvider?: () => ComboboxOption[] | Promise<ComboboxOption[]>;
+        /** 是否开启多选模式（默认 `false`；或当 `default` 为数组时自动启用）。 */
+        multiple?: boolean;
+        /** 是否允许自由输入不在选项列表中的自定义值（默认 `false`）。 */
+        allowCustom?: boolean;
+        /** 是否在下拉框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** @deprecated 请优先使用 `clearable`；显式设为 `true` 时显示内嵌清空叉号按钮（默认 `false`）。 */
+        allowClear?: boolean;
+        /** 是否在弹出菜单顶部显示搜索过滤输入框（默认 `true`）。 */
+        searchable?: boolean;
+        /** 下拉内搜索框占位文案（纯文本或 i18n key）。 */
+        searchPlaceholder?: string;
+        /** 是否在下拉内搜索框中显示清空叉号按钮（默认 `false`）。 */
+        searchClearable?: boolean;
+        /** 选中选项后是否自动收起菜单（单选默认 `true`，多选默认 `false`）。 */
+        closeOnSelect?: boolean;
+        /** 下拉选项列表最大高度（px，默认 `240`）。 */
+        maxMenuHeight?: number;
+        /** 异步选项加载中文案（纯文本或 i18n key）。 */
+        loadingText?: string;
+        /** 异步选项加载失败文案（纯文本或 i18n key）。 */
+        errorText?: string;
+        /** 异步加载失败时是否显示重试按钮（默认 `true`）。 */
+        retryable?: boolean;
+        /** 触发器未选择时的占位文案（纯文本或 i18n key）。 */
+        placeholder?: string;
+        /** 下拉内过滤无匹配项时的空态文案（纯文本或 i18n key）。 */
+        emptyText?: string;
+        /** 多选模式下最多允许选中的数量（省略或 `Infinity` 表示不限）。 */
+        maxItems?: number;
+        /** 渲染布局：单选默认 `"row"`，多选默认 `"block"`。 */
+        layout?: "row" | "block";
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
+        className?: string;
+    }
+    | {
+        kind: "kv-list";
+        key: string;
+        title: string;
+        description?: string;
+        /** 默认键值对条目列表。 */
+        default: readonly KeyValueEntry[];
+        /** 键名列/表单标签（纯文本或 i18n key）。 */
+        keyLabel?: string;
+        /** 键值列/表单标签（纯文本或 i18n key）。 */
+        valueLabel?: string;
+        /** 键名输入框占位文案（纯文本或 i18n key）。 */
+        keyPlaceholder?: string;
+        /** 键值输入框占位文案（纯文本或 i18n key）。 */
+        valuePlaceholder?: string;
+        /** 新增按钮文案（纯文本或 i18n key）。 */
+        addLabel?: string;
+        /** 空列表占位文案（纯文本或 i18n key）。 */
+        emptyText?: string;
+        /** 新增弹窗标题（纯文本或 i18n key）。 */
+        modalTitleAdd?: string;
+        /** 编辑弹窗标题（纯文本或 i18n key）。 */
+        modalTitleEdit?: string;
+        /** 是否允许新增条目（默认 `true`）。 */
+        addable?: boolean;
+        /** 是否允许编辑已有条目（默认 `true`）。 */
+        editable?: boolean;
+        /** 是否允许删除条目（默认 `true`）。 */
+        deletable?: boolean;
+        /** 删除条目前是否弹出二次确认框（默认 `false`）。 */
+        confirmDelete?: boolean;
+        /** 是否允许重复 `key`（默认 `false`）。 */
+        allowDuplicateKeys?: boolean;
+        /** 是否允许空 `value`（默认 `true`）。 */
+        allowEmptyValue?: boolean;
+        /** 是否为每条记录提供独立的启用开关（默认 `false`）。 */
+        enableToggle?: boolean;
+        /** 是否允许上下排序（默认 `true`）。 */
+        sortable?: boolean;
+        /** 键值是否按敏感内容掩码展示（默认 `false`）。 */
+        secretValue?: boolean;
+        /** 最多允许添加的条目数（省略或 `Infinity` 表示不限）。 */
+        maxItems?: number;
+        /** 单条记录保存前校验钩子：返回非空错误文案（纯文本或 i18n key）阻止保存并在弹窗内提示。 */
+        validate?: (entry: KeyValueEntry, entries: readonly KeyValueEntry[], index: number) => string | null | undefined;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -588,6 +1007,10 @@ export type SettingField =
         step?: string;
         /** 是否必选（为 `true` 时不可清空为空值，默认 `false`）。 */
         required?: boolean;
+        /** 是否在日期输入框内显示一键清空叉号按钮（默认 `false`，`required: true` 时强制关闭）。 */
+        clearable?: boolean;
+        /** 是否在触发器内显示日历/时钟图标（默认 `true`）。 */
+        showIcon?: boolean;
         /** 弹窗标题（纯文本或 i18n key；省略时复用字段标题，或按思源锚定样式打开）。 */
         pickerTitle?: string;
         /** 可选 BCP 47 语言标签（透传给思源 `openDatePicker`）。 */
@@ -596,6 +1019,10 @@ export type SettingField =
         placeholder?: string;
         /** 自定义展示格式化函数（仅影响按钮上的可读文本，不改变存储值）。 */
         formatValue?: (value: string) => string;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -603,10 +1030,14 @@ export type SettingField =
         key: string;
         title: string;
         description?: string;
-        /** 默认值（3/6 位 HEX，如 `"#3575f0"`；当 `allowClear: true` 或默认空串时允许 `""`）。 */
+        /** 默认值（3/6 位 HEX，如 `"#3575f0"`；当 `clearable`/`allowClear` 为 `true` 或默认空串时允许 `""`）。 */
         default: string;
-        /** 是否允许清空为空串 `""`（默认在 `default === ""` 时为 `true`，否则为 `false`）。 */
+        /** 是否在颜色输入框内显示一键清空叉号按钮（默认 `false`）。 */
+        clearable?: boolean;
+        /** @deprecated 请优先使用 `clearable`；显式设为 `true` 时允许清空并显示内嵌清空叉号按钮（默认 `false`）。 */
         allowClear?: boolean;
+        /** 是否在色块旁显示 HEX 色值文案（默认 `true`）。 */
+        showCode?: boolean;
         /** 空值打开取色器时的初始参考色（默认 `"#3575f0"`）。 */
         fallbackColor?: string;
         /** 可选快捷预设色板（HEX 列表）。 */
@@ -619,6 +1050,10 @@ export type SettingField =
         onPreview?: (hex: string) => void;
         /** 预览结束清理回调（确认、取消或销毁时触发一次）。 */
         onPreviewEnd?: () => void;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -645,12 +1080,18 @@ export type SettingField =
         showArrows?: boolean;
         /** 是否显示底部圆点指示器（默认 `true`）。 */
         showIndicators?: boolean;
+        /** 移动端是否启用横向触摸滑动切卡（默认 `true`）。 */
+        swipeable?: boolean;
         /** 是否启用自动轮播（默认 `false`；仅展示模式生效，自动遵守减少动态效果设置并在悬停/聚焦/触摸时暂停）。 */
         autoplay?: boolean;
         /** 自动轮播间隔毫秒数（`>= 1000` 生效，默认 `5000`；仅展示模式生效，传值且未设置 `autoplay: false` 时亦自动开启）。 */
         autoplayMs?: number;
         /** 卡片通过用户操作切换后的回调（展示模式与选择模式均支持）。 */
         onSlideChange?: (value: string, index: number, context: PanelActionContext) => void;
+        /** 是否禁用该字段控件（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段正文启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         className?: string;
     }
     | {
@@ -662,6 +1103,8 @@ export type SettingField =
         /** 渲染模式：`"rich"`（默认，启用安全富文本排版）或 `"plain"`（仅纯文本与占位符链接）。 */
         format?: "rich" | "plain";
         actions?: NoteAction[];
+        /** 动作按钮排列方式：`"column"`（默认右侧竖排）或 `"row"`（横向并排）。 */
+        actionsLayout?: "column" | "row";
         className?: string;
     }
     | {
@@ -674,6 +1117,12 @@ export type SettingField =
         icon?: string;
         iconSvg?: string;
         label: string | ((context: PanelActionContext) => string);
+        /** 点击前可选二次确认提示（传纯文本/i18n key 或确认弹窗配置对象）。 */
+        confirm?: string | ButtonConfirmOptions;
+        /** 是否禁用该按钮（默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         onClick: (context: PanelActionContext) => void | Promise<void>;
         className?: string;
     }
@@ -695,6 +1144,10 @@ export type SettingField =
         layout?: "row" | "block";
         /** 额外参与全局搜索索引的文案或动态求值函数。 */
         searchText?: string | ((context: PanelActionContext) => string);
+        /** 是否禁用该字段控件（透传至 `context.disabled`，默认 `false`）。 */
+        disabled?: boolean;
+        /** 是否对该字段说明启用富文本（默认跟随面板 `richText` 配置）。 */
+        richText?: boolean;
         /** 附加到该行的自定义 CSS 类名。 */
         className?: string;
         /**
@@ -824,6 +1277,8 @@ export interface MultiFileStoreOptions extends BuiltinStoreOptions {
 export interface PanelSearchOptions {
     /** 是否启用全局搜索（默认 `true`）。 */
     enabled?: boolean;
+    /** 是否在搜索输入框内显示一键清空叉号按钮（默认 `true`）。 */
+    clearable?: boolean;
     /** 快捷键配置（默认全部启用）。 */
     shortcuts?: boolean | {
         find?: boolean;
@@ -886,6 +1341,8 @@ export interface PanelDesktopLayoutOptions {
 
 /** 移动端交互配置。 */
 export interface PanelMobileOptions {
+    /** 是否优先调用思源官方原生底部抽屉 API 打开设置面板（默认 `true`，不支持时自动回退 `Setting`/`Dialog`）。 */
+    sheet?: boolean | MobileSheetOptions;
     /** 是否启用新版移动端页签交互（默认 `true`）。 */
     newTabBar?: boolean;
     /** 开启新版页签交互时是否启用内容区左右滑动切页（默认 `true`）。 */

@@ -12,11 +12,11 @@
  * 3. 目标窗口尚未登记桥接：优先提取目标窗口中已有弹窗原型链上的原生 `Dialog` 构造器，
  *    仍不可用时在目标文档 `body` 上构造原生风格 `.b3-dialog` 降级弹窗，确保绝不误弹到主窗口。
  */
-import {
-    confirm,
+import * as siyuanApi from "siyuan";
+import type {
     Dialog,
-    openInputDialog,
-    openMobileSheetDialog,
+    openInputDialog as OpenInputDialogFn,
+    openMobileSheetDialog as OpenMobileSheetDialogFn,
 } from "siyuan";
 import {isMobileFrontend} from "./frontend";
 import {showMessageInDocument} from "./message";
@@ -28,6 +28,38 @@ import {
     type InputDialogOptions,
     type MobileSheetDialogOptions,
 } from "./window-bridge";
+
+const resolveNativeMobileSheet = (): typeof OpenMobileSheetDialogFn | undefined => {
+    const fn = (siyuanApi as {openMobileSheetDialog?: unknown;}).openMobileSheetDialog;
+    return typeof fn === "function" ? (fn as typeof OpenMobileSheetDialogFn) : undefined;
+};
+
+const resolveNativeInputDialog = (): typeof OpenInputDialogFn | undefined => {
+    const fn = (siyuanApi as {openInputDialog?: unknown;}).openInputDialog;
+    return typeof fn === "function" ? (fn as typeof OpenInputDialogFn) : undefined;
+};
+
+const resolveNativeConfirm = (): ((...args: unknown[]) => unknown) | undefined => {
+    const fn = (siyuanApi as {confirm?: unknown;}).confirm;
+    return typeof fn === "function" ? (fn as (...args: unknown[]) => unknown) : undefined;
+};
+
+const stripMobileSheet = (options: MobileSheetDialogOptions): DialogOptions => {
+    const {mobileSheet: _mobileSheet, ...rest} = options;
+    return rest;
+};
+
+const openMainMobileSheetOrDialog = (options: MobileSheetDialogOptions): Dialog => {
+    const nativeSheet = resolveNativeMobileSheet();
+    if (nativeSheet) {
+        try {
+            return nativeSheet(options);
+        } catch {
+            // 宿主 API 不支持或异常时自动回退至普通 Dialog
+        }
+    }
+    return new siyuanApi.Dialog(stripMobileSheet(options));
+};
 
 export type DialogTarget = Dialog | Document | Element | null | undefined;
 
@@ -141,7 +173,7 @@ const resolveDialogCtorFromInstance = (
     while (proto && proto !== Object.prototype && proto !== remoteObjectProto) {
         const ctor = (proto as {constructor?: unknown;}).constructor;
         const hasDestroy = typeof (proto as {destroy?: unknown;}).destroy === "function";
-        if (typeof ctor === "function" && hasDestroy && ctor !== Dialog) {
+        if (typeof ctor === "function" && hasDestroy && ctor !== siyuanApi.Dialog) {
             candidate = ctor as DialogConstructor;
         }
         proto = Object.getPrototypeOf(proto);
@@ -348,10 +380,15 @@ const openRawDialogInTarget = (
     if (TargetDialog) {
         return new TargetDialog(options);
     }
+    if (isMainDocument(targetDoc)) {
+        return isMobileFrontend() ?
+            openMainMobileSheetOrDialog(options) :
+            new siyuanApi.Dialog(options);
+    }
     if (targetDoc.body) {
         return createFallbackDialogInDocument(targetDoc, options);
     }
-    return new Dialog(options);
+    return new siyuanApi.Dialog(options);
 };
 
 const openConfirmFallback = (
@@ -623,53 +660,76 @@ const openInputFallback = (
     return dialog;
 };
 
-/** 在指定文档或对话框所属窗口中打开自定义 `Dialog`；未指定或即为主窗口时直接走原生 `new Dialog`。 */
+/** 在指定文档或对话框所属窗口中打开自定义 `Dialog`；移动端自动优先走思源原生底部抽屉 API，不支持时回退 `new Dialog`。 */
 export const openDialogInDocument = (
     target: DialogTarget,
     options: DialogOptions,
 ): Dialog => {
     const {doc, hostDialog} = resolveTarget(target);
     if (isMainDocument(doc)) {
-        return new Dialog(options);
+        if (isMobileFrontend()) {
+            return openMainMobileSheetOrDialog(options);
+        }
+        return new siyuanApi.Dialog(options);
     }
     return openRawDialogInTarget(doc as Document, hostDialog, options);
 };
 
-/** 在指定文档或对话框所属窗口中打开自适应底部抽屉/对话框；未指定或即为主窗口时直接走原生 `openMobileSheetDialog`。 */
+/** 在指定文档或对话框所属窗口中打开自适应底部抽屉/对话框；未指定或即为主窗口时优先走原生 `openMobileSheetDialog`，不支持时自动回退 `Dialog`。 */
 export const openMobileSheetDialogInDocument = (
     target: DialogTarget,
     options: MobileSheetDialogOptions,
 ): Dialog => {
     const {doc, hostDialog} = resolveTarget(target);
     if (isMainDocument(doc)) {
-        return openMobileSheetDialog(options);
+        return openMainMobileSheetOrDialog(options);
     }
     const targetDoc = doc as Document;
     const bridged = targetWindowOf(targetDoc)?.[DIALOG_BRIDGE]?.openMobileSheetDialog;
     if (typeof bridged === "function") {
-        return bridged(options);
+        try {
+            return bridged(options);
+        } catch {
+            // 桥接不支持时回退目标窗口 Dialog
+        }
     }
-    return openRawDialogInTarget(targetDoc, hostDialog, options);
+    return openRawDialogInTarget(targetDoc, hostDialog, stripMobileSheet(options));
 };
 
-/** 在指定文档或对话框所属窗口中打开单输入框对话框；未指定或即为主窗口时直接走原生 `openInputDialog`。 */
+/** 在指定文档或对话框所属窗口中打开单输入框对话框；移动端默认启用原生底部抽屉，宿主不支持时自动回退 `Dialog`。 */
 export const openInputDialogInDocument = (
     target: DialogTarget,
     options: InputDialogOptions,
 ): Dialog => {
     const {doc, hostDialog} = resolveTarget(target);
     if (isMainDocument(doc)) {
-        return openInputDialog(options);
+        const nativeInput = resolveNativeInputDialog();
+        if (nativeInput) {
+            const hasSheet = Boolean(resolveNativeMobileSheet());
+            const resolvedOptions = isMobileFrontend() && hasSheet && options.mobileSheet === undefined ?
+                ({...options, mobileSheet: true} as InputDialogOptions) :
+                options;
+            try {
+                return nativeInput(resolvedOptions);
+            } catch {
+                // 旧版宿主或异常时自动回退 Dialog 输入框
+            }
+        }
+        return openInputFallback(doc ?? document, undefined, options);
     }
     const targetDoc = doc as Document;
     const bridged = targetWindowOf(targetDoc)?.[DIALOG_BRIDGE]?.openInputDialog;
     if (typeof bridged === "function") {
-        return bridged(options);
+        try {
+            return bridged(options);
+        } catch {
+            // ignore bridge failure and fallback
+        }
     }
     return openInputFallback(targetDoc, hostDialog, options);
 };
 
-/** 在指定文档或对话框所属窗口中打开确认框；支持对象式与位置参数式两种重载。 */
+/** 在指定文档或对话框所属窗口中打开确认框；移动端优先启用原生底部抽屉，不支持时自动回退 `Dialog`。 */
 export function confirmInDocument(target: DialogTarget, options: ConfirmDialogOptions): Dialog;
 export function confirmInDocument(
     target: DialogTarget,
@@ -693,19 +753,64 @@ export function confirmInDocument(
 ): Dialog | void {
     const {doc, hostDialog} = resolveTarget(target);
     if (isMainDocument(doc)) {
+        const nativeConfirm = resolveNativeConfirm();
+        const hasSheet = Boolean(resolveNativeMobileSheet());
         if (typeof optionsOrTitle === "string") {
-            confirm(
-                optionsOrTitle,
-                text ?? "",
-                confirmCallback,
-                cancelCallback,
+            if (nativeConfirm) {
+                if (isMobileFrontend() && hasSheet) {
+                    try {
+                        nativeConfirm({
+                            title: optionsOrTitle,
+                            text: text ?? "",
+                            confirm: confirmCallback,
+                            cancel: cancelCallback,
+                            isDelete,
+                            extraAction,
+                            confirmLabel,
+                            mobileSheet: true,
+                        });
+                        return;
+                    } catch {
+                        // 回退到传统位置参数调用
+                    }
+                }
+                try {
+                    nativeConfirm(
+                        optionsOrTitle,
+                        text ?? "",
+                        confirmCallback,
+                        cancelCallback,
+                        isDelete,
+                        extraAction,
+                        confirmLabel,
+                    );
+                    return;
+                } catch {
+                    // 回退至 Dialog 确认框
+                }
+            }
+            openConfirmFallback(doc ?? document, undefined, {
+                title: optionsOrTitle,
+                text: text ?? "",
+                confirm: confirmCallback,
+                cancel: cancelCallback,
                 isDelete,
                 extraAction,
                 confirmLabel,
-            );
+            });
             return;
         }
-        return confirm(optionsOrTitle);
+        if (nativeConfirm && hasSheet) {
+            const resolvedOptions = isMobileFrontend() && optionsOrTitle.mobileSheet === undefined ?
+                {...optionsOrTitle, mobileSheet: true} :
+                optionsOrTitle;
+            try {
+                return nativeConfirm(resolvedOptions) as Dialog;
+            } catch {
+                // 回退至 Dialog 确认框
+            }
+        }
+        return openConfirmFallback(doc ?? document, undefined, optionsOrTitle);
     }
     const targetDoc = doc as Document;
     const bridged = targetWindowOf(targetDoc)?.[DIALOG_BRIDGE]?.confirm;
