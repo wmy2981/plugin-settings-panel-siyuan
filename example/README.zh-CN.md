@@ -15,7 +15,7 @@
 - **移动端原生抽屉与自动降级**：面板主窗口与所有内置弹窗在移动端均优先调用思源官方原生底部抽屉 API（`openMobileSheetDialog` 等），旧版宿主不支持时自动回退至 `Dialog` / `Setting`。
 - **面板自身设置热更新**：通过 `createPanelSettingsItems()` 演示搜索、折叠模式、多页签/扁平布局、独立窗口打开方式、移动端新版页签、显示不可用设置与禁用文字选择的运行时热更新。
 - **独立设置窗口支持**：在 `plugin.json` 声明 `"settingsWindow": true`，并在 `onload` / `onunload` 成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`。
-- **中英跨语言搜索**：通过 `search.locales` 联合索引 `zh-CN.json` 与 `en.json`。
+- **按需内置语言包与跨语言搜索**：从 `@wmy2981/plugin-settings-panel-siyuan/locales/zh-CN` 按需导入简体中文内置词典并传入 `i18n.locales`（与主入口默认内置的 `en` 配合），同时通过 `search.locales` 联合索引 `zh-CN.json` 与 `en.json`。
 - **单文件存储与写后校验**：使用 `SingleFileConfigStore`（默认 `verifyWrite: true`），演示 JSON 导入/导出、一键折叠/展开与二次确认重置。
 
 ## 安装方式

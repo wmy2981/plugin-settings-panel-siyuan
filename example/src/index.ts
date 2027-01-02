@@ -14,6 +14,7 @@ import {
     type SettingOption,
     type SettingsItemInput,
 } from "@wmy2981/plugin-settings-panel-siyuan";
+import zhCN from "@wmy2981/plugin-settings-panel-siyuan/locales/zh-CN";
 import enLocale from "./i18n/en.json";
 import zhCNLocale from "./i18n/zh-CN.json";
 
@@ -118,6 +119,11 @@ export default class SettingsPanelDemoPlugin extends Plugin {
             windowMode: "follow",
             style: {
                 customCss: DEMO_PANEL_CUSTOM_CSS,
+            },
+            i18n: {
+                locales: {
+                    "zh-CN": zhCN,
+                },
             },
             search: {
                 enabled: true,

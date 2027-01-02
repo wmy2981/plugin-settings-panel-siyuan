@@ -15,7 +15,7 @@ A developer reference SiYuan Note plugin built with [`@wmy2981/plugin-settings-p
 - **Mobile Native Bottom Sheet & Fallback**: All windows (main settings panel, `kv-list` modal, confirm/input/custom dialogs) automatically call SiYuan's official mobile bottom sheet API on mobile and fall back to `Dialog` / `Setting` on older SiYuan hosts.
 - **Panel self-configuration**: Uses `createPanelSettingsItems()` to demonstrate hot-switching layout (`tabs` / `flat`), search, collapse mode, window mode, mobile tab bar, unavailable items display, and text selection behavior.
 - **Standalone Settings Window**: Declares `"settingsWindow": true` in `plugin.json` and registers `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`.
-- **Cross-Language Search**: Indexes both `en.json` and `zh-CN.json` via `search.locales`.
+- **On-Demand Built-In Locales & Cross-Language Search**: Loads the built-in `zh-CN` dictionary on demand via `@wmy2981/plugin-settings-panel-siyuan/locales/zh-CN` and `i18n.locales` (alongside the default bundled `en`), and indexes both `en.json` and `zh-CN.json` via `search.locales`.
 - **Persistence & Actions**: Uses `SingleFileConfigStore` with `verifyWrite: true`, plus window-safe JSON export, import, batch collapse/expand, and reset confirmation.
 
 ## Installation
