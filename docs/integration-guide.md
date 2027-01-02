@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. Item Models & All 16 Field Kinds
+## 4. Item Models & All 21 Field Kinds
 
 ### 4.1 Grouped Items vs. Standalone Top-Level Rows
 
@@ -179,15 +179,35 @@ const customStore: SettingsStoreAdapter = {
 2. **Standalone Top-Level Row (`defineFieldItem` / `kind: "field"`)**:
    - Renders without a parent header row, child indentation, or tree guide lines—ideal for flat settings, single action buttons, or standalone note blocks.
 
-### 4.2 Examples for All 16 Field Kinds
+### 4.2 Examples for All 21 Field Kinds
 
 ```ts
 const allFields: SettingField[] = [
     // 1. Switch
     {kind: "switch", key: "enabled", title: "Enabled", description: "Master feature toggle", default: false},
-    // 2. Single-line text
-    {kind: "text", key: "prefix", title: "Prefix", placeholder: "e.g. demo-", default: ""},
-    // 3. Multi-line textarea (full-width block; optional zero-dependency host `window.hljs` syntax highlight)
+    // 2. Single-line text (optional secret, copyable, clearable, monospace & inline validate)
+    {
+        kind: "text",
+        key: "endpoint",
+        title: "Endpoint",
+        placeholder: "https://api.example.com",
+        default: "",
+        copyable: true,
+        clearable: true,
+        monospace: true,
+        validate: (v) => (!v || /^https?:\/\//.test(v) ? null : "Invalid URL"),
+    },
+    // 3. Password / Secret (masked by default, autocomplete="off", reveal toggle, copy, monospace & validate; inside-input clearable defaults to false)
+    {
+        kind: "password",
+        key: "apiKey",
+        title: "API Key",
+        placeholder: "sk-...",
+        clearable: true,
+        default: "",
+        validate: (v) => (!v || v.startsWith("sk-") ? null : "Must start with sk-"),
+    },
+    // 4. Multi-line textarea (full-width block; optional copyable/clearable/monospace/validate + zero-dependency host `window.hljs` syntax highlight)
     {
         kind: "textarea",
         key: "rules",
@@ -195,14 +215,16 @@ const allFields: SettingField[] = [
         rows: 5,
         placeholder: "One rule per line",
         default: "",
+        copyable: true,
+        clearable: true,
         // Optional: pass a language string (e.g. "css" / "json") or { language, wrap?, maxLength?, tabSize? }
         // Reuses SiYuan host window.hljs on demand and follows SiYuan's active light/dark code block theme;
         // omit for a bare native <textarea> with zero extra overhead. Override background via CSS var `--psp-code-bg`.
         highlight: {language: "css", wrap: false, maxLength: 32768, tabSize: 4},
     },
-    // 4. Number (with min/max/step and unit suffix)
+    // 5. Number (with min/max/step and unit suffix)
     {kind: "number", key: "timeout", title: "Timeout", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. Numeric slider (default appearance: "smooth" GPU-composited silky track/thumb with continuous drag & snap settle; set appearance: "native" for SiYuan native .b3-slider; both enforce scroll-safe slide-only gestures)
+    // 6. Numeric slider (default appearance: "smooth" GPU-composited silky track/thumb with continuous drag & snap settle; set appearance: "native" for SiYuan native .b3-slider; both enforce scroll-safe slide-only gestures)
     {
         kind: "slider",
         key: "opacity",
@@ -215,7 +237,7 @@ const allFields: SettingField[] = [
         unit: "%",
         appearance: "smooth", // optional; defaults to "smooth", or "native" for SiYuan .b3-slider
     },
-    // 6. Stepper (native − / value / + stepper with min/max/step, unit, editable, formatValue, long-press & keyboard support)
+    // 7. Stepper (native − / value / + stepper with min/max/step, unit, editable, formatValue, long-press & keyboard support)
     {
         kind: "stepper",
         key: "edgeOffset",
@@ -227,15 +249,19 @@ const allFields: SettingField[] = [
         step: 4,
         unit: "px",
     },
-    // 7. Select (static options or dynamic optionsProvider)
+    // 8. Select (static options or sync/async optionsProvider with loading/error fallback; option.group renders native <optgroup>)
     {
         kind: "select",
         key: "notebook",
         title: "Target Notebook",
         default: "",
-        optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
+        optionsProvider: async () => (await fetchNotebooks()).map((nb) => ({
+            value: nb.id,
+            label: nb.name,
+            group: nb.closed ? "Closed" : "Open",
+        })),
     },
-    // 8. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, 28px outer height matching .b3-select, layout: "block" default or "row", optional icons)
+    // 9. Segmented slider (SiYuan Bazaar/Snippets tab-bar style, 28px outer height matching .b3-select, layout: "block" default or "row", optional icons, sync/async optionsProvider)
     {
         kind: "segmented",
         key: "snippetType",
@@ -247,7 +273,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 9. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, 28px height matching .b3-select; min defaults to 0, omit max / pass undefined or Infinity for unlimited)
+    // 10. Filter chips (multi-select reusing native SiYuan .b3-chips / .b3-chip, 28px height matching .b3-select; min defaults to 0, omit max / pass undefined or Infinity for unlimited; supports async optionsProvider with retry)
     {
         kind: "chips",
         key: "visibleOn",
@@ -261,7 +287,7 @@ const allFields: SettingField[] = [
             {value: "dock", label: "Side Dock", icon: "iconDock"},
         ],
     },
-    // 10. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight defaulting to 28px matching .b3-select, mouse wheel & keyboard support)
+    // 11. Wheel drum picker (scroll-snap drum with visibleItems, itemHeight defaulting to 28px matching .b3-select, sync/async optionsProvider, mouse wheel & keyboard support)
     {
         kind: "wheel",
         key: "cadence",
@@ -274,24 +300,64 @@ const allFields: SettingField[] = [
             {value: "60m", label: "Every hour"},
         ],
     },
-    // 11. Date / Time picker (matches .b3-select height/style; calls native SiYuan openDatePicker API with automatic fallback on legacy versions)
+    // 12. Free tag list (free-form input, batch paste split by newline/comma/semicolon or custom separators, dedupe, maxItems & validate)
+    {
+        kind: "tags",
+        key: "ignoreDomains",
+        title: "Ignore Domains",
+        placeholder: "Type domain and press Enter...",
+        default: ["localhost"],
+        maxItems: 20,
+    },
+    // 13. Hotkey recorder (normalizes to SiYuan canonical ⌃⌥⇧⌘ format, ownerDocument isolated, yields to no search conflict, clear & reset)
+    {
+        kind: "hotkey",
+        key: "triggerHotkey",
+        title: "Trigger Shortcut",
+        default: "⌥⇧P",
+    },
+    // 14. Searchable combobox (portaled to ownerDocument.body; filterable dropdown with groups, subtitles, sync/async optionsProvider, single or multiple, optional allowCustom & inside-input clearable)
+    {
+        kind: "combobox",
+        key: "model",
+        title: "AI Model",
+        default: "gpt-4o",
+        allowCustom: true,
+        clearable: true,
+        searchClearable: true,
+        options: [
+            {value: "gpt-4o", label: "GPT-4o", group: "OpenAI", description: "Fast multimodal"},
+            {value: "claude-3.7", label: "Claude 3.7", group: "Anthropic", description: "Reasoning"},
+        ],
+    },
+    // 15. Dynamic key-value list (structured entries edited via cross-window openMobileSheetDialog, in-place switch animation preservation, optional enableToggle, sortable, secretValue, addable/editable/deletable & confirmDelete)
+    {
+        kind: "kv-list",
+        key: "headers",
+        title: "HTTP Headers",
+        enableToggle: true,
+        sortable: true,
+        default: [{key: "Accept", value: "application/json", enabled: true}],
+    },
+    // 16. Date / Time picker (native .b3-text-field styling; calls native SiYuan openDatePicker API with automatic fallback on legacy versions; clearable defaults to false)
     {
         kind: "date",
         key: "startDate",
         title: "Start Date",
         default: "",
         mode: "date",
+        clearable: true,
     },
-    // 12. Color picker (matches .b3-select height/style; calls native SiYuan openColorPicker API with live preview, presets, clear & legacy fallback)
+    // 17. Color picker (native .b3-text-field styling; calls native SiYuan openColorPicker API with live preview, presets, opt-in clearable & legacy fallback)
     {
         kind: "color",
         key: "accent",
         title: "Accent Color",
         default: "",
-        allowClear: true,
+        clearable: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 13. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
+    // 18. Carousel (display-only when default/selectable omitted, or selectable card picker when default/selectable set; loop defaults to true, set loop: false to disable wrapping and boundary arrows; touch swipe is mobile-only with desktop drag disabled; display mode supports autoplay: true / autoplayMs (default 5000ms); optional onSlideChange callback)
     {
         kind: "carousel",
         key: "preset",
@@ -317,7 +383,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "Auto-Pause", description: "Autoplay pauses on hover/focus and never runs in selectable mode."},
         ],
     },
-    // 14. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
+    // 19. Action button (outline default / block + primary, pink, or danger + icon + dynamic label)
     {
         kind: "button",
         key: "export",
@@ -330,7 +396,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`Exported ${Object.keys(data).length} item(s)`);
         },
     },
-    // 15. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
+    // 20. Read-only note block (safe rich text: headings, callouts, lists, tables, code blocks, {var} placeholders, auto links, format: "rich" | "plain", and paired actions)
     {
         kind: "note",
         key: "about",
@@ -348,7 +414,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 16. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
+    // 21. Custom field (developer-drawn control slot or full-row block with update/destroy lifecycle)
     {
         kind: "custom",
         key: "accentColor",
@@ -495,7 +561,7 @@ Beyond the panel itself, this package exports host helpers commonly used in acti
 - `preheatDialogLayer(dialog, classPrefix?)`: Call synchronously right after creating a custom `Dialog` to prevent mobile layer-teardown flicker.
 - `openExternalLink(href, event?)`: Emits `open-link` across loaded plugins before opening an external URL.
 - `showMessageInDocument(doc, text, timeout?, type?)`: Displays a toast inside the specified document's window.
-- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`: Opens SiYuan modals inside the target dialog/document's window.
+- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`: Opens SiYuan modals inside the target dialog/document's window. On mobile, all of these (as well as `SettingsPanel.show()`, controlled via `mobile.sheet`) automatically prefer SiYuan's official mobile bottom sheet API (`openMobileSheetDialog`, `openInputDialog({mobileSheet: true})`, `confirm({mobileSheet: true})`) and fall back to `Dialog` / `Setting` on older SiYuan hosts.
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`: Registers/unregisters both toast and modal bridges for independent settings windows (backward-compatible with `registerWindowShowMessage()` / `unregisterWindowShowMessage()`).
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`: Safe display rich-text rendering and URL/image protocol validation helpers.
 

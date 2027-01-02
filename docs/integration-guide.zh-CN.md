@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 16 种控件写法
+## 4. 条目模型与 21 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,15 +179,35 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 16 种控件字段示例
+### 4.2 21 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
     // 1. 开关
     {kind: "switch", key: "enabled", title: "启用", description: "功能总开关", default: false},
-    // 2. 单行文本
-    {kind: "text", key: "prefix", title: "前缀", placeholder: "例如：demo-", default: ""},
-    // 3. 多行文本（整行铺开；支持可选零依赖宿主 `window.hljs` 代码高亮）
+    // 2. 单行文本（支持可选 secret、copyable、clearable、monospace 与行内 validate 校验）
+    {
+        kind: "text",
+        key: "endpoint",
+        title: "服务地址",
+        placeholder: "https://api.example.com",
+        default: "",
+        copyable: true,
+        clearable: true,
+        monospace: true,
+        validate: (v) => (!v || /^https?:\/\//.test(v) ? null : "请输入有效的 URL"),
+    },
+    // 3. 密钥/密码框（默认掩码、autocomplete="off"、显隐切换、一键复制、等宽字体与行内校验；内嵌清空叉号默认关闭）
+    {
+        kind: "password",
+        key: "apiKey",
+        title: "API 密钥",
+        placeholder: "sk-...",
+        clearable: true,
+        default: "",
+        validate: (v) => (!v || v.startsWith("sk-") ? null : "需以 sk- 开头"),
+    },
+    // 4. 多行文本（整行铺开；支持可选 copyable/clearable/monospace/validate 与零依赖宿主 `window.hljs` 代码高亮）
     {
         kind: "textarea",
         key: "rules",
@@ -195,14 +215,16 @@ const allFields: SettingField[] = [
         rows: 5,
         placeholder: "一行一条",
         default: "",
+        copyable: true,
+        clearable: true,
         // 可选：传语言名字符串（如 "css" / "json"）或 { language, wrap?, maxLength?, tabSize? }
         // 按需复用思源宿主 window.hljs 并自动跟随思源当前亮/暗代码块高亮主题；省略时渲染原生裸 <textarea> 零额外开销；
         // 可通过 CSS 变量 `--psp-code-bg` 覆写高亮区背景色。
         highlight: {language: "css", wrap: false, maxLength: 32768, tabSize: 4},
     },
-    // 4. 数字（支持 min/max/step 与单位）
+    // 5. 数字（支持 min/max/step 与单位）
     {kind: "number", key: "timeout", title: "超时时间", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. 数值滑块（默认 appearance: "smooth" 丝滑优化版，亦可选 "native" 思源原生 .b3-slider；均内置防纵向滚动误触与禁用点击跳值的纯滑动手势）
+    // 6. 数值滑块（默认 appearance: "smooth" 丝滑优化版，亦可选 "native" 思源原生 .b3-slider；均内置防纵向滚动误触与禁用点击跳值的纯滑动手势）
     {
         kind: "slider",
         key: "opacity",
@@ -215,7 +237,7 @@ const allFields: SettingField[] = [
         unit: "%",
         appearance: "smooth", // 可省略，默认 "smooth"；设为 "native" 使用思源原生 .b3-slider 样式
     },
-    // 6. 步进器（原生 − / 数值 / + 步进控件，支持 min/max/step、unit、editable、formatValue、长按连发与方向键）
+    // 7. 步进器（原生 − / 数值 / + 步进控件，支持 min/max/step、unit、editable、formatValue、长按连发与方向键）
     {
         kind: "stepper",
         key: "edgeOffset",
@@ -227,15 +249,19 @@ const allFields: SettingField[] = [
         step: 4,
         unit: "px",
     },
-    // 7. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
+    // 8. 下拉选择（静态 options 或同步/异步 optionsProvider，内置加载态与错误回退；option.group 渲染原生 <optgroup>）
     {
         kind: "select",
         key: "notebook",
         title: "目标笔记本",
         default: "",
-        optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
+        optionsProvider: async () => (await fetchNotebooks()).map((nb) => ({
+            value: nb.id,
+            label: nb.name,
+            group: nb.closed ? "已关闭" : "已打开",
+        })),
     },
-    // 8. 分段滑块（复刻思源集市/代码片段页签栏风格，整体高度 28px 对齐 .b3-select，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
+    // 9. 分段滑块（复刻思源集市/代码片段页签栏风格，整体高度 28px 对齐 .b3-select，默认整行 layout: "block"，亦支持行内 layout: "row"、图标与同步/异步 optionsProvider）
     {
         kind: "segmented",
         key: "snippetType",
@@ -247,7 +273,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 9. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，高度 28px 对齐 .b3-select；min 默认 0 允许全取消，max 省略/undefined/Infinity 表示不限）
+    // 10. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，高度 28px 对齐 .b3-select；min 默认 0 允许全取消，max 省略/undefined/Infinity 表示不限；支持异步 optionsProvider 与重试）
     {
         kind: "chips",
         key: "visibleOn",
@@ -261,7 +287,7 @@ const allFields: SettingField[] = [
             {value: "dock", label: "停靠栏", icon: "iconDock"},
         ],
     },
-    // 10. 滚筒选择器（纵向滚动吸附滚轮，默认单项高度 itemHeight: 28 对齐 .b3-select，支持 visibleItems、鼠标滚轮与键盘方向键）
+    // 11. 滚筒选择器（纵向滚动吸附滚轮，默认单项高度 itemHeight: 28 对齐 .b3-select，支持 visibleItems、同步/异步 optionsProvider、鼠标滚轮与键盘方向键）
     {
         kind: "wheel",
         key: "cadence",
@@ -274,24 +300,64 @@ const allFields: SettingField[] = [
             {value: "60m", label: "每小时"},
         ],
     },
-    // 11. 日历/时间选择（高度与样式对齐 .b3-select；优先调用思源 openDatePicker 插件 API，旧版自动降级）
+    // 12. 自由标签列表（自由输入新增、粘贴按行/逗号/分号或自定义分隔符批量拆分、去重、maxItems 与行内校验）
+    {
+        kind: "tags",
+        key: "ignoreDomains",
+        title: "忽略域名列表",
+        placeholder: "输入域名后按回车添加...",
+        default: ["localhost"],
+        maxItems: 20,
+    },
+    // 13. 快捷键录制器（归一化为思源标准 ⌃⌥⇧⌘ 字符串，兼容独立设置窗口并避让全局搜索快捷键，支持清空与重置）
+    {
+        kind: "hotkey",
+        key: "triggerHotkey",
+        title: "触发快捷键",
+        default: "⌥⇧P",
+    },
+    // 14. 可搜索下拉/组合框（展开时传送挂载至 ownerDocument.body；支持关键词过滤、分组、副标题说明、同步/异步 optionsProvider、单选/多选、allowCustom 自由输入与内嵌 clearable）
+    {
+        kind: "combobox",
+        key: "model",
+        title: "AI 模型",
+        default: "gpt-4o",
+        allowCustom: true,
+        clearable: true,
+        searchClearable: true,
+        options: [
+            {value: "gpt-4o", label: "GPT-4o", group: "OpenAI", description: "高速多模态"},
+            {value: "claude-3.7", label: "Claude 3.7", group: "Anthropic", description: "深度推理"},
+        ],
+    },
+    // 15. 动态键值对列表（复用跨窗口抽屉/弹窗增删改、就地更新保留原生开关动画，支持 enableToggle、sortable、secretValue、addable/editable/deletable 与 confirmDelete）
+    {
+        kind: "kv-list",
+        key: "headers",
+        title: "自定义请求头",
+        enableToggle: true,
+        sortable: true,
+        default: [{key: "Accept", value: "application/json", enabled: true}],
+    },
+    // 16. 日历/时间选择（统一原生 .b3-text-field 边框样式；优先调用思源 openDatePicker 插件 API，旧版自动降级；内嵌清空叉号默认关闭）
     {
         kind: "date",
         key: "startDate",
         title: "开始日期",
         default: "",
         mode: "date",
+        clearable: true,
     },
-    // 12. 颜色选择（高度与样式对齐 .b3-select；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
+    // 17. 颜色选择（统一原生 .b3-text-field 边框样式；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、可选内嵌 clearable 与旧版降级）
     {
         kind: "color",
         key: "accent",
         title: "强调色",
         default: "",
-        allowClear: true,
+        clearable: true,
         presets: ["#3575f0", "#2e9e5b", "#e05252"],
     },
-    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
+    // 18. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -317,7 +383,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "自动暂停", description: "鼠标悬停或获得焦点时自动暂停，选择型模式不会自动切换。"},
         ],
     },
-    // 14. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
+    // 19. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",
@@ -330,7 +396,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 15. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
+    // 20. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
     {
         kind: "note",
         key: "about",
@@ -348,7 +414,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 16. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    // 21. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
     {
         kind: "custom",
         key: "accentColor",
@@ -495,7 +561,7 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 - `preheatDialogLayer(dialog, classPrefix?)`：在自建弹窗返回后同步调用，消除移动端入场拆层闪烁。
 - `openExternalLink(href, event?)`：按思源事件顺序先 `emit("open-link")` 再打开外链。
 - `showMessageInDocument(doc, text, timeout?, type?)`：向指定文档窗口弹出 toast。
-- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗。
+- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗；移动端下这些方法与 `SettingsPanel.show()`（可通过 `mobile.sheet` 配置）均自动优先调用思源官方原生底部抽屉 API，并在旧版宿主不支持时自动回退至 `Dialog` / `Setting`。
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`：成对登记/撤回独立设置窗口的 toast 与弹窗原生桥接（兼容 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）。
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`：安全展示型富文本渲染及链接/图片协议校验工具。
 
