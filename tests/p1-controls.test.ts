@@ -869,4 +869,102 @@ describe("Issue #2 P1 panel controls", () => {
             unregisterSettingsWindowBridge();
         }
     });
+
+    it("preserves entity list without collapsing on refresh and follows SiYuan useSVGDefaultIcon setting", async () => {
+        const win = window as unknown as {siyuan?: Record<string, unknown>;};
+        const prevSiyuan = win.siyuan;
+        win.siyuan = {
+            ...(prevSiyuan ?? {}),
+            config: {fileTree: {useSVGDefaultIcon: false}},
+            storage: {"local-images": {note: "1f5c3", folder: "1f4d1", file: "1f4c4"}},
+        };
+        try {
+            let resolveRefresh!: (val: {code: number; data: {notebooks: Array<{id: string; name: string; icon: string; closed: boolean;}>;};}) => void;
+            let callCount = 0;
+            const {plugin: rawPlugin} = createMemoryPlugin();
+            mockState.fetchSyncPost.mockImplementation(async (url: unknown) => {
+                if (url === "/api/notebook/lsNotebooks") {
+                    callCount++;
+                    if (callCount === 1) {
+                        return {code: 0, data: {notebooks: [{id: "nb-1", name: "Daily", icon: "", closed: false}]}};
+                    }
+                    return await new Promise((resolve) => {
+                        resolveRefresh = resolve;
+                    });
+                }
+                if (url === "/api/filetree/listDocsByPath") {
+                    return {
+                        code: 0,
+                        data: {
+                            files: [
+                                {id: "doc-parent", name: "Folder.sy", path: "/doc-parent.sy", icon: "", subFileCount: 2},
+                                {id: "doc-leaf", name: "Leaf.sy", path: "/doc-leaf.sy", icon: "", subFileCount: 0},
+                            ],
+                        },
+                    };
+                }
+                return {code: 0, data: []};
+            });
+            const plugin = rawPlugin as unknown as SiYuanPlugin;
+            const items = [
+                defineFieldItem({
+                    id: "docPick",
+                    field: {
+                        kind: "entity",
+                        key: "doc",
+                        title: "Target Doc",
+                        entityType: "document",
+                        default: "",
+                    },
+                }),
+            ];
+            const store = new SingleFileConfigStore(plugin);
+            await store.load(items);
+            const panel = new SettingsPanel({plugin, store, items, i18n: {locale: "en"}});
+            panel.show();
+            await flushMicrotasks();
+
+            // Trigger shows default emoji 📄 when useSVGDefaultIcon === false
+            expect(panel.root!.querySelector('[data-psp-entity-trigger="docPick::doc"]')!.textContent).toContain("📄");
+
+            // Open modal and expand notebook to inspect folder/file default emojis
+            panel.root!.querySelector<HTMLButtonElement>('[data-psp-entity-trigger="docPick::doc"]')!.click();
+            await flushMicrotasks();
+            const modal = document.querySelector<HTMLElement>("[data-psp-entity-modal]")!;
+            const body = modal.querySelector<HTMLElement>("[data-psp-ep-body]")!;
+            expect(body.textContent).toContain("🗃");
+            modal.querySelector<HTMLButtonElement>('[data-psp-ep-expand="nb-1::/"]')!.click();
+            await flushMicrotasks();
+            expect(body.textContent).toContain("📑");
+            expect(body.textContent).toContain("📄");
+
+            // Click refresh: list stays rendered (no collapse to loading placeholder) while data-psp-loading="1"
+            const refreshBtn = modal.querySelector<HTMLButtonElement>("[data-psp-ep-refresh]")!;
+            refreshBtn.click();
+            expect(body.getAttribute("data-psp-loading")).toBe("1");
+            expect(refreshBtn.disabled).toBe(true);
+            expect(body.textContent).toContain("Daily");
+
+            // Resolve refresh -> smoothly updates and clears loading state
+            resolveRefresh({code: 0, data: {notebooks: [{id: "nb-1", name: "Daily Updated", icon: "", closed: false}]}});
+            await flushMicrotasks();
+            expect(body.getAttribute("data-psp-loading")).toBeNull();
+            expect(refreshBtn.disabled).toBe(false);
+            expect(body.textContent).toContain("Daily Updated");
+
+            // Switch to useSVGDefaultIcon = true -> uses SVG <use> icons
+            win.siyuan = {
+                ...(prevSiyuan ?? {}),
+                config: {fileTree: {useSVGDefaultIcon: true}},
+            };
+            panel.dispose();
+            const panelSvg = new SettingsPanel({plugin, store, items, i18n: {locale: "en"}});
+            panelSvg.show();
+            await flushMicrotasks();
+            expect(panelSvg.root!.querySelector('[data-psp-entity-trigger="docPick::doc"] svg use')?.getAttribute("xlink:href")).toBe("#iconFile");
+            panelSvg.dispose();
+        } finally {
+            win.siyuan = prevSiyuan;
+        }
+    });
 });

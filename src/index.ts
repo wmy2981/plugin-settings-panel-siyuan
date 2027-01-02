@@ -43,14 +43,17 @@ export {
     fetchSiYuanTags,
     isEntityClearable,
     isEntityMultiple,
+    isSiYuanUseSvgDefaultIcon,
     loadEntityOptions,
     normalizeEntityValue,
     resolveEntityLimits,
+    resolveSiYuanDefaultEntityIcon,
     resolveSiYuanDocHPath,
     searchSiYuanDocs,
     stripSearchHighlights,
     stripSyExtension,
     type ResolvedEntityIcon,
+    type SiYuanDefaultIconRole,
 } from "./core/entity";
 export {
     BUILTIN_EMOJI_GROUPS,

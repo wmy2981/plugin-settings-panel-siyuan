@@ -25,6 +25,7 @@ export const buildPanelCss = (
     const P = `[${MODAL_SCOPE_ATTR}="${scopeId}"]`;
     const animNext = `${c.root}-${scopeId}-view-enter-next`;
     const animPrev = `${c.root}-${scopeId}-view-enter-prev`;
+    const animSpin = `${c.root}-${scopeId}-spin`;
 
     const baseCss = `
 ${R} {
@@ -3420,6 +3421,25 @@ ${P} .${c.pickerBody} {
     padding: 6px;
     box-sizing: border-box;
     min-height: 120px;
+    transition: opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${P} .${c.pickerBody}[data-psp-loading="1"] {
+    opacity: .55;
+    pointer-events: none;
+}
+${P} .${c.inputActionBtn}[data-psp-spinning="1"] svg {
+    animation: ${animSpin} .8s linear infinite;
+}
+@keyframes ${animSpin} {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    ${P} .${c.pickerBody},
+    ${P} .${c.inputActionBtn}[data-psp-spinning="1"] svg {
+        transition: none;
+        animation: none;
+    }
 }
 ${P} .${c.pickerList} {
     display: flex;

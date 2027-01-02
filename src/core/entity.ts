@@ -484,6 +484,88 @@ export const loadEntityOptions = async (
     return filtered;
 };
 
+export type SiYuanDefaultIconRole = "notebook" | "folder" | "file" | "tag";
+
+const DEFAULT_LOCAL_IMAGES: Readonly<Record<"note" | "folder" | "file", string>> = {
+    note: "1f5c3",
+    folder: "1f4d1",
+    file: "1f4c4",
+};
+
+interface HostSiYuanFileTreeEnv {
+    readonly config?: {
+        readonly fileTree?: {
+            readonly useSVGDefaultIcon?: boolean;
+        };
+    };
+    readonly storage?: Readonly<Record<string, unknown>>;
+}
+
+const readHostSiYuanEnv = (doc?: Document | null): HostSiYuanFileTreeEnv | undefined => {
+    const docWin = doc?.defaultView as (Window & {siyuan?: HostSiYuanFileTreeEnv;}) | null | undefined;
+    if (docWin?.siyuan) {
+        return docWin.siyuan;
+    }
+    if (typeof window !== "undefined") {
+        return (window as unknown as {siyuan?: HostSiYuanFileTreeEnv;}).siyuan;
+    }
+    return undefined;
+};
+
+const hasSymbolInDoc = (doc: Document | null | undefined, symbolId: string): boolean => {
+    if (doc && typeof doc.getElementById === "function" && doc.getElementById(symbolId)) {
+        return true;
+    }
+    if (typeof document !== "undefined" && document !== doc && document.getElementById(symbolId)) {
+        return true;
+    }
+    return false;
+};
+
+/**
+ * 读取思源「设置 → 其他 → 使用 SVG 图标」（`window.siyuan.config.fileTree.useSVGDefaultIcon`）。
+ * 若宿主未暴露 `config.fileTree`（如非思源单测环境），默认回退为 `true`。
+ */
+export const isSiYuanUseSvgDefaultIcon = (doc?: Document | null): boolean => {
+    const fileTree = readHostSiYuanEnv(doc)?.config?.fileTree;
+    if (!fileTree || typeof fileTree !== "object") {
+        return true;
+    }
+    return fileTree.useSVGDefaultIcon === true;
+};
+
+/**
+ * 按思源原生 `fileTreeIcon.ts` 规则解析未自定义图标的笔记本/文档默认图标：
+ * - 开启 SVG 图标时：笔记本 `#iconNotebook`（缺失时回退 `#iconFilesRoot`）、父文档 `#iconFileText`（缺失时 `#iconFile`）、普通文档 `#iconFile`
+ * - 关闭 SVG 图标时：读取 `window.siyuan.storage["local-images"]`（默认 `1f5c3` / `1f4d1` / `1f4c4`）并解码为 Emoji 或自定义图片
+ */
+export const resolveSiYuanDefaultEntityIcon = (
+    role: SiYuanDefaultIconRole,
+    doc?: Document | null,
+): string => {
+    if (role === "tag") {
+        return "iconTags";
+    }
+    if (isSiYuanUseSvgDefaultIcon(doc)) {
+        if (role === "notebook") {
+            return hasSymbolInDoc(doc, "iconNotebook") ? "iconNotebook" : "iconFilesRoot";
+        }
+        if (role === "folder") {
+            return hasSymbolInDoc(doc, "iconFileText") ? "iconFileText" : "iconFile";
+        }
+        return "iconFile";
+    }
+    const storage = readHostSiYuanEnv(doc)?.storage;
+    const rawImages = storage && typeof storage["local-images"] === "object" && storage["local-images"] !== null ?
+        (storage["local-images"] as Readonly<Record<string, unknown>>) :
+        undefined;
+    const key = role === "notebook" ? "note" : role;
+    const rawCode = typeof rawImages?.[key] === "string" && rawImages[key].trim() ?
+        rawImages[key].trim() :
+        DEFAULT_LOCAL_IMAGES[key];
+    return decodeSiYuanIcon(rawCode) || decodeSiYuanIcon(DEFAULT_LOCAL_IMAGES[key]) || defaultEntityIconName(role === "notebook" ? "notebook" : "document");
+};
+
 /** 获取实体类型的默认图标 symbol 名。 */
 export const defaultEntityIconName = (entityType: SiYuanEntityType): string => {
     if (entityType === "notebook") {

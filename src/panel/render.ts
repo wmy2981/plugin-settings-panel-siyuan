@@ -1311,6 +1311,7 @@ export class PanelRender {
                         showIcon: field.showIcon,
                         resolvedMap: this.host.resolvedEntityMap?.(),
                         formatDisplay: field.formatDisplay,
+                        ownerDocument: this.host.root?.ownerDocument,
                         clearable: field.clearable === true,
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,

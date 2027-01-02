@@ -1,7 +1,12 @@
 /**
  * 思源原生风格的面板 HTML 基元构造器（支持分组主行/缩进子行与独立顶层行）。
  */
-import {classifySiYuanIcon, defaultEntityIconName} from "../core/entity";
+import {
+    classifySiYuanIcon,
+    defaultEntityIconName,
+    resolveSiYuanDefaultEntityIcon,
+    type SiYuanDefaultIconRole,
+} from "../core/entity";
 import {
     formatFileSize,
     isPreviewableImageDataUrl,
@@ -2114,7 +2119,7 @@ export const kvListRowHtml = (
 </div>`;
 };
 
-export const entityIconHtml = (icon: string | undefined, fallbackSymbol: string, className: string): string => {
+export const entityIconHtml = (icon: string | undefined, fallbackIcon: string, className: string): string => {
     const resolved = classifySiYuanIcon(icon);
     if (resolved.kind === "image") {
         return `<img class="${className}" src="${escapeHtml(resolved.src)}" alt="" aria-hidden="true" loading="lazy"/>`;
@@ -2125,7 +2130,15 @@ export const entityIconHtml = (icon: string | undefined, fallbackSymbol: string,
     if (resolved.kind === "emoji") {
         return `<span class="${className}" aria-hidden="true">${escapeHtml(resolved.text)}</span>`;
     }
-    return `<svg class="${className}" aria-hidden="true"><use xlink:href="#${escapeHtml(fallbackSymbol)}"></use></svg>`;
+    const fallbackResolved = classifySiYuanIcon(fallbackIcon);
+    if (fallbackResolved.kind === "image") {
+        return `<img class="${className}" src="${escapeHtml(fallbackResolved.src)}" alt="" aria-hidden="true" loading="lazy"/>`;
+    }
+    if (fallbackResolved.kind === "emoji") {
+        return `<span class="${className}" aria-hidden="true">${escapeHtml(fallbackResolved.text)}</span>`;
+    }
+    const symbol = fallbackResolved.kind === "symbol" ? fallbackResolved.symbol : fallbackIcon;
+    return `<svg class="${className}" aria-hidden="true"><use xlink:href="#${escapeHtml(symbol)}"></use></svg>`;
 };
 
 export interface EntityDisplayOptions {
@@ -2138,20 +2151,31 @@ export interface EntityDisplayOptions {
     resolvedMap?: ReadonlyMap<string, EntityOption>;
     formatDisplay?: (entity: EntityOption) => string;
     disabled?: boolean;
+    ownerDocument?: Document | null;
 }
 
 const formatEntityLabel = (
     id: string,
     options: Pick<EntityDisplayOptions, "entityType" | "resolvedMap" | "formatDisplay">,
-): {label: string; icon?: string; titleAttr: string;} => {
+): {label: string; icon?: string; hasChildren?: boolean; titleAttr: string;} => {
     const entity = options.resolvedMap?.get(id);
     if (entity) {
         const label = options.formatDisplay ? options.formatDisplay(entity) : entity.label;
         const titleAttr = entity.description ? `${label} (${entity.description})` : label;
-        return {label, icon: entity.icon, titleAttr};
+        return {label, icon: entity.icon, hasChildren: entity.hasChildren, titleAttr};
     }
     const label = options.entityType === "tag" && !id.startsWith("#") ? `#${id}` : id;
     return {label, titleAttr: label};
+};
+
+const entityRoleOf = (entityType: SiYuanEntityType, hasChildren?: boolean): SiYuanDefaultIconRole => {
+    if (entityType === "notebook") {
+        return "notebook";
+    }
+    if (entityType === "tag") {
+        return "tag";
+    }
+    return hasChildren ? "folder" : "file";
 };
 
 export const entityTriggerDisplayHtml = (
@@ -2160,13 +2184,14 @@ export const entityTriggerDisplayHtml = (
     options: EntityDisplayOptions,
 ): string => {
     const showIcon = options.showIcon !== false;
-    const fallbackSym = defaultEntityIconName(options.entityType);
     if (!value) {
-        const iconHtml = showIcon ? entityIconHtml("", fallbackSym, c.entityIcon) : "";
+        const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType), options.ownerDocument);
+        const iconHtml = showIcon ? entityIconHtml("", fallback, c.entityIcon) : "";
         return `${iconHtml}<span class="${c.entityValue} ${c.entityPlaceholder}">${escapeHtml(options.placeholder)}</span>`;
     }
     const info = formatEntityLabel(value, options);
-    const iconHtml = showIcon ? entityIconHtml(info.icon, fallbackSym, c.entityIcon) : "";
+    const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType, info.hasChildren), options.ownerDocument);
+    const iconHtml = showIcon ? entityIconHtml(info.icon, fallback, c.entityIcon) : "";
     return `${iconHtml}<span class="${c.entityValue}" title="${escapeHtml(info.titleAttr)}">${escapeHtml(info.label)}</span>`;
 };
 
@@ -2179,11 +2204,11 @@ export const entityTagsHtml = (
         return "";
     }
     const showIcon = options.showIcon !== false;
-    const fallbackSym = defaultEntityIconName(options.entityType);
     const disabled = options.disabled === true;
     return values.map((id) => {
         const info = formatEntityLabel(id, options);
-        const iconHtml = showIcon ? entityIconHtml(info.icon, fallbackSym, c.entityIcon) : "";
+        const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType, info.hasChildren), options.ownerDocument);
+        const iconHtml = showIcon ? entityIconHtml(info.icon, fallback, c.entityIcon) : "";
         const removeLabel = options.removeLabelTemplate.replace(/\{tag\}/g, info.label);
         const removeBtn = disabled ?
             "" :

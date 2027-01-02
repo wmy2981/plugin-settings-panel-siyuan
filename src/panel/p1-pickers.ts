@@ -6,12 +6,12 @@
 import type {Dialog} from "siyuan";
 import {copyTextToClipboard} from "../core/clipboard";
 import {
-    defaultEntityIconName,
     fetchSiYuanNotebooks,
     isEntityMultiple,
     loadEntityOptions,
     normalizeEntityValue,
     resolveEntityLimits,
+    resolveSiYuanDefaultEntityIcon,
     resolveSiYuanDocHPath,
     type EntityField,
 } from "../core/entity";
@@ -290,6 +290,7 @@ export class PanelP1Pickers {
             resolvedMap: this.entityCache,
             formatDisplay: field.formatDisplay,
             disabled,
+            ownerDocument: container.ownerDocument,
         };
         if (multiple) {
             const values = Array.isArray(value) ? value : [];
@@ -511,6 +512,7 @@ ${footerHtml}`;
         const el = dialog.element;
         const bodyEl = el.querySelector<HTMLElement>("[data-psp-ep-body]");
         const searchInput = el.querySelector<HTMLInputElement>("[data-psp-ep-search]");
+        const refreshBtn = el.querySelector<HTMLButtonElement>("[data-psp-ep-refresh]");
         const manualInput = el.querySelector<HTMLInputElement>("[data-psp-ep-manual-input]");
         const manualAddBtn = el.querySelector<HTMLButtonElement>("[data-psp-ep-manual-add]");
         const errorEl = el.querySelector<HTMLElement>("[data-psp-ep-error]");
@@ -587,7 +589,10 @@ ${footerHtml}`;
                 Boolean(nodeKey);
             const isExpanded = nodeKey ? expandedNodes.has(nodeKey) : false;
             const isLoading = nodeKey ? loadingNodes.has(nodeKey) : false;
-            const fallbackIcon = isContainerOnly ? "iconFilesRoot" : defaultEntityIconName(field.entityType);
+            const role = isContainerOnly || field.entityType === "notebook" ?
+                "notebook" :
+                (field.entityType === "tag" ? "tag" : (item.hasChildren ? "folder" : "file"));
+            const fallbackIcon = resolveSiYuanDefaultEntityIcon(role, el.ownerDocument);
 
             const expandHtml = canExpand ?
                 `<button class="${c.pickerItemExpand}" type="button" data-psp-ep-expand="${escapeHtml(nodeKey!)}" data-psp-ep-nb="${
@@ -737,13 +742,46 @@ ${footerHtml}`;
             }
         };
 
-        const loadRoot = async (): Promise<void> => {
-            const seq = ++loadSeq;
-            lastError = "";
-            searchResults = null;
-            if (bodyEl) {
-                bodyEl.innerHTML = `<div class="${c.pickerEmpty}">${escapeHtml(this.host.t("panel.options.loading"))}</div>`;
+        let hasRenderedOnce = false;
+        const setBodyLoading = (loading: boolean, preserveContent: boolean): void => {
+            if (refreshBtn) {
+                refreshBtn.disabled = loading;
+                if (loading) {
+                    refreshBtn.setAttribute("data-psp-spinning", "1");
+                } else {
+                    refreshBtn.removeAttribute("data-psp-spinning");
+                }
             }
+            if (!bodyEl) {
+                return;
+            }
+            if (loading) {
+                if (preserveContent && hasRenderedOnce) {
+                    const rect = bodyEl.getBoundingClientRect();
+                    if (rect.height > 0) {
+                        bodyEl.style.minHeight = `${Math.ceil(rect.height)}px`;
+                    }
+                    bodyEl.setAttribute("data-psp-loading", "1");
+                    bodyEl.setAttribute("aria-busy", "true");
+                } else {
+                    bodyEl.setAttribute("aria-busy", "true");
+                    bodyEl.innerHTML = `<div class="${c.pickerEmpty}">${escapeHtml(this.host.t("panel.options.loading"))}</div>`;
+                }
+            } else {
+                bodyEl.removeAttribute("data-psp-loading");
+                bodyEl.removeAttribute("aria-busy");
+                bodyEl.style.minHeight = "";
+            }
+        };
+
+        const loadRoot = async (options: {preserveContent?: boolean;} = {}): Promise<void> => {
+            const seq = ++loadSeq;
+            const preserveContent = options.preserveContent === true;
+            lastError = "";
+            if (!preserveContent) {
+                searchResults = null;
+            }
+            setBodyLoading(true, preserveContent);
             try {
                 const items = await loadEntityOptions(field, {
                     entityType: field.entityType,
@@ -751,6 +789,11 @@ ${footerHtml}`;
                 });
                 if (closed || seq !== loadSeq) {
                     return;
+                }
+                searchResults = null;
+                if (preserveContent) {
+                    treeChildren.clear();
+                    expandedNodes.clear();
                 }
                 rootItems = items;
                 if (field.entityType === "notebook" || field.entityType === "document") {
@@ -760,6 +803,8 @@ ${footerHtml}`;
                 if (field.entityType !== "document") {
                     cacheItems(items);
                 }
+                hasRenderedOnce = true;
+                setBodyLoading(false, false);
                 renderList();
             } catch (error) {
                 if (closed || seq !== loadSeq) {
@@ -767,6 +812,7 @@ ${footerHtml}`;
                 }
                 this.host.reporter.report(`entity.${encoded}.load`, error, false, el.ownerDocument);
                 lastError = this.host.t("panel.entity.loadFailed");
+                setBodyLoading(false, false);
                 renderList();
             }
         };
@@ -808,19 +854,18 @@ ${footerHtml}`;
             }
         };
 
-        const runDocSearch = async (query: string): Promise<void> => {
+        const runDocSearch = async (query: string, options: {preserveContent?: boolean;} = {}): Promise<void> => {
             const clean = query.trim();
             if (!clean) {
                 searchResults = null;
                 lastError = "";
+                setBodyLoading(false, false);
                 renderList();
                 return;
             }
             const seq = ++loadSeq;
             lastError = "";
-            if (bodyEl) {
-                bodyEl.innerHTML = `<div class="${c.pickerEmpty}">${escapeHtml(this.host.t("panel.options.loading"))}</div>`;
-            }
+            setBodyLoading(true, options.preserveContent ?? hasRenderedOnce);
             try {
                 const results = await loadEntityOptions(
                     field,
@@ -832,6 +877,8 @@ ${footerHtml}`;
                 }
                 cacheItems(results);
                 searchResults = results;
+                hasRenderedOnce = true;
+                setBodyLoading(false, false);
                 renderList();
             } catch (error) {
                 if (closed || seq !== loadSeq) {
@@ -839,6 +886,7 @@ ${footerHtml}`;
                 }
                 this.host.reporter.report(`entity.${encoded}.search`, error, false, el.ownerDocument);
                 lastError = this.host.t("panel.entity.loadFailed");
+                setBodyLoading(false, false);
                 renderList();
             }
         };
@@ -892,12 +940,10 @@ ${footerHtml}`;
             const target = event.target as HTMLElement | null;
             const refreshHit = target?.closest?.("[data-psp-ep-refresh]") as HTMLElement | null;
             if (refreshHit) {
-                treeChildren.clear();
-                expandedNodes.clear();
                 if (field.entityType === "document" && searchInput?.value.trim()) {
-                    void runDocSearch(searchInput.value);
+                    void runDocSearch(searchInput.value, {preserveContent: true});
                 } else {
-                    void loadRoot();
+                    void loadRoot({preserveContent: true});
                 }
                 return;
             }
