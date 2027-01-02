@@ -795,7 +795,7 @@ describe("Issue #2 P1 panel controls", () => {
         panel.dispose();
     });
 
-    it("uses only SiYuan host SVG icons (zero hand-drawn SVGs), scopes picker modal icons, and uses mobile sheet API with Dialog fallback", async () => {
+    it("uses custom checkmark SVG instead of #iconCheck while keeping other icons on SiYuan host SVGs, scopes picker modal icons, and uses mobile sheet API with Dialog fallback", async () => {
         mockState.frontend = "mobile";
         registerSettingsWindowBridge();
         try {
@@ -823,7 +823,8 @@ describe("Issue #2 P1 panel controls", () => {
                     settings: [
                         {kind: "password", key: "pwd", title: "Secret", default: "abc"},
                         {kind: "chips", key: "ch", title: "Chips", default: ["a"], options: [{value: "a", label: "A"}]},
-                        {kind: "entity", key: "nb", title: "Notebook", entityType: "notebook", default: "nb-dyn", clearable: true},
+                        {kind: "combobox", key: "cb", title: "Combo", default: "x", options: [{value: "x", label: "X"}]},
+                        {kind: "entity", key: "nb", title: "Notebook", entityType: "notebook", multiple: true, default: ["nb-dyn"], clearable: true},
                         {kind: "icon", key: "ic", title: "Icon", default: "iconSparkles", clearable: true},
                     ],
                 }),
@@ -837,7 +838,8 @@ describe("Issue #2 P1 panel controls", () => {
             // Main panel opened via official mobile sheet API
             expect(mockState.mobileSheetCalls.length).toBeGreaterThanOrEqual(1);
 
-            // Zero hand-drawn SVGs in injected CSS or rendered panel DOM
+            // Project custom checkmark SVG replaces #iconCheck; all other icons stay on SiYuan host symbols
+            const CHECK_PATH_D = "M3.2 8.4L6.5 11.6L12.8 4.8";
             const css = document.getElementById(`${panel.classes.root}-css-${panel.scopeId}`)?.textContent ?? "";
             expect(css).not.toContain("data:image/svg+xml");
             expect(css).toContain(`[data-psp-modal-scope="${panel.scopeId}"] .${panel.classes.inputActionBtn}`);
@@ -845,12 +847,25 @@ describe("Issue #2 P1 panel controls", () => {
             expect(css).toMatch(/icon-preset\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;[^}]*border-radius:\s*var\(--b3-border-radius,\s*6px\);/);
             expect(css).toMatch(/b3-dialog__body:has\(>\s*\.[^)]*picker-modal\)\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow:\s*hidden;/);
             expect(css).toMatch(/picker-body\s*\{[^}]*flex:\s*1 1 auto;[^}]*overflow-y:\s*auto;/);
-            expect(panel.root!.querySelector("svg path, svg circle, svg rect, svg line")).toBeNull();
+            const inlineShapes = Array.from(panel.root!.querySelectorAll("svg path, svg circle, svg rect, svg line"));
+            expect(inlineShapes.length).toBeGreaterThanOrEqual(1);
+            expect(inlineShapes.every((el) => el.tagName.toLowerCase() === "path" && el.getAttribute("d") === CHECK_PATH_D)).toBe(true);
             expect(panel.root!.innerHTML).toContain('xlink:href="#iconEye"');
             expect(panel.root!.innerHTML).toContain('xlink:href="#iconCopy"');
-            expect(panel.root!.innerHTML).toContain('xlink:href="#iconCheck"');
+            expect(panel.root!.innerHTML).not.toContain('xlink:href="#iconCheck"');
 
-            // Entity dynamic icon renders as <img> (not raw text), invalid icon falls back to host SVG
+            // Combobox selected option renders the custom checkmark SVG
+            panel.root!.querySelector<HTMLButtonElement>('[data-psp-combobox-trigger="visual::cb"]')!.click();
+            await flushMicrotasks();
+            const comboSheet = document.querySelector<HTMLElement>('[data-psp-combobox-modal="visual::cb"]')!;
+            const comboCheck = comboSheet.querySelector<SVGPathElement>(`.${panel.classes.comboboxOptionCheck} svg path`);
+            expect(comboCheck?.getAttribute("d")).toBe(CHECK_PATH_D);
+            expect(comboSheet.innerHTML).not.toContain('xlink:href="#iconCheck"');
+            comboSheet.querySelector<HTMLButtonElement>('[data-psp-combobox-option="x"]')!.click();
+            await flushMicrotasks();
+
+            // Entity dynamic icon renders as <img> (not raw text), invalid icon falls back to host SVG,
+            // and multi-select entity checkmark uses the custom checkmark SVG
             const prevSheetCount = mockState.mobileSheetCalls.length;
             panel.root!.querySelector<HTMLButtonElement>('[data-psp-entity-trigger="visual::nb"]')!.click();
             await flushMicrotasks();
@@ -858,6 +873,9 @@ describe("Issue #2 P1 panel controls", () => {
             const entityModal = document.querySelector<HTMLElement>("[data-psp-entity-modal]")!;
             expect(entityModal.getAttribute("data-psp-modal-scope")).toBe(panel.scopeId);
             expect(document.activeElement).not.toBe(entityModal.querySelector("[data-psp-ep-search]"));
+            const entityCheck = entityModal.querySelector<SVGPathElement>(`.${panel.classes.comboboxOptionCheck} svg path`);
+            expect(entityCheck?.getAttribute("d")).toBe(CHECK_PATH_D);
+            expect(entityModal.innerHTML).not.toContain('xlink:href="#iconCheck"');
             const dynImg = entityModal.querySelector<HTMLImageElement>('img[src="/api/icon/getDynamicIcon?type=8&content=D"]');
             expect(dynImg).not.toBeNull();
             expect(entityModal.textContent).not.toContain("api/icon/getDynamicIcon");

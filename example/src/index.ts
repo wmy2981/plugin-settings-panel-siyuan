@@ -942,7 +942,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                             {
                                 value: "tip-verify",
                                 title: "tip3Title",
-                                icon: "iconCheck",
+                                iconSvg: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.2 8.4L6.5 11.6L12.8 4.8"/></svg>',
                                 description: "tip3Desc",
                             },
                         ],

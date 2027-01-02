@@ -441,7 +441,8 @@ export interface RenderedChipOption {
     iconSvg?: string;
 }
 
-const CHIP_CHECK_SVG = '<svg aria-hidden="true"><use xlink:href="#iconCheck"></use></svg>';
+export const CHECK_ICON_SVG =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.2 8.4L6.5 11.6L12.8 4.8"/></svg>';
 
 export const chipsOptionsHtml = (
     c: PanelClasses,
@@ -469,7 +470,7 @@ export const chipsOptionsHtml = (
             (active && min > 0 && selectedSet.size <= min);
         const btnDisabled = groupDisabled || limitLocked;
         const checkHtml = showCheck ?
-            `<span class="${c.chipCheck}" aria-hidden="true">${CHIP_CHECK_SVG}</span>` :
+            `<span class="${c.chipCheck}" aria-hidden="true">${CHECK_ICON_SVG}</span>` :
             "";
         const iconHtml = option.iconSvg ??
             (option.icon ?
@@ -1560,7 +1561,7 @@ export const textareaRowHtml = (
 export const SECRET_EYE_SVG = EYE_SVG;
 export const SECRET_EYE_OFF_SVG = EYE_OFF_SVG;
 export const INPUT_COPY_SVG = COPY_SVG;
-export const INPUT_COPIED_SVG = CHIP_CHECK_SVG;
+export const INPUT_COPIED_SVG = CHECK_ICON_SVG;
 
 export const actionButtonHtml = (
     key: string,
@@ -1946,7 +1947,7 @@ export const comboboxListHtml = (
         return `<button class="${c.comboboxOption}${isSelected ? ` ${c.comboboxOptionSelected}` : ""}" type="button" role="option" data-psp-combobox-option="${
             escapeHtml(option.value)
         }" aria-selected="${isSelected ? "true" : "false"}"${optDisabled ? ' disabled aria-disabled="true"' : ""}><span class="${c.comboboxOptionCheck}" aria-hidden="true">${
-            isSelected ? CHIP_CHECK_SVG : ""
+            isSelected ? CHECK_ICON_SVG : ""
         }</span>${iconHtml}<span class="${c.comboboxOptionText}"><span class="${c.comboboxOptionLabel}">${
             escapeHtml(option.label)
         }</span>${descHtml}</span></button>`;

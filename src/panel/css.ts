@@ -1892,7 +1892,6 @@ ${R} .${c.chipCheck} > svg {
     height: 14px;
     flex: 0 0 auto;
     margin: 0;
-    fill: currentColor;
 }
 ${R} .${c.chip} > svg.${c.chipIcon} {
     width: 14px;
@@ -2424,7 +2423,8 @@ ${R} .${c.carouselHeader} {
     gap: 8px;
     min-width: 0;
 }
-${R} .${c.carouselIcon} {
+${R} .${c.carouselIcon},
+${R} .${c.carouselHeader} > svg {
     width: 16px;
     height: 16px;
     flex: 0 0 auto;

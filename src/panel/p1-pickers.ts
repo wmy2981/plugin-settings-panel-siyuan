@@ -54,6 +54,7 @@ import type {
 } from "../types";
 import {MODAL_SCOPE_ATTR, type PanelClasses} from "./classes";
 import {
+    CHECK_ICON_SVG,
     entityIconHtml,
     entityTagsHtml,
     entityTriggerDisplayHtml,
@@ -615,7 +616,7 @@ ${footerHtml}`;
 
             const checkHtml = !isContainerOnly && multiple ?
                 `<span class="${c.comboboxOptionCheck}" aria-hidden="true">${
-                    selected ? '<svg><use xlink:href="#iconCheck"></use></svg>' : ""
+                    selected ? CHECK_ICON_SVG : ""
                 }</span>` :
                 "";
 
