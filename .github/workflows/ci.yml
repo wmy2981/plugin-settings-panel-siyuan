@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check CHANGELOG.md
+        run: pnpm run check:changelog
+
       - name: Typecheck source
         run: pnpm run typecheck
 
