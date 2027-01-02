@@ -446,7 +446,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         valuePlaceholder: "value",
                         enableToggle: true,
                         sortable: true,
-                        confirmDelete: false,
+                        confirmDelete: true,
                         default: [
                             {key: "X-Client", value: "SiYuan-Settings-Demo", enabled: true},
                             {key: "Accept-Language", value: "zh-CN", enabled: true},
