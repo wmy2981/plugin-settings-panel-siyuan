@@ -63,7 +63,7 @@ ${R}.${c.mobile} {
 ${R}.${c.mobile} > .layout-tab-bar {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 20;
     flex-shrink: 0;
     background-color: var(--b3-theme-surface);
     padding: 0;
@@ -487,7 +487,9 @@ ${R} > .${c.views} > .${c.panes} > .${c.view} {
     padding: var(--psp-view-padding, 4px 24px 24px);
 }
 ${R}.${c.mobile} > .${c.views} {
-    position: static;
+    position: relative;
+    z-index: 0;
+    isolation: isolate;
     flex: 0 0 auto;
     overflow: visible;
 }

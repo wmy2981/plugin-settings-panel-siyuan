@@ -1843,6 +1843,8 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain(".siyuan-settings-panel__slider[aria-disabled=\"true\"]");
         expect(css).toContain(".siyuan-settings-panel__custom-block::after");
         expect(css).toContain("[data-psp-color-field]");
+        expect(css).toMatch(/\.siyuan-settings-panel--mobile\s*>\s*\.layout-tab-bar\s*\{[^}]*z-index:\s*20;/);
+        expect(css).toMatch(/\.siyuan-settings-panel--mobile\s*>\s*\.siyuan-settings-panel__views\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*0;[^}]*isolation:\s*isolate;/);
 
         panel.dispose();
     });
