@@ -322,18 +322,20 @@ export function buildReleaseNotes(markdown, options) {
         ? `https://github.com/${repo}/compare/${prevTag}...${tagName}`
         : `https://github.com/${repo}/commits/${tagName}`;
 
+    const anchorPrefix = versionToAnchorPrefix(targetVersion);
+    const enAnchor = `user-content-${anchorPrefix}-en`;
+    const zhAnchor = `user-content-${anchorPrefix}-zh-cn`;
+
     return [
-        "[English](#release-en) | [简体中文](#release-zh-cn)",
+        `[English](#${enAnchor}) | [简体中文](#${zhAnchor})`,
         "",
-        "<a id=\"release-en\"></a>",
-        "## English",
+        `## <a id="${enAnchor}"></a>English`,
         "",
         enBody,
         "",
         "---",
         "",
-        "<a id=\"release-zh-cn\"></a>",
-        "## 简体中文",
+        `## <a id="${zhAnchor}"></a>简体中文`,
         "",
         zhBody,
         "",

@@ -62,9 +62,9 @@ describe("bilingual CHANGELOG.md and release notes script", () => {
         ]);
 
         expect(result.status).toBe(0);
-        expect(result.stdout).toMatch(/^\[English\]\(#release-en\) \| \[简体中文\]\(#release-zh-cn\)\n/);
-        expect(result.stdout).toContain('<a id="release-en"></a>\n## English\n');
-        expect(result.stdout).toContain('<a id="release-zh-cn"></a>\n## 简体中文\n');
+        expect(result.stdout).toMatch(/^\[English\]\(#user-content-v0-4-0-en\) \| \[简体中文\]\(#user-content-v0-4-0-zh-cn\)\n/);
+        expect(result.stdout).toContain('## <a id="user-content-v0-4-0-en"></a>English\n');
+        expect(result.stdout).toContain('## <a id="user-content-v0-4-0-zh-cn"></a>简体中文\n');
         expect(result.stdout).toContain("### Breaking Changes");
         expect(result.stdout).toContain("#### Migration Guide");
         expect(result.stdout).toContain("### 破坏性变更");
@@ -84,6 +84,9 @@ describe("bilingual CHANGELOG.md and release notes script", () => {
         ]);
 
         expect(result.status).toBe(0);
+        expect(result.stdout).toMatch(/^\[English\]\(#user-content-v0-1-1-en\) \| \[简体中文\]\(#user-content-v0-1-1-zh-cn\)\n/);
+        expect(result.stdout).toContain('## <a id="user-content-v0-1-1-en"></a>English\n');
+        expect(result.stdout).toContain('## <a id="user-content-v0-1-1-zh-cn"></a>简体中文\n');
         expect(result.stdout).toContain(
             "**Full Changelog**: https://github.com/wmy2981/plugin-settings-panel-siyuan/commits/v0.1.1",
         );
