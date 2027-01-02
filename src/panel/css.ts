@@ -2088,24 +2088,22 @@ ${R} .${c.colorPresets} {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px;
 }
 ${R} .${c.colorPreset} {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    min-height: 28px;
+    width: 20px;
+    height: 20px;
     padding: 0;
     margin: 0;
     border: 1px solid var(--b3-border-color);
-    border-radius: var(--b3-border-radius, 6px);
+    border-radius: 50%;
     cursor: pointer;
     box-sizing: border-box;
-    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
     ${R} .${c.colorPreset}:hover:not(:disabled) {
-        transform: scale(1.06);
+        transform: scale(1.1);
     }
 }
 ${R} .${c.colorPreset}:focus-visible {
@@ -2113,7 +2111,6 @@ ${R} .${c.colorPreset}:focus-visible {
     outline-offset: 1px;
 }
 ${R} .${c.colorPresetActive} {
-    border-color: var(--b3-theme-primary);
     box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 3.5px var(--b3-theme-primary);
 }
 ${R} .${c.colorPreset}:disabled {
