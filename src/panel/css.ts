@@ -249,6 +249,11 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.colorTrigger},
     ${R} .${c.colorClear},
     ${R} .${c.colorPreset},
+    ${R} .${c.colorAlphaTrack},
+    ${R} .${c.colorAlphaThumbRail},
+    ${R} .${c.colorAlphaThumbPos},
+    ${R} .${c.colorAlphaThumb},
+    ${R} .${c.colorAlphaValue},
     ${R} .${c.carousel},
     ${R} .${c.carouselTrack},
     ${R} .${c.carouselNav},
@@ -274,6 +279,16 @@ ${R}.${c.searchActive} > .${c.side} {
     ${R} .${c.iconClear},
     ${R} .${c.iconPreset},
     ${R} .${c.fileDropzone},
+    ${R} .${c.radioOption},
+    ${R} .${c.radioIndicator},
+    ${R} .${c.rangeTrack},
+    ${R} .${c.rangeFill},
+    ${R} .${c.rangeThumbRail},
+    ${R} .${c.rangeThumbPos},
+    ${R} .${c.rangeThumb},
+    ${R} .${c.rangeThumbTooltip},
+    ${R} .${c.rangeValue},
+    ${R} .${c.statusProgressFill},
     ${P} .${c.inputActionBtn},
     ${P} .${c.pickerTab},
     ${P} .${c.pickerItem},
@@ -283,7 +298,9 @@ ${R}.${c.searchActive} > .${c.side} {
         transition: none;
     }
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterNext},
-    ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterPrev} {
+    ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewEnterPrev},
+    ${R} .${c.statusDotPulse},
+    ${R} .${c.statusProgressIndeterminate} {
         animation: none;
     }
 }
@@ -2091,6 +2108,8 @@ ${R} .${c.colorPresets} {
     gap: 6px;
 }
 ${R} .${c.colorPreset} {
+    position: relative;
+    overflow: hidden;
     width: 20px;
     height: 20px;
     padding: 0;
@@ -2100,6 +2119,27 @@ ${R} .${c.colorPreset} {
     cursor: pointer;
     box-sizing: border-box;
     transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.color}[data-psp-color-alpha-enabled="1"] .${c.colorPreset},
+${R} .${c.color}[data-psp-color-alpha-enabled="1"] .${c.colorSwatch}:not(.${c.colorSwatchEmpty}) {
+    background-image:
+        linear-gradient(45deg, var(--b3-border-color) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--b3-border-color) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--b3-border-color) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--b3-border-color) 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    background-color: var(--b3-theme-background);
+}
+${R} .${c.colorPreset} > span,
+${R} .${c.colorSwatch} > [data-psp-color-swatch-fill] {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+}
+${R} .${c.colorSwatchEmpty} > [data-psp-color-swatch-fill] {
+    display: none;
 }
 @media (hover: hover) {
     ${R} .${c.colorPreset}:hover:not(:disabled) {
@@ -2121,12 +2161,175 @@ ${R} .${c.colorTrigger} {
     gap: 8px;
 }
 ${R} .${c.colorSwatch} {
+    position: relative;
+    overflow: hidden;
     width: 16px;
     height: 16px;
     flex: 0 0 16px;
     border-radius: var(--b3-border-radius-s, 4px);
     border: 1px solid var(--b3-border-color);
     box-sizing: border-box;
+}
+${R} .${c.colorCopy} {
+    flex: 0 0 auto;
+}
+${R} .${c.colorAlpha} {
+    --psp-slider-thumb-size: 16px;
+    --psp-color-alpha-track-height: 6px;
+    --psp-color-alpha-overshoot: 0px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-width: 144px;
+    min-height: 28px;
+    box-sizing: border-box;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+}
+${R}.${c.mobile} .${c.colorAlpha} {
+    --psp-slider-thumb-size: 18px;
+    --psp-color-alpha-track-height: 7px;
+}
+${R} .${c.colorAlphaControl} {
+    position: relative;
+    flex: 1 1 92px;
+    min-width: 80px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    touch-action: pan-y;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+}
+${R} .${c.colorAlpha}[data-psp-color-alpha-dragging="true"] .${c.colorAlphaControl} {
+    cursor: grabbing;
+}
+${R} .${c.colorAlpha}[aria-disabled="true"] .${c.colorAlphaControl} {
+    cursor: default;
+}
+${R} .${c.colorAlphaTrack} {
+    position: relative;
+    width: calc(100% - var(--psp-slider-thumb-size, 16px));
+    margin-inline: auto;
+    height: var(--psp-color-alpha-track-height, 6px);
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--b3-border-color);
+    box-sizing: border-box;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, transparent, var(--psp-color-rgb, #3575f0)),
+        linear-gradient(45deg, var(--b3-border-color) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--b3-border-color) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--b3-border-color) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--b3-border-color) 75%);
+    background-size: 100% 100%, 8px 8px, 8px 8px, 8px 8px, 8px 8px;
+    background-position: 0 0, 0 0, 0 4px, 4px -4px, -4px 0;
+    background-color: var(--b3-theme-background);
+    transform: translate3d(var(--psp-color-alpha-overshoot, 0px), 0, 0);
+    will-change: transform, height;
+    transition: height .18s cubic-bezier(.22, 1, .36, 1),
+        transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+[dir="rtl"] ${R} .${c.colorAlphaTrack} {
+    background-image:
+        linear-gradient(to left, transparent, var(--psp-color-rgb, #3575f0)),
+        linear-gradient(45deg, var(--b3-border-color) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--b3-border-color) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--b3-border-color) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--b3-border-color) 75%);
+}
+${R} .${c.colorAlpha}[data-psp-color-alpha-dragging="true"] .${c.colorAlphaTrack} {
+    height: calc(var(--psp-color-alpha-track-height, 6px) + 2px);
+    transition: height .18s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.colorAlphaThumbRail} {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform: translate3d(var(--psp-color-alpha-overshoot, 0px), 0, 0);
+    will-change: transform;
+    transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.colorAlpha}[data-psp-color-alpha-dragging="true"] .${c.colorAlphaThumbRail} {
+    transition: none;
+}
+${R} .${c.colorAlphaThumbPos} {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0;
+    width: calc(100% - var(--psp-slider-thumb-size, 16px));
+    height: 0;
+    pointer-events: none;
+    transform: translate3d(calc(var(--psp-color-alpha, 1) * 100%), 0, 0);
+    will-change: transform;
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+[dir="rtl"] ${R} .${c.colorAlphaThumbPos} {
+    transform: translate3d(calc(var(--psp-color-alpha, 1) * -100%), 0, 0);
+}
+${R} .${c.colorAlpha}[data-psp-color-alpha-dragging="true"] .${c.colorAlphaThumbPos} {
+    transition: none;
+}
+${R} .${c.colorAlphaThumb} {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    width: var(--psp-slider-thumb-size, 16px);
+    height: var(--psp-slider-thumb-size, 16px);
+    border-radius: 50%;
+    box-sizing: border-box;
+    background-color: var(--b3-theme-background);
+    border: 2px solid var(--b3-theme-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 0 0 0 transparent;
+    transform: translate3d(0, -50%, 0) scale(1);
+    will-change: transform, box-shadow;
+    transition: transform .2s cubic-bezier(.22, 1, .36, 1),
+        box-shadow .2s cubic-bezier(.22, 1, .36, 1),
+        border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${R} .${c.colorAlpha}:not([aria-disabled="true"]) .${c.colorAlphaControl}:hover .${c.colorAlphaThumb} {
+        transform: translate3d(0, -50%, 0) scale(1.1);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, .22), 0 0 0 4px color-mix(in srgb, var(--b3-theme-primary) 14%, transparent);
+    }
+}
+${R} .${c.colorAlpha}[data-psp-color-alpha-dragging="true"] .${c.colorAlphaThumb} {
+    transform: translate3d(0, -50%, 0) scale(1.18);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .24), 0 0 0 6px color-mix(in srgb, var(--b3-theme-primary) 20%, transparent);
+}
+${R} .${c.colorAlphaControl}:has(> .${c.colorAlphaInput}:focus-visible) .${c.colorAlphaThumb} {
+    transform: translate3d(0, -50%, 0) scale(1.1);
+    box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 4px var(--b3-theme-primary);
+}
+${R} .${c.colorAlphaInput} {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 28px;
+    margin: 0;
+    box-sizing: border-box;
+    opacity: 0;
+    pointer-events: none;
+    touch-action: pan-y;
+}
+${R} .${c.colorAlphaValue} {
+    flex: 0 0 auto;
+    min-width: 4ch;
+    text-align: end;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.colorAlpha}[data-psp-color-alpha-dragging="true"] > .${c.colorAlphaValue} {
+    color: var(--b3-theme-primary);
 }
 ${R} .${c.colorSwatchEmpty} {
     background: linear-gradient(135deg, var(--b3-theme-surface) 44%, var(--b3-theme-error, #e05252) 48%, var(--b3-theme-error, #e05252) 52%, var(--b3-theme-surface) 56%);
@@ -3791,6 +3994,744 @@ ${P} .${c.fieldError} {
     text-overflow: ellipsis;
     pointer-events: none;
 }
+/* ---------- P2: radio / range / heading / divider / status ---------- */
+${R} .${c.radioBlock} {
+    display: block;
+}
+${R} .config-items > .${c.radioBlock}::after,
+${R} .config-items > .${c.rangeBlock}::after,
+${R} .config-items > .${c.statusBlock}::after,
+${R} .config-items > .${c.headingRow}::after {
+    top: 26px;
+}
+${R} .${c.radio} {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+${R} .${c.radioBlock} > .${c.radio} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.radioRow}:not(.${c.radioBlock}) > .${c.radio} {
+    flex: 0 1 320px;
+    max-width: 60%;
+}
+${R} .${c.radio}.${c.radioHorizontal} {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+${R} .${c.radio}.${c.radioGrid} {
+    display: grid;
+    grid-template-columns: repeat(var(--psp-radio-cols, 2), minmax(0, 1fr));
+}
+${R} .${c.radio}.${c.radioList} {
+    gap: 2px;
+}
+${R} .${c.radioOption} {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    margin: 0;
+    text-align: start;
+    font: inherit;
+    color: var(--b3-theme-on-background);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    border-radius: var(--b3-border-radius, 6px);
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        box-shadow var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.radio}.${c.radioHorizontal} > .${c.radioOption} {
+    width: auto;
+    flex: 1 1 140px;
+}
+${R} .${c.radio}.${c.radioList} > .${c.radioOption} {
+    padding: 7px 10px;
+    background-color: transparent;
+    border-color: transparent;
+}
+@media (hover: hover) {
+    ${R} .${c.radio}:not([aria-disabled="true"]) .${c.radioOption}:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--b3-theme-primary) 55%, var(--b3-border-color));
+        background-color: color-mix(in srgb, var(--b3-theme-primary) 4%, var(--b3-theme-surface));
+    }
+    ${R} .${c.radio}.${c.radioList}:not([aria-disabled="true"]) .${c.radioOption}:hover:not(:disabled) {
+        border-color: transparent;
+        background-color: var(--b3-list-hover, var(--b3-theme-surface));
+    }
+}
+${R} .${c.radioOption}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -1px;
+}
+${R} .${c.radioOptionActive} {
+    border-color: var(--b3-theme-primary);
+    background-color: color-mix(in srgb, var(--b3-theme-primary) 8%, var(--b3-theme-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b3-theme-primary) 35%, transparent);
+}
+${R} .${c.radio}.${c.radioList} > .${c.radioOptionActive} {
+    border-color: transparent;
+    box-shadow: none;
+    background-color: color-mix(in srgb, var(--b3-theme-primary) 10%, transparent);
+}
+${R} .${c.radioOptionDisabled},
+${R} .${c.radioOption}:disabled {
+    opacity: .5;
+    cursor: default;
+}
+${R} .config-item:not(.${c.unavailable}) .${c.radio}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.radioIndicator} {
+    position: relative;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 1.5px solid var(--b3-theme-on-surface-light, var(--b3-border-color));
+    background-color: var(--b3-theme-background);
+    box-sizing: border-box;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.radioIndicator}::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background-color: var(--b3-theme-primary);
+    transform: scale(0);
+    transition: transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.radioOptionActive} .${c.radioIndicator} {
+    border-color: var(--b3-theme-primary);
+}
+${R} .${c.radioOptionActive} .${c.radioIndicator}::after {
+    transform: scale(1);
+}
+${R} .${c.radioOptionBody} {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+${R} .${c.radioOptionHeader} {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+${R} .${c.radioIcon} {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--b3-theme-on-surface);
+}
+${R} .${c.radioIcon} svg {
+    width: 15px;
+    height: 15px;
+}
+${R} .${c.radioLabel} {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    word-break: break-word;
+}
+${R} .${c.radioBadge} {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    border-radius: var(--b3-border-radius-s, 4px);
+    color: var(--b3-theme-primary);
+    background-color: color-mix(in srgb, var(--b3-theme-primary) 12%, transparent);
+}
+${R} .${c.radioDesc} {
+    font-size: 12px;
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+${R} .${c.rangeBlock} {
+    display: block;
+}
+${R} .${c.range} {
+    --psp-range-start: 0;
+    --psp-range-end: 1;
+    --psp-range-overshoot: 0px;
+    --psp-range-thumb-size: 16px;
+    --psp-range-track-height: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+}
+${R} .${c.rangeRow}:not(.${c.rangeBlock}) > .${c.range} {
+    flex: 0 1 240px;
+    width: 240px;
+    max-width: 55%;
+}
+${R} .${c.rangeBlock} > .${c.range} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R}.${c.mobile} .${c.range} {
+    --psp-range-thumb-size: 18px;
+    --psp-range-track-height: 5px;
+}
+${R} .${c.rangeMain} {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+${R} .${c.rangeTrackArea} {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+${R} .${c.rangeControl} {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    touch-action: pan-y;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeControl} {
+    cursor: grabbing;
+}
+${R} .${c.range}[aria-disabled="true"] .${c.rangeControl} {
+    cursor: default;
+}
+${R} .config-item:not(.${c.unavailable}) .${c.range}[aria-disabled="true"] {
+    opacity: .6;
+}
+${R} .${c.rangeTrack} {
+    position: relative;
+    width: calc(100% - var(--psp-range-thumb-size, 16px));
+    margin-inline: auto;
+    height: var(--psp-range-track-height, 4px);
+    border-radius: 999px;
+    background-color: var(--b3-theme-surface-lighter, var(--b3-border-color));
+    overflow: hidden;
+    pointer-events: none;
+    transform: translate3d(var(--psp-range-overshoot, 0px), 0, 0);
+    will-change: transform, height;
+    transition: height .18s cubic-bezier(.22, 1, .36, 1),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeTrack} {
+    height: calc(var(--psp-range-track-height, 4px) + 2px);
+    transition: height .18s cubic-bezier(.22, 1, .36, 1),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.rangeFill} {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--b3-theme-primary);
+    transform-origin: left center;
+    transform: translate3d(calc(var(--psp-range-start, 0) * 100%), 0, 0) scaleX(calc(var(--psp-range-end, 1) - var(--psp-range-start, 0)));
+    will-change: transform;
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+[dir="rtl"] ${R} .${c.rangeFill} {
+    transform-origin: right center;
+    transform: translate3d(calc(var(--psp-range-start, 0) * -100%), 0, 0) scaleX(calc(var(--psp-range-end, 1) - var(--psp-range-start, 0)));
+}
+${R} .${c.rangeFillDraggable} {
+    pointer-events: auto;
+    cursor: grab;
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeFill} {
+    transition: none;
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeFillDraggable} {
+    cursor: grabbing;
+}
+${R} .${c.rangeThumbRail} {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform: translate3d(var(--psp-range-overshoot, 0px), 0, 0);
+    will-change: transform;
+    transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeThumbRail} {
+    transition: none;
+}
+${R} .${c.rangeThumbPos} {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0;
+    width: calc(100% - var(--psp-range-thumb-size, 16px));
+    height: 0;
+    pointer-events: none;
+    z-index: 1;
+    will-change: transform;
+    transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+${R} .${c.rangeThumbPos}[data-psp-range-thumb-pos="start"] {
+    transform: translate3d(calc(var(--psp-range-start, 0) * 100%), 0, 0);
+}
+${R} .${c.rangeThumbPos}[data-psp-range-thumb-pos="end"] {
+    transform: translate3d(calc(var(--psp-range-end, 1) * 100%), 0, 0);
+}
+[dir="rtl"] ${R} .${c.rangeThumbPos}[data-psp-range-thumb-pos="start"] {
+    transform: translate3d(calc(var(--psp-range-start, 0) * -100%), 0, 0);
+}
+[dir="rtl"] ${R} .${c.rangeThumbPos}[data-psp-range-thumb-pos="end"] {
+    transform: translate3d(calc(var(--psp-range-end, 1) * -100%), 0, 0);
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeThumbPos} {
+    transition: none;
+}
+${R} .${c.rangeThumbPos}:has(.${c.rangeThumbActive}),
+${R} .${c.rangeThumbPos}:has(.${c.rangeThumb}:focus-visible),
+${R} .${c.rangeThumbPos}:has(.${c.rangeThumb}:hover) {
+    z-index: 2;
+}
+${R} .${c.rangeThumb} {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    width: var(--psp-range-thumb-size, 16px);
+    height: var(--psp-range-thumb-size, 16px);
+    padding: 0;
+    margin: 0;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background-color: var(--b3-theme-background);
+    border: 2px solid var(--b3-theme-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 0 0 0 transparent;
+    pointer-events: auto;
+    cursor: grab;
+    transform: translate3d(0, -50%, 0) scale(1);
+    will-change: transform, box-shadow;
+    transition: transform .2s cubic-bezier(.22, 1, .36, 1),
+        box-shadow .2s cubic-bezier(.22, 1, .36, 1),
+        border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${R} .${c.range}:not([aria-disabled="true"]) .${c.rangeThumb}:hover {
+        transform: translate3d(0, -50%, 0) scale(1.1);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, .22), 0 0 0 4px color-mix(in srgb, var(--b3-theme-primary) 14%, transparent);
+    }
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeThumb}.${c.rangeThumbActive},
+${R} .${c.rangeThumbActive} {
+    cursor: grabbing;
+    transform: translate3d(0, -50%, 0) scale(1.18);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .24), 0 0 0 6px color-mix(in srgb, var(--b3-theme-primary) 20%, transparent);
+}
+${R} .${c.rangeThumb}:focus-visible {
+    outline: none;
+    transform: translate3d(0, -50%, 0) scale(1.1);
+    box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 4px var(--b3-theme-primary);
+}
+${R} .${c.rangeThumb}:disabled {
+    cursor: default;
+}
+${R} .${c.rangeThumbTooltip} {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%) translateY(2px);
+    padding: 2px 6px;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-tooltips-background, #303133);
+    color: var(--b3-tooltips-color, #fff);
+    font-size: 11px;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)),
+        transform var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.rangeThumb}:hover .${c.rangeThumbTooltip},
+${R} .${c.rangeThumb}:focus-visible .${c.rangeThumbTooltip},
+${R} .${c.rangeThumbActive} .${c.rangeThumbTooltip} {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+${R} .${c.rangeValue} {
+    display: none;
+    flex: 0 0 auto;
+    min-width: 3ch;
+    text-align: end;
+    font-size: 14px;
+    line-height: 28px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.range}[data-psp-range-dragging="true"] .${c.rangeValue} {
+    color: var(--b3-theme-primary);
+}
+${R} .${c.rangeShowValue} .${c.rangeValue},
+${R}.${c.mobile} .${c.range}:not(.${c.rangeHideValue}) .${c.rangeValue} {
+    display: inline-block;
+}
+${R} .${c.rangeTicks} {
+    position: relative;
+    height: 20px;
+    width: calc(100% - var(--psp-range-thumb-size, 16px));
+    margin-inline: auto;
+}
+${R} .${c.rangeTick} {
+    position: absolute;
+    top: 0;
+    inset-inline-start: calc(var(--psp-tick-pos, 0) * 100%);
+    transform: translateX(-50%);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+[dir="rtl"] ${R} .${c.rangeTick} {
+    transform: translateX(50%);
+}
+${R} .${c.rangeTickMark} {
+    width: 1px;
+    height: 4px;
+    background-color: var(--b3-border-color);
+}
+${R} .${c.rangeTickLabel} {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+${R} .${c.rangeInputs} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+${R} .${c.rangeInputField} {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 28px;
+    font-variant-numeric: tabular-nums;
+}
+${R} .${c.rangeInputSep} {
+    flex: 0 0 auto;
+    font-size: 12px;
+}
+
+${R} .${c.headingRow} {
+    display: block;
+    padding-top: 16px;
+    padding-bottom: 6px;
+    border-bottom: none;
+}
+${R} .${c.headingCompact} {
+    padding-top: 10px;
+    padding-bottom: 4px;
+}
+${R} .${c.heading} {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+}
+${R} .${c.headingHeader} {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+${R} .${c.headingAlignCenter} .${c.headingHeader} {
+    justify-content: center;
+}
+${R} .${c.headingAlignCenter} .${c.headingDesc} {
+    text-align: center;
+}
+${R} .${c.headingAlignRight} .${c.headingHeader} {
+    justify-content: flex-end;
+}
+${R} .${c.headingAlignRight} .${c.headingDesc} {
+    text-align: right;
+}
+${R} .${c.headingTitleWrap} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+${R} .${c.headingIcon} {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--b3-theme-primary);
+}
+${R} .${c.headingIcon} svg {
+    width: 16px;
+    height: 16px;
+}
+${R} .${c.headingTitle} {
+    font-weight: 600;
+    color: var(--b3-theme-on-background);
+    line-height: 1.4;
+}
+${R} .${c.headingLevel1} .${c.headingTitle} {
+    font-size: 16px;
+}
+${R} .${c.headingLevel2} .${c.headingTitle} {
+    font-size: 14px;
+}
+${R} .${c.headingLevel3} .${c.headingTitle} {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--b3-theme-on-surface);
+}
+${R} .${c.headingBadge} {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    background-color: var(--psp-status-bg, var(--b3-theme-surface));
+    color: var(--psp-status-fg, var(--b3-theme-on-surface));
+}
+${R} .${c.headingActions} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+${R} .${c.headingDesc} {
+    font-size: 12px;
+    line-height: 1.5;
+}
+${R} .${c.headingDivider} {
+    height: 1px;
+    margin-top: 4px;
+    background-color: var(--b3-border-color);
+}
+
+${R} .${c.dividerRow} {
+    display: block;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-bottom: none;
+}
+${R} .${c.dividerCompact} {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+${R} .${c.dividerRelaxed} {
+    padding-top: 18px;
+    padding-bottom: 18px;
+}
+${R} .${c.dividerInset} .${c.divider} {
+    padding-inline: 16px;
+}
+${R} .${c.divider} {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+${R} .${c.dividerLine} {
+    flex: 1 1 auto;
+    height: 0;
+    border-top: 1px solid var(--b3-border-color);
+}
+${R} .${c.dividerDashed} .${c.dividerLine} {
+    border-top-style: dashed;
+}
+${R} .${c.dividerDotted} .${c.dividerLine} {
+    border-top-style: dotted;
+}
+${R} .${c.dividerLabel} {
+    flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+    white-space: nowrap;
+}
+
+${R} .${c.statusToneNeutral} {
+    --psp-status-color: var(--b3-theme-on-surface-light, #8a8f98);
+    --psp-status-bg: var(--b3-theme-surface);
+    --psp-status-fg: var(--b3-theme-on-surface);
+}
+${R} .${c.statusToneInfo} {
+    --psp-status-color: var(--b3-theme-primary, #3575f0);
+    --psp-status-bg: color-mix(in srgb, var(--b3-theme-primary, #3575f0) 12%, transparent);
+    --psp-status-fg: var(--b3-theme-primary, #3575f0);
+}
+${R} .${c.statusToneSuccess} {
+    --psp-status-color: var(--b3-card-success-color, #2e9e5b);
+    --psp-status-bg: color-mix(in srgb, var(--b3-card-success-color, #2e9e5b) 14%, transparent);
+    --psp-status-fg: var(--b3-card-success-color, #2e9e5b);
+}
+${R} .${c.statusToneWarning} {
+    --psp-status-color: var(--b3-card-warning-color, #d9822b);
+    --psp-status-bg: color-mix(in srgb, var(--b3-card-warning-color, #d9822b) 14%, transparent);
+    --psp-status-fg: var(--b3-card-warning-color, #d9822b);
+}
+${R} .${c.statusToneDanger} {
+    --psp-status-color: var(--b3-theme-error, #e05252);
+    --psp-status-bg: color-mix(in srgb, var(--b3-theme-error, #e05252) 14%, transparent);
+    --psp-status-fg: var(--b3-theme-error, #e05252);
+}
+${R} .${c.statusBlock} {
+    display: block;
+}
+${R} .${c.status} {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+${R} .${c.statusRow}:not(.${c.statusBlock}) > .${c.status} {
+    flex: 0 1 auto;
+    align-items: flex-end;
+    max-width: 60%;
+}
+${R} .${c.statusBlock} > .${c.status} {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    box-sizing: border-box;
+}
+${R} .${c.statusHeader} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+${R} .${c.statusDot} {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background-color: var(--psp-status-color);
+}
+@keyframes psp-status-pulse-${scopeId} {
+    0%, 100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--psp-status-color) 45%, transparent);
+    }
+    50% {
+        box-shadow: 0 0 0 5px transparent;
+    }
+}
+${R} .${c.statusDotPulse} {
+    animation: psp-status-pulse-${scopeId} 1.6s ease-in-out infinite;
+}
+${R} .${c.statusValue} {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--b3-theme-on-background);
+    word-break: break-word;
+}
+${R} .${c.statusBadge} {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    background-color: var(--psp-status-bg);
+    color: var(--psp-status-fg);
+}
+${R} .${c.statusActions} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: auto;
+    flex-wrap: wrap;
+}
+${R} .${c.statusDetail} {
+    font-size: 12px;
+    line-height: 1.45;
+    word-break: break-word;
+}
+${R} .${c.statusProgressWrap} {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+${R} .${c.statusProgressBar} {
+    position: relative;
+    flex: 1 1 auto;
+    height: 6px;
+    border-radius: 999px;
+    background-color: var(--b3-theme-surface-lighter, var(--b3-border-color));
+    overflow: hidden;
+}
+${R} .${c.statusProgressFill} {
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--psp-status-color);
+    transition: width .22s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes psp-status-indeterminate-${scopeId} {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(300%);
+    }
+}
+${R} .${c.statusProgressIndeterminate} {
+    width: 35%;
+    animation: psp-status-indeterminate-${scopeId} 1.4s ease-in-out infinite;
+}
+${R} .${c.statusProgressText} {
+    flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+${R} .config-item:not(.${c.unavailable}) .${c.status}[aria-disabled="true"] {
+    opacity: .6;
+}
 @media (max-width: ${narrowBreakpoint}px) {
     ${D} .b3-dialog__action {
         padding: 7px 8px;
@@ -3858,7 +4799,11 @@ ${P} .${c.fieldError} {
     .b3-dialog__body ${R} .config-items > .${c.comboboxBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.kvListRow}::after,
     .b3-dialog__body ${R} .config-items > .${c.entityBlock}::after,
-    .b3-dialog__body ${R} .config-items > .${c.fileBlock}::after {
+    .b3-dialog__body ${R} .config-items > .${c.fileBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.radioBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.rangeBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.statusBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.headingRow}::after {
         top: 22px;
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
@@ -3868,6 +4813,9 @@ ${P} .${c.fieldError} {
     .b3-dialog__body ${R} .${c.comboboxRow}:not(.${c.comboboxBlock}) > .${c.combobox},
     .b3-dialog__body ${R} .${c.entityRow}:not(.${c.entityBlock}) > .${c.entity},
     .b3-dialog__body ${R} .${c.fileRow}:not(.${c.fileBlock}) > .${c.file},
+    .b3-dialog__body ${R} .${c.radioRow}:not(.${c.radioBlock}) > .${c.radio},
+    .b3-dialog__body ${R} .${c.rangeRow}:not(.${c.rangeBlock}) > .${c.range},
+    .b3-dialog__body ${R} .${c.statusRow}:not(.${c.statusBlock}) > .${c.status},
     .b3-dialog__body ${R} .${c.iconRow} > .${c.icon},
     .b3-dialog__body ${R} .${c.colorRow} > .${c.color} {
         flex: 1 1 100%;
@@ -3876,6 +4824,16 @@ ${P} .${c.fieldError} {
         margin-inline-start: 0;
         justify-content: flex-start;
         margin-top: 6px;
+    }
+    .b3-dialog__body ${R} .${c.colorAlpha} {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+    .b3-dialog__body ${R} .${c.radio}.${c.radioGrid} {
+        grid-template-columns: 1fr;
+    }
+    .b3-dialog__body ${R} .${c.range}:not(.${c.rangeHideValue}) .${c.rangeValue} {
+        display: inline-block;
     }
     .b3-dialog__body ${R} .${c.colorRow} > .${c.color} > [data-psp-color-field],
     .b3-dialog__body ${R} .${c.iconRow} > .${c.icon} > [data-psp-icon-field] {

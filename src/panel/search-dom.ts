@@ -79,6 +79,10 @@ export interface PanelSearchHost {
         itemId: string,
         field: Extract<SettingField, {kind: "combobox";}>,
     ): {options: {value: string; label: string; group?: string; description?: string;}[];};
+    radioOptionsOf?(
+        field: Extract<SettingField, {kind: "radio";}>,
+        itemId?: string,
+    ): {value: string; label: string; description?: string; badge?: string;}[];
     carouselSlidesOf(
         item: NormalizedSettingsItem,
         field: Extract<SettingField, {kind: "carousel";}>,
@@ -372,7 +376,7 @@ export class PanelSearch {
                 return;
             }
             row.querySelectorAll<HTMLElement>(
-                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}, .${c.chipLabel}, .${c.wheelLabel}, .${c.carouselTitle}, .${c.carouselBody}`,
+                `.config-item__main, .${c.noteBody}, .b3-button, .${c.segmentedLabel}, .${c.chipLabel}, .${c.wheelLabel}, .${c.carouselTitle}, .${c.carouselBody}, .${c.radioLabel}, .${c.radioDesc}, .${c.radioBadge}, .${c.headingTitle}, .${c.headingDesc}, .${c.headingBadge}, .${c.dividerLabel}, .${c.statusValue}, .${c.statusDetail}, .${c.statusBadge}`,
             ).forEach((target) => this.highlightText(target, keywords));
         });
         const group = pane.querySelector<HTMLElement>("[data-psp-search-group]");
@@ -545,6 +549,52 @@ export class PanelSearch {
                 }
                 return;
             }
+            if (field.kind === "divider") {
+                if (field.label) {
+                    fields.push(this.staticField(field.label));
+                }
+                return;
+            }
+            if (field.kind === "heading") {
+                fields.push(this.staticField(field.title));
+                if (field.description) {
+                    fields.push(this.richField(field.description));
+                }
+                if (field.badge) {
+                    fields.push(this.staticField(field.badge));
+                }
+                (field.actions ?? []).forEach((action) => {
+                    fields.push(
+                        typeof action.label === "function" ?
+                            fieldOf(this.host.actionLabel(action.label, item.id)) :
+                            this.staticField(action.label),
+                    );
+                });
+                return;
+            }
+            if (field.kind === "status") {
+                fields.push(this.staticField(field.title));
+                if (field.description) {
+                    fields.push(this.richField(field.description));
+                }
+                if (typeof field.value === "string" && field.value) {
+                    fields.push(this.staticField(field.value));
+                }
+                if (field.detail) {
+                    fields.push(this.staticField(field.detail));
+                }
+                if (field.badge) {
+                    fields.push(this.staticField(field.badge));
+                }
+                (field.actions ?? []).forEach((action) => {
+                    fields.push(
+                        typeof action.label === "function" ?
+                            fieldOf(this.host.actionLabel(action.label, item.id)) :
+                            this.staticField(action.label),
+                    );
+                });
+                return;
+            }
             fields.push(this.staticField(field.title));
             if (field.description) {
                 fields.push(this.richField(field.description));
@@ -614,6 +664,30 @@ export class PanelSearch {
                         }
                         if (option.description) {
                             fields.push(this.staticField(option.description));
+                        }
+                    });
+                }
+            }
+            if (field.kind === "radio") {
+                if (field.optionsProvider && this.host.radioOptionsOf) {
+                    const opts = this.host.radioOptionsOf(field, item.id);
+                    fields.push(
+                        fieldOf(
+                            ...opts.flatMap((o) => [
+                                o.label,
+                                o.description ? stripRichText(o.description) : "",
+                                o.badge ?? "",
+                            ]),
+                        ),
+                    );
+                } else {
+                    (field.options ?? []).forEach((option) => {
+                        fields.push(this.staticField(option.label));
+                        if (option.description) {
+                            fields.push(this.richField(option.description));
+                        }
+                        if (option.badge) {
+                            fields.push(this.staticField(option.badge));
                         }
                     });
                 }

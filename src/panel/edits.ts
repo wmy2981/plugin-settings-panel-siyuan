@@ -1,10 +1,17 @@
 /**
  * 设置面板「改完即落盘」引擎：防抖合并写盘、在途输入保护、失败自动回滚控件、开启自动展开子项。
  */
+import {
+    colorToAlpha,
+    colorToCss,
+    colorToHexRgb,
+    sameColorValue,
+} from "../core/color";
 import {normalizeEntityValue} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
 import {isFilePersisted, normalizeFileValue} from "../core/file";
 import {normalizeIconValue} from "../core/icon";
+import {normalizeRangeValue, resolveRangeBounds} from "../core/range";
 import {
     normalizeChipsValue,
     normalizeComboboxValue,
@@ -61,6 +68,8 @@ export interface PanelEditsHost {
     syncFileValue?(container: HTMLElement, encodedKey: string, value: unknown): void;
     kvListLabelsOf?(field: Extract<SettingField, {kind: "kv-list";}>): KvListLabels;
     formatSliderValue?(itemId: string, key: string, value: number): string;
+    formatRangeThumb?(itemId: string, key: string, value: number, thumb: "start" | "end"): string;
+    formatRangeSummary?(itemId: string, key: string, range: readonly [number, number]): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
     formatDateValue?(itemId: string, key: string, value: string): string;
     colorPlaceholderOf?(itemId: string, key: string): string;
@@ -84,6 +93,8 @@ interface ItemControlGroup {
     wheels: ControlBinding<HTMLElement>[];
     dates: ControlBinding<HTMLElement>[];
     colors: ControlBinding<HTMLElement>[];
+    radios: ControlBinding<HTMLElement>[];
+    ranges: ControlBinding<HTMLElement>[];
     carousels: ControlBinding<HTMLElement>[];
     tags: ControlBinding<HTMLElement>[];
     hotkeys: ControlBinding<HTMLElement>[];
@@ -165,6 +176,14 @@ export class PanelEdits {
         void this.commit(target.itemId, {[target.key]: value});
     }
 
+    scheduleControl(encodedKey: string, value: unknown): void {
+        const target = this.targetOf(encodedKey);
+        if (!target) {
+            return;
+        }
+        this.schedule(target.itemId, {[target.key]: value});
+    }
+
     syncSliderDisplay(
         input: HTMLInputElement,
         encodedKey: string,
@@ -187,17 +206,16 @@ export class PanelEdits {
         }
         const wrap = input.closest<HTMLElement>("[data-psp-slider-wrap]");
         if (wrap && wrap.dataset.pspSliderAppearance !== "native") {
-            let progress: number;
             if (visualProgress !== undefined && Number.isFinite(visualProgress)) {
-                progress = Math.max(0, Math.min(1, visualProgress));
-            } else {
+                wrap.style.setProperty("--psp-slider-progress", String(Math.max(0, Math.min(1, visualProgress))));
+            } else if (wrap.dataset.pspSliderDragging !== "true") {
                 const min = Number(input.min);
                 const max = Number(input.max);
-                progress = Number.isFinite(min) && Number.isFinite(max) && max > min ?
+                const progress = Number.isFinite(min) && Number.isFinite(max) && max > min ?
                     Math.max(0, Math.min(1, (value - min) / (max - min))) :
                     0;
+                wrap.style.setProperty("--psp-slider-progress", String(progress));
             }
-            wrap.style.setProperty("--psp-slider-progress", String(progress));
         }
         const output = wrap?.querySelector<HTMLElement>("[data-psp-slider-value]");
         if (output && output.textContent !== label) {
@@ -334,15 +352,26 @@ export class PanelEdits {
         }
     }
 
-    syncColorDisplay(wrap: HTMLElement, encodedKey: string, value: string): void {
+    syncColorDisplay(wrap: HTMLElement, encodedKey: string, value: string, visualAlpha?: number): void {
         const c = this.host.classes;
         const [itemId, key] = parseBindKey(encodedKey);
         const isEmpty = value === "";
+        const alphaEnabled = wrap.dataset.pspColorAlphaEnabled === "1";
         wrap.dataset.pspColorValue = value;
         const swatch = wrap.querySelector<HTMLElement>("[data-psp-color-swatch]");
         if (swatch) {
             swatch.classList.toggle(c.colorSwatchEmpty, isEmpty);
-            if (isEmpty) {
+            const cssColor = isEmpty ? "" : (colorToCss(value) || value);
+            if (alphaEnabled) {
+                const fill = swatch.querySelector<HTMLElement>("[data-psp-color-swatch-fill]");
+                if (fill) {
+                    if (isEmpty) {
+                        fill.style.removeProperty("background-color");
+                    } else {
+                        fill.style.backgroundColor = cssColor;
+                    }
+                }
+            } else if (isEmpty) {
                 swatch.style.removeProperty("background-color");
             } else {
                 swatch.style.backgroundColor = value;
@@ -363,11 +392,147 @@ export class PanelEdits {
             }
             clearBtn.classList.toggle("fn__none", isEmpty);
         }
+        const copyBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-copy]");
+        if (copyBtn) {
+            copyBtn.classList.toggle("fn__none", isEmpty);
+        }
+        if (alphaEnabled) {
+            const alphaWrap = wrap.querySelector<HTMLElement>("[data-psp-color-alpha-wrap]");
+            const alphaInput = wrap.querySelector<HTMLInputElement>("[data-psp-color-alpha]");
+            const alphaValueEl = wrap.querySelector<HTMLElement>("[data-psp-color-alpha-value]");
+            const item = this.lookupItem(itemId);
+            const field = item?.settings.find(
+                (entry): entry is Extract<SettingField, {kind: "color";}> =>
+                    entry.kind === "color" && entry.key === key,
+            );
+            const fallback = field?.fallbackColor ?? "#3575f0";
+            const alpha = isEmpty ? 1 : colorToAlpha(value, 1);
+            const rgbHex = colorToHexRgb(isEmpty ? fallback : value, fallback);
+            const alphaPct = Math.round(alpha * 100);
+            const alphaControl = wrap.querySelector<HTMLElement>("[data-psp-color-alpha-control]");
+            if (alphaWrap) {
+                alphaWrap.style.setProperty("--psp-color-rgb", rgbHex);
+                if (visualAlpha !== undefined && Number.isFinite(visualAlpha)) {
+                    alphaWrap.style.setProperty("--psp-color-alpha", String(Math.max(0, Math.min(1, visualAlpha))));
+                } else if (alphaWrap.dataset.pspColorAlphaDragging !== "true") {
+                    alphaWrap.style.setProperty("--psp-color-alpha", String(alpha));
+                }
+            }
+            if (alphaControl) {
+                const tipText = `${alphaPct}%`;
+                if (alphaControl.getAttribute("aria-label") !== tipText) {
+                    alphaControl.setAttribute("aria-label", tipText);
+                }
+            }
+            if (alphaInput) {
+                if (Number(alphaInput.value) !== alpha) {
+                    alphaInput.value = String(alpha);
+                }
+                alphaInput.setAttribute("aria-valuetext", `${alphaPct}%`);
+            }
+            if (alphaValueEl) {
+                const text = `${alphaPct}%`;
+                if (alphaValueEl.textContent !== text) {
+                    alphaValueEl.textContent = text;
+                }
+            }
+        }
         wrap.querySelectorAll<HTMLButtonElement>("[data-psp-color-preset]").forEach((btn) => {
-            const active = !isEmpty && btn.dataset.pspColorPreset === value;
+            const presetVal = btn.dataset.pspColorPreset ?? "";
+            const active = !isEmpty && (alphaEnabled ? sameColorValue(presetVal, value) : presetVal === value);
             btn.classList.toggle(c.colorPresetActive, active);
             btn.setAttribute("aria-pressed", active ? "true" : "false");
         });
+    }
+
+    syncRadioDisplay(container: HTMLElement, value: string): void {
+        const c = this.host.classes;
+        container.querySelectorAll<HTMLButtonElement>("[data-psp-radio-option]").forEach((btn) => {
+            const active = btn.dataset.pspRadioOption === value;
+            btn.classList.toggle(c.radioOptionActive, active);
+            btn.setAttribute("aria-checked", active ? "true" : "false");
+        });
+    }
+
+    syncRangeDisplay(
+        wrap: HTMLElement,
+        encodedKey: string,
+        range: readonly [number, number],
+        overrideProgress?: {start?: number; end?: number;},
+    ): void {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.lookupItem(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "range";}> =>
+                entry.kind === "range" && entry.key === key,
+        );
+        const bounds = field ?
+            resolveRangeBounds(field) :
+            resolveRangeBounds({
+                min: Number(wrap.dataset.pspRangeMin),
+                max: Number(wrap.dataset.pspRangeMax),
+                step: Number(wrap.dataset.pspRangeStep),
+                minGap: Number(wrap.dataset.pspRangeMinGap),
+                maxGap: wrap.dataset.pspRangeMaxGap !== undefined ? Number(wrap.dataset.pspRangeMaxGap) : undefined,
+            });
+        const [start, end] = normalizeRangeValue(range, bounds).value;
+        wrap.dataset.pspRangeStart = String(start);
+        wrap.dataset.pspRangeEnd = String(end);
+        const span = bounds.max - bounds.min;
+        if (overrideProgress !== undefined) {
+            const startPct = overrideProgress.start ??
+                (span > 0 ? Math.max(0, Math.min(1, (start - bounds.min) / span)) : 0);
+            const endPct = overrideProgress.end ??
+                (span > 0 ? Math.max(0, Math.min(1, (end - bounds.min) / span)) : 1);
+            wrap.style.setProperty("--psp-range-start", String(Math.max(0, Math.min(1, startPct))));
+            wrap.style.setProperty("--psp-range-end", String(Math.max(0, Math.min(1, endPct))));
+        } else if (wrap.dataset.pspRangeDragging !== "true") {
+            const startPct = span > 0 ? Math.max(0, Math.min(1, (start - bounds.min) / span)) : 0;
+            const endPct = span > 0 ? Math.max(0, Math.min(1, (end - bounds.min) / span)) : 1;
+            wrap.style.setProperty("--psp-range-start", String(startPct));
+            wrap.style.setProperty("--psp-range-end", String(endPct));
+        }
+
+        const startText = this.host.formatRangeThumb ?
+            this.host.formatRangeThumb(itemId, key, start, "start") :
+            String(start);
+        const endText = this.host.formatRangeThumb ?
+            this.host.formatRangeThumb(itemId, key, end, "end") :
+            String(end);
+        const summaryText = this.host.formatRangeSummary ?
+            this.host.formatRangeSummary(itemId, key, [start, end]) :
+            `${startText} – ${endText}`;
+
+        const startThumb = wrap.querySelector<HTMLButtonElement>('[data-psp-range-thumb="start"]');
+        if (startThumb) {
+            startThumb.setAttribute("aria-valuenow", String(start));
+            startThumb.setAttribute("aria-valuetext", startText);
+            const tip = startThumb.querySelector<HTMLElement>('[data-psp-range-tooltip="start"]');
+            if (tip && tip.textContent !== startText) {
+                tip.textContent = startText;
+            }
+        }
+        const endThumb = wrap.querySelector<HTMLButtonElement>('[data-psp-range-thumb="end"]');
+        if (endThumb) {
+            endThumb.setAttribute("aria-valuenow", String(end));
+            endThumb.setAttribute("aria-valuetext", endText);
+            const tip = endThumb.querySelector<HTMLElement>('[data-psp-range-tooltip="end"]');
+            if (tip && tip.textContent !== endText) {
+                tip.textContent = endText;
+            }
+        }
+        const output = wrap.querySelector<HTMLElement>("[data-psp-range-value]");
+        if (output && output.textContent !== summaryText) {
+            output.textContent = summaryText;
+        }
+        const startInput = wrap.querySelector<HTMLInputElement>('[data-psp-range-input="start"]');
+        if (startInput && startInput.ownerDocument.activeElement !== startInput && startInput.value !== String(start)) {
+            startInput.value = String(start);
+        }
+        const endInput = wrap.querySelector<HTMLInputElement>('[data-psp-range-input="end"]');
+        if (endInput && endInput.ownerDocument.activeElement !== endInput && endInput.value !== String(end)) {
+            endInput.value = String(end);
+        }
     }
 
     syncChipsDisplay(container: HTMLElement, selected: readonly string[]): void {
@@ -1050,6 +1215,8 @@ export class PanelEdits {
                     wheels: [],
                     dates: [],
                     colors: [],
+                    radios: [],
+                    ranges: [],
                     carousels: [],
                     tags: [],
                     hotkeys: [],
@@ -1152,6 +1319,26 @@ export class PanelEdits {
             const [id, key] = parseBindKey(encoded);
             if (key) {
                 groupOf(id).colors.push({element: wrap, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-radio]").forEach((radioEl) => {
+            const encoded = radioEl.dataset.pspRadio;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).radios.push({element: radioEl, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-range-wrap]").forEach((wrap) => {
+            const encoded = wrap.dataset.pspRangeWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).ranges.push({element: wrap, encoded, key});
             }
         });
         root.querySelectorAll<HTMLElement>('[data-psp-carousel][data-psp-carousel-selectable="1"]').forEach((carousel) => {
@@ -1280,7 +1467,8 @@ export class PanelEdits {
                 }
             }
             for (const {element, encoded, key} of group.sliders) {
-                if (!this.dirtyControls.has(encoded)) {
+                const sliderWrap = element.closest<HTMLElement>("[data-psp-slider-wrap]");
+                if (!this.dirtyControls.has(encoded) && sliderWrap?.dataset.pspSliderDragging !== "true") {
                     const rawValue = config[key];
                     const num = typeof rawValue === "number" ? rawValue : Number(rawValue);
                     const next = Number.isFinite(num) ? String(num) : "";
@@ -1321,8 +1509,29 @@ export class PanelEdits {
                 }
             }
             for (const {element, encoded, key} of group.colors) {
-                if (!this.dirtyControls.has(encoded)) {
+                const alphaWrap = element.querySelector<HTMLElement>("[data-psp-color-alpha-wrap]");
+                if (!this.dirtyControls.has(encoded) && alphaWrap?.dataset.pspColorAlphaDragging !== "true") {
                     this.syncColorDisplay(element, encoded, String(config[key] ?? ""));
+                }
+            }
+            for (const {element, encoded, key} of group.radios) {
+                if (!this.dirtyControls.has(encoded)) {
+                    this.syncRadioDisplay(element, String(config[key] ?? ""));
+                }
+            }
+            for (const {element, encoded, key} of group.ranges) {
+                if (!this.dirtyControls.has(encoded) && element.dataset.pspRangeDragging !== "true") {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "range";}> =>
+                            entry.kind === "range" && entry.key === key,
+                    );
+                    const pair = field ?
+                        normalizeRangeValue(config[key], field).value :
+                        (Array.isArray(config[key]) && config[key].length === 2 ?
+                            [Number(config[key][0]), Number(config[key][1])] as [number, number] :
+                            [0, 100] as [number, number]);
+                    this.syncRangeDisplay(element, encoded, pair);
                 }
             }
             for (const {element, encoded, key} of group.carousels) {

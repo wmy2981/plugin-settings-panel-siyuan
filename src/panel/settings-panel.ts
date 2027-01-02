@@ -596,9 +596,20 @@ export class SettingsPanel {
         this.renderer.retryAsyncOptions(encodedKey);
     }
 
+    refreshStatus(encodedKey: string): void {
+        this.renderer.refreshStatus(encodedKey);
+    }
+
+    radioOptionsOf(
+        field: Extract<SettingField, {kind: "radio";}>,
+        itemId?: string,
+    ): {value: string; label: string; description?: string; badge?: string;}[] {
+        return this.renderer.radioOptionsOf(field, itemId);
+    }
+
     onAsyncOptionsHydrated(
         encodedKey: string,
-        fieldKind: "select" | "segmented" | "chips" | "wheel" | "combobox",
+        fieldKind: "select" | "segmented" | "chips" | "wheel" | "combobox" | "radio",
     ): void {
         this.edits.invalidateControlIndex();
         this.search.invalidateIndex();
@@ -677,6 +688,24 @@ export class SettingsPanel {
                 entry.kind === "slider" && entry.key === key,
         );
         return field ? this.renderer.formatSliderValue(field, value) : String(value);
+    }
+
+    formatRangeThumb(itemId: string, key: string, value: number, thumb: "start" | "end"): string {
+        const item = this.itemsById.get(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "range";}> =>
+                entry.kind === "range" && entry.key === key,
+        );
+        return field ? this.renderer.formatRangeThumb(field, value, thumb) : String(value);
+    }
+
+    formatRangeSummary(itemId: string, key: string, range: readonly [number, number]): string {
+        const item = this.itemsById.get(itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "range";}> =>
+                entry.kind === "range" && entry.key === key,
+        );
+        return field ? this.renderer.formatRangeSummary(field, range) : `${range[0]} – ${range[1]}`;
     }
 
     formatStepperValue(itemId: string, key: string, value: number): string {

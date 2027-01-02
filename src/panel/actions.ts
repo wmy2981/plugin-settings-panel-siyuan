@@ -7,6 +7,14 @@ import type {
 } from "siyuan";
 import {PendingClickGuard} from "../core/click";
 import {copyTextToClipboard} from "../core/clipboard";
+import {
+    colorToAlpha,
+    isColorAlphaEnabled,
+    normalizeColorForField,
+    resolveColorAlphaStep,
+    resolveColorFormat,
+    withColorAlpha,
+} from "../core/color";
 import type {ErrorReporter} from "../core/error";
 import {isMobileFrontend} from "../core/frontend";
 import {openExternalLink} from "../core/link";
@@ -15,7 +23,13 @@ import {
     openDatePickerBridge,
 } from "../core/pickers";
 import {
-    normalizeColorValue,
+    normalizeRangeValue,
+    resolveRangeBounds,
+    shiftRangeTrack,
+    updateRangeProgress,
+    updateRangeThumb,
+} from "../core/range";
+import {
     normalizeKeyValueList,
     normalizeSliderValue,
     resolveSliderBounds,
@@ -83,6 +97,7 @@ export interface PanelActionsHost {
     setAllCollapsed(collapsed: boolean, excludeIds?: readonly string[]): Promise<number>;
     notifyChange(itemId: string, config: ItemConfig): void;
     retryAsyncOptions?(encodedKey: string): void;
+    refreshStatus?(encodedKey: string): void;
     syncCodeEditor?(textarea: HTMLTextAreaElement): void;
 }
 
@@ -117,6 +132,8 @@ export class PanelActions {
     private readonly clickGuard: PendingClickGuard;
     private cleanupSliderPointer?: () => void;
     private cleanupSliderDrag?: () => void;
+    private cleanupRangeDrag?: () => void;
+    private cleanupColorAlphaDrag?: () => void;
     private suppressSliderMouseUntil = 0;
     private sliderBlurTimer?: number;
     private sliderBlurView?: Window;
@@ -144,6 +161,8 @@ export class PanelActions {
         this.unbindControls();
         this.clearSliderPointer();
         this.clearSliderDrag();
+        this.clearRangeDrag();
+        this.clearColorAlphaDrag();
         this.suppressSliderMouseUntil = 0;
         this.clearStepperHold();
         for (const entry of this.copyFeedbackTimers) {
@@ -168,7 +187,7 @@ export class PanelActions {
         }
     }
 
-    private armSliderPointerBlur(slider: HTMLInputElement): void {
+    private armSliderPointerBlur(slider: HTMLElement): void {
         this.clearSliderPointer();
         const doc = slider.ownerDocument;
         const blurIfFocused = (): void => {
@@ -208,6 +227,546 @@ export class PanelActions {
     private clearSliderDrag(): void {
         this.cleanupSliderDrag?.();
         this.cleanupSliderDrag = undefined;
+    }
+
+    private clearRangeDrag(): void {
+        this.cleanupRangeDrag?.();
+        this.cleanupRangeDrag = undefined;
+    }
+
+    private clearColorAlphaDrag(): void {
+        this.cleanupColorAlphaDrag?.();
+        this.cleanupColorAlphaDrag = undefined;
+    }
+
+    /**
+     * 颜色透明度滑块与单数字滑块保持完全一致的水平滑动手势体验：
+     * 禁止单击轨道跳值，纵向滑动交还页面滚动，横向拖动连续跟手并支持边缘阻尼回弹与松手平滑落位。
+     */
+    private startColorAlphaDrag(
+        colorWrap: HTMLElement,
+        alphaWrap: HTMLElement,
+        alphaInput: HTMLInputElement,
+        mode: "mouse" | "touch",
+        startX: number,
+        startY: number,
+        touchId?: number,
+    ): void {
+        const encodedKey = alphaInput.dataset.pspColorAlpha;
+        if (!encodedKey || alphaInput.disabled || colorWrap.getAttribute("aria-disabled") === "true") {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        const field = this.findField(itemId, key, "color");
+        if (!field) {
+            return;
+        }
+        this.clearColorAlphaDrag();
+        const doc = alphaInput.ownerDocument;
+        const alphaStep = resolveColorAlphaStep(field);
+        const bounds = {min: 0, max: 1, step: alphaStep};
+        const rawInput = Number(alphaInput.value);
+        const fallbackColor = field.fallbackColor ?? "#3575f0";
+        const baseColor = colorWrap.dataset.pspColorValue || fallbackColor;
+        const startAlpha = Number.isFinite(rawInput) ?
+            Math.max(0, Math.min(1, rawInput)) :
+            colorToAlpha(baseColor, 1);
+        const control = alphaWrap.querySelector<HTMLElement>("[data-psp-color-alpha-control]") ?? alphaWrap;
+        const track = alphaWrap.querySelector<HTMLElement>(`.${this.host.classes.colorAlphaTrack}`) ?? control;
+        const rectWidth = track.getBoundingClientRect().width || control.getBoundingClientRect().width;
+        const trackWidth = rectWidth > 0 ?
+            rectWidth :
+            (track.clientWidth || control.clientWidth || SLIDER_FALLBACK_TRACK_WIDTH);
+        const rtl = isSliderRtl(alphaInput);
+        const format = resolveColorFormat(field);
+
+        let axis: "pending" | "x" | "y" = "pending";
+        let lastAlpha = normalizeSliderValue(startAlpha, bounds);
+        let currentColor = baseColor;
+        let changed = false;
+
+        const cleanup = (): void => {
+            delete alphaWrap.dataset.pspColorAlphaDragging;
+            alphaWrap.style.removeProperty("--psp-color-alpha-overshoot");
+            if (mode === "touch") {
+                doc.removeEventListener("touchmove", onTouchMove, true);
+                doc.removeEventListener("touchend", onTouchEnd, true);
+                doc.removeEventListener("touchcancel", onTouchCancel, true);
+            } else {
+                doc.removeEventListener("mousemove", onMouseMove, true);
+                doc.removeEventListener("mouseup", onMouseUp, true);
+            }
+            if (this.cleanupColorAlphaDrag === cleanup) {
+                this.cleanupColorAlphaDrag = undefined;
+            }
+        };
+
+        const updateAt = (clientX: number, clientY: number, event: Event): void => {
+            if (!alphaInput.isConnected || alphaInput.disabled || colorWrap.getAttribute("aria-disabled") === "true") {
+                cleanup();
+                return;
+            }
+            const dx = clientX - startX;
+            const dy = clientY - startY;
+            if (axis === "pending") {
+                if (Math.abs(dy) >= SLIDER_DRAG_LOCK_DISTANCE && Math.abs(dy) > Math.abs(dx)) {
+                    axis = "y";
+                    cleanup();
+                    return;
+                }
+                if (Math.abs(dx) >= SLIDER_DRAG_LOCK_DISTANCE && Math.abs(dx) >= Math.abs(dy)) {
+                    axis = "x";
+                    alphaWrap.dataset.pspColorAlphaDragging = "true";
+                } else {
+                    return;
+                }
+            }
+            if (axis !== "x") {
+                return;
+            }
+            if (event.cancelable) {
+                event.preventDefault();
+            }
+
+            const signedDx = rtl ? -dx : dx;
+            const rawProgress = startAlpha + signedDx / trackWidth;
+            const clampedProgress = Math.max(0, Math.min(1, rawProgress));
+            alphaWrap.style.setProperty("--psp-color-alpha", String(clampedProgress));
+            if (rawProgress < 0 || rawProgress > 1) {
+                const excessLogicalPx = (rawProgress < 0 ? rawProgress : rawProgress - 1) * trackWidth;
+                const visualExcessPx = rtl ? -excessLogicalPx : excessLogicalPx;
+                const overshootPx = Math.sign(visualExcessPx) *
+                    Math.min(SLIDER_EDGE_RUBBER_MAX_PX, Math.abs(visualExcessPx) * SLIDER_EDGE_RUBBER_DAMPING);
+                alphaWrap.style.setProperty("--psp-color-alpha-overshoot", `${overshootPx.toFixed(2)}px`);
+            } else {
+                alphaWrap.style.removeProperty("--psp-color-alpha-overshoot");
+            }
+
+            const nextAlpha = normalizeSliderValue(clampedProgress, bounds);
+            if (nextAlpha !== lastAlpha) {
+                lastAlpha = nextAlpha;
+                changed = true;
+                alphaInput.value = String(nextAlpha);
+                currentColor = withColorAlpha(baseColor, nextAlpha, format, {
+                    fallback: fallbackColor,
+                    omitOpaqueAlpha: field.omitOpaqueAlpha,
+                });
+                this.edits.syncColorDisplay(colorWrap, encodedKey, currentColor, clampedProgress);
+                this.host.reporter.guardSilent(`color.${itemId}.${key}.preview`, () => field.onPreview?.(currentColor));
+            }
+        };
+
+        const finish = (cancelled: boolean): void => {
+            const wasHorizontal = axis === "x";
+            const shouldCommit = wasHorizontal && changed && colorWrap.isConnected && colorWrap.getAttribute("aria-disabled") !== "true";
+            cleanup();
+            if (wasHorizontal && colorWrap.isConnected) {
+                // 释放后恢复平滑过渡，使透明度手柄从连续跟手位置丝滑落位到步进对齐值
+                this.edits.syncColorDisplay(colorWrap, encodedKey, currentColor);
+            }
+            if (shouldCommit && !cancelled) {
+                this.edits.commitControl(encodedKey, currentColor);
+            }
+            if (wasHorizontal && changed) {
+                this.host.reporter.guardSilent(`color.${itemId}.${key}.previewEnd`, () => field.onPreviewEnd?.());
+            }
+        };
+
+        const findTouch = (list: TouchList | undefined): Touch | undefined => {
+            if (!list) {
+                return undefined;
+            }
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                if (item && item.identifier === touchId) {
+                    return item;
+                }
+            }
+            return undefined;
+        };
+
+        const onTouchMove = (event: TouchEvent): void => {
+            if (event.touches.length !== 1) {
+                finish(true);
+                return;
+            }
+            const touch = findTouch(event.touches) ?? event.touches[0];
+            if (!touch) {
+                finish(true);
+                return;
+            }
+            updateAt(touch.clientX, touch.clientY, event);
+        };
+
+        const onTouchEnd = (event: TouchEvent): void => {
+            if (touchId !== undefined && findTouch(event.touches)) {
+                return;
+            }
+            finish(false);
+        };
+
+        const onTouchCancel = (): void => {
+            finish(true);
+        };
+
+        const onMouseMove = (event: MouseEvent): void => {
+            if (event.buttons !== 0 && (event.buttons & 1) === 0) {
+                finish(false);
+                return;
+            }
+            updateAt(event.clientX, event.clientY, event);
+        };
+
+        const onMouseUp = (): void => {
+            finish(false);
+        };
+
+        if (mode === "touch") {
+            doc.addEventListener("touchmove", onTouchMove, {passive: false, capture: true});
+            doc.addEventListener("touchend", onTouchEnd, true);
+            doc.addEventListener("touchcancel", onTouchCancel, true);
+        } else {
+            doc.addEventListener("mousemove", onMouseMove, true);
+            doc.addEventListener("mouseup", onMouseUp, true);
+        }
+        this.cleanupColorAlphaDrag = cleanup;
+    }
+
+    private readRangePair(wrap: HTMLElement): [number, number] {
+        const s = Number(wrap.dataset.pspRangeStart);
+        const e = Number(wrap.dataset.pspRangeEnd);
+        const min = parseSliderAttr(wrap.dataset.pspRangeMin ?? "") ?? 0;
+        const max = parseSliderAttr(wrap.dataset.pspRangeMax ?? "") ?? 100;
+        return [Number.isFinite(s) ? s : min, Number.isFinite(e) ? e : max];
+    }
+
+    /**
+     * 双端区间滑块与单数字滑块保持一致的水平滑动手势体验：
+     * 禁止单击轨道跳值，纵向滑动交还页面滚动，横向超过阈值后相对起始位置连续跟手拖动，
+     * 到达边界时提供轻微阻尼回弹，松手后平滑落位到步进对齐值。
+     */
+    private startRangeDrag(
+        wrap: HTMLElement,
+        encodedKey: string,
+        mode: "mouse" | "touch",
+        startX: number,
+        startY: number,
+        target: Element | null,
+        touchId?: number,
+    ): void {
+        if (wrap.getAttribute("aria-disabled") === "true") {
+            return;
+        }
+        const [itemId, key] = parseBindKey(encodedKey);
+        const field = this.findField(itemId, key, "range");
+        const bounds = field ?
+            resolveRangeBounds(field) :
+            resolveRangeBounds({
+                min: parseSliderAttr(wrap.dataset.pspRangeMin ?? ""),
+                max: parseSliderAttr(wrap.dataset.pspRangeMax ?? ""),
+                step: parseSliderAttr(wrap.dataset.pspRangeStep ?? ""),
+                minGap: parseSliderAttr(wrap.dataset.pspRangeMinGap ?? ""),
+                maxGap: parseSliderAttr(wrap.dataset.pspRangeMaxGap ?? ""),
+            });
+        const moveCfg = {
+            ...bounds,
+            pushable: field?.pushable ?? wrap.dataset.pspRangePushable === "1",
+            allowCross: field?.allowCross ?? wrap.dataset.pspRangeCross === "1",
+        };
+        const draggableTrack = field?.draggableTrack ?? wrap.dataset.pspRangeDraggableTrack === "1";
+        const control = wrap.querySelector<HTMLElement>("[data-psp-range-control]") ?? wrap;
+        const track = wrap.querySelector<HTMLElement>("[data-psp-range-track]") ?? control;
+        const rect = track.getBoundingClientRect();
+        const ctrlRect = control.getBoundingClientRect();
+        const trackWidth = rect.width > 0 ?
+            rect.width :
+            (ctrlRect.width > 0 ? ctrlRect.width : (track.clientWidth || control.clientWidth || SLIDER_FALLBACK_TRACK_WIDTH));
+        const rtl = isSliderRtl(wrap);
+        const span = bounds.max - bounds.min;
+        const initialPair = normalizeRangeValue(this.readRangePair(wrap), bounds).value;
+        const startProgress0 = span > 0 ? Math.max(0, Math.min(1, (initialPair[0] - bounds.min) / span)) : 0;
+        const endProgress0 = span > 0 ? Math.max(0, Math.min(1, (initialPair[1] - bounds.min) / span)) : 1;
+
+        const thumbBtn = target?.closest?.("[data-psp-range-thumb]") as HTMLButtonElement | null | undefined;
+        const fillEl = target?.closest?.("[data-psp-range-fill]") as HTMLElement | null | undefined;
+        if (thumbBtn && wrap.contains(thumbBtn)) {
+            this.armSliderPointerBlur(thumbBtn);
+        }
+
+        const pointerRatio = rect.width > 0 ?
+            Math.max(0, Math.min(1, (rtl ? rect.right - startX : startX - rect.left) / rect.width)) :
+            undefined;
+
+        let initialTarget: "start" | "end" | "track";
+        if (thumbBtn?.dataset.pspRangeThumb === "start" || thumbBtn?.dataset.pspRangeThumb === "end") {
+            initialTarget = thumbBtn.dataset.pspRangeThumb;
+        } else if (
+            draggableTrack &&
+            (
+                (fillEl && wrap.contains(fillEl)) ||
+                (pointerRatio !== undefined && pointerRatio > startProgress0 && pointerRatio < endProgress0)
+            )
+        ) {
+            initialTarget = "track";
+        } else {
+            const clickRatio = pointerRatio ?? 0.5;
+            const clickVal = bounds.min + clickRatio * span;
+            const distStart = Math.abs(clickVal - initialPair[0]);
+            const distEnd = Math.abs(clickVal - initialPair[1]);
+            initialTarget = distStart <= distEnd ? "start" : "end";
+        }
+
+        this.clearRangeDrag();
+        const doc = wrap.ownerDocument;
+        const c = this.host.classes;
+        const progressConstraints = {
+            minGapProgress: span > 0 ? bounds.minGap / span : 0,
+            maxGapProgress: span > 0 && bounds.maxGap !== undefined ? bounds.maxGap / span : undefined,
+            pushable: moveCfg.pushable,
+            allowCross: moveCfg.allowCross,
+        };
+
+        let axis: "pending" | "x" | "y" = "pending";
+        let currentPair: [number, number] = [...initialPair];
+        let visProgress: [number, number] = [startProgress0, endProgress0];
+        let visualTarget: "start" | "end" | "track" = initialTarget;
+        let logicalThumb: "start" | "end" = initialTarget === "end" ? "end" : "start";
+        let anchorProgress = initialTarget === "end" ? endProgress0 : startProgress0;
+        let changed = false;
+
+        const markActiveThumb = (which: "start" | "end" | "track" | undefined): void => {
+            wrap.querySelector<HTMLElement>('[data-psp-range-thumb="start"]')?.classList.toggle(
+                c.rangeThumbActive,
+                which === "start" || which === "track",
+            );
+            wrap.querySelector<HTMLElement>('[data-psp-range-thumb="end"]')?.classList.toggle(
+                c.rangeThumbActive,
+                which === "end" || which === "track",
+            );
+        };
+
+        const applyVisual = (progress: readonly [number, number], excessProgress: number): void => {
+            wrap.style.setProperty("--psp-range-start", String(Math.max(0, Math.min(1, progress[0]))));
+            wrap.style.setProperty("--psp-range-end", String(Math.max(0, Math.min(1, progress[1]))));
+            if (excessProgress !== 0) {
+                const excessLogicalPx = excessProgress * trackWidth;
+                const visualExcessPx = rtl ? -excessLogicalPx : excessLogicalPx;
+                const overshootPx = Math.sign(visualExcessPx) *
+                    Math.min(SLIDER_EDGE_RUBBER_MAX_PX, Math.abs(visualExcessPx) * SLIDER_EDGE_RUBBER_DAMPING);
+                wrap.style.setProperty("--psp-range-overshoot", `${overshootPx.toFixed(2)}px`);
+            } else {
+                wrap.style.removeProperty("--psp-range-overshoot");
+            }
+        };
+
+        const cleanup = (): void => {
+            delete wrap.dataset.pspRangeDragging;
+            wrap.style.removeProperty("--psp-range-overshoot");
+            markActiveThumb(undefined);
+            if (mode === "touch") {
+                doc.removeEventListener("touchmove", onTouchMove, true);
+                doc.removeEventListener("touchend", onTouchEnd, true);
+                doc.removeEventListener("touchcancel", onTouchCancel, true);
+            } else {
+                doc.removeEventListener("mousemove", onMouseMove, true);
+                doc.removeEventListener("mouseup", onMouseUp, true);
+            }
+            if (this.cleanupRangeDrag === cleanup) {
+                this.cleanupRangeDrag = undefined;
+            }
+        };
+
+        const updateAt = (clientX: number, clientY: number, event: Event): void => {
+            if (!wrap.isConnected || wrap.getAttribute("aria-disabled") === "true") {
+                cleanup();
+                return;
+            }
+            const dx = clientX - startX;
+            const dy = clientY - startY;
+            if (axis === "pending") {
+                if (Math.abs(dy) >= SLIDER_DRAG_LOCK_DISTANCE && Math.abs(dy) > Math.abs(dx)) {
+                    axis = "y";
+                    cleanup();
+                    return;
+                }
+                if (Math.abs(dx) >= SLIDER_DRAG_LOCK_DISTANCE && Math.abs(dx) >= Math.abs(dy)) {
+                    axis = "x";
+                    // 两手柄重合且不允许交叉时，按首次横向滑动方向智能挑选可移动手柄
+                    if (visualTarget !== "track" && initialPair[0] === initialPair[1] && !moveCfg.allowCross) {
+                        const signedInitialDx = rtl ? -dx : dx;
+                        if (signedInitialDx > 0 && initialPair[1] < bounds.max) {
+                            visualTarget = "end";
+                            logicalThumb = "end";
+                            anchorProgress = endProgress0;
+                        } else if (signedInitialDx < 0 && initialPair[0] > bounds.min) {
+                            visualTarget = "start";
+                            logicalThumb = "start";
+                            anchorProgress = startProgress0;
+                        }
+                    }
+                    wrap.dataset.pspRangeDragging = "true";
+                    markActiveThumb(visualTarget);
+                } else {
+                    return;
+                }
+            }
+            if (axis !== "x") {
+                return;
+            }
+            if (event.cancelable) {
+                event.preventDefault();
+            }
+            if (span <= 0) {
+                return;
+            }
+
+            const signedDx = rtl ? -dx : dx;
+            const deltaProgress = signedDx / trackWidth;
+
+            if (visualTarget === "track") {
+                const segWidth = endProgress0 - startProgress0;
+                const rawStart = startProgress0 + deltaProgress;
+                const rawEnd = endProgress0 + deltaProgress;
+                const visStart = Math.max(0, Math.min(1 - segWidth, rawStart));
+                const visEnd = visStart + segWidth;
+                visProgress = [visStart, visEnd];
+                const excessProgress = rawStart < 0 ? rawStart : (rawEnd > 1 ? rawEnd - 1 : 0);
+                applyVisual(visProgress, excessProgress);
+
+                const next = shiftRangeTrack(initialPair, deltaProgress * span, bounds);
+                if (next[0] !== currentPair[0] || next[1] !== currentPair[1]) {
+                    currentPair = next;
+                    changed = true;
+                    this.edits.syncRangeDisplay(wrap, encodedKey, currentPair, {start: visStart, end: visEnd});
+                    this.edits.scheduleControl(encodedKey, currentPair);
+                }
+                return;
+            }
+
+            const rawProgress = anchorProgress + deltaProgress;
+            const nextVis = updateRangeProgress(visProgress, visualTarget, rawProgress, progressConstraints);
+            visProgress = nextVis.progress;
+            if (nextVis.activeThumb !== visualTarget) {
+                visualTarget = nextVis.activeThumb;
+                markActiveThumb(visualTarget);
+            }
+            applyVisual(visProgress, nextVis.overshootProgress);
+
+            const clampedTarget = bounds.min + Math.max(0, Math.min(1, rawProgress)) * span;
+            const moved = updateRangeThumb(currentPair, logicalThumb, clampedTarget, moveCfg);
+            logicalThumb = moved.activeThumb;
+            if (moved.value[0] !== currentPair[0] || moved.value[1] !== currentPair[1]) {
+                currentPair = moved.value;
+                changed = true;
+                this.edits.syncRangeDisplay(wrap, encodedKey, currentPair, {start: visProgress[0], end: visProgress[1]});
+                this.edits.scheduleControl(encodedKey, currentPair);
+            }
+        };
+
+        const finish = (cancelled: boolean): void => {
+            const wasHorizontal = axis === "x";
+            const shouldCommit = wasHorizontal && changed && wrap.isConnected && wrap.getAttribute("aria-disabled") !== "true";
+            cleanup();
+            if (wasHorizontal && wrap.isConnected) {
+                // 释放后恢复平滑过渡，使双端手柄与高亮条从连续跟手位置丝滑落位到步进对齐值
+                this.edits.syncRangeDisplay(wrap, encodedKey, currentPair);
+            }
+            if (shouldCommit && !cancelled) {
+                this.edits.commitControl(encodedKey, currentPair);
+            } else if (shouldCommit && cancelled) {
+                void this.edits.flushPending();
+            }
+        };
+
+        const findTouch = (list: TouchList | undefined): Touch | undefined => {
+            if (!list) {
+                return undefined;
+            }
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                if (item && item.identifier === touchId) {
+                    return item;
+                }
+            }
+            return undefined;
+        };
+
+        const onTouchMove = (event: TouchEvent): void => {
+            if (event.touches.length !== 1) {
+                finish(true);
+                return;
+            }
+            const touch = findTouch(event.touches) ?? event.touches[0];
+            if (!touch) {
+                finish(true);
+                return;
+            }
+            updateAt(touch.clientX, touch.clientY, event);
+        };
+
+        const onTouchEnd = (event: TouchEvent): void => {
+            if (touchId !== undefined && findTouch(event.touches)) {
+                return;
+            }
+            finish(false);
+        };
+
+        const onTouchCancel = (): void => {
+            finish(true);
+        };
+
+        const onMouseMove = (event: MouseEvent): void => {
+            if (event.buttons !== 0 && (event.buttons & 1) === 0) {
+                finish(false);
+                return;
+            }
+            updateAt(event.clientX, event.clientY, event);
+        };
+
+        const onMouseUp = (): void => {
+            finish(false);
+        };
+
+        if (mode === "touch") {
+            doc.addEventListener("touchmove", onTouchMove, {passive: false, capture: true});
+            doc.addEventListener("touchend", onTouchEnd, true);
+            doc.addEventListener("touchcancel", onTouchCancel, true);
+        } else {
+            doc.addEventListener("mousemove", onMouseMove, true);
+            doc.addEventListener("mouseup", onMouseUp, true);
+        }
+        this.cleanupRangeDrag = cleanup;
+    }
+
+    private triggerCopyFeedback(copyBtn: HTMLButtonElement, text: string): void {
+        if (!text) {
+            return;
+        }
+        void copyTextToClipboard(text, copyBtn.ownerDocument).then((ok) => {
+            if (ok) {
+                this.host.showMessage(this.host.t("panel.common.copied"), 2000);
+                if (copyBtn.isConnected) {
+                    copyBtn.dataset.pspCopied = "1";
+                    copyBtn.innerHTML = INPUT_COPIED_SVG;
+                    const view = copyBtn.ownerDocument.defaultView;
+                    if (view) {
+                        const entry = {
+                            view,
+                            timer: view.setTimeout(() => {
+                                this.copyFeedbackTimers.delete(entry);
+                                if (copyBtn.isConnected) {
+                                    delete copyBtn.dataset.pspCopied;
+                                    copyBtn.innerHTML = INPUT_COPY_SVG;
+                                }
+                            }, 1500),
+                        };
+                        this.copyFeedbackTimers.add(entry);
+                    }
+                }
+            } else {
+                this.host.showMessage(this.host.t("panel.common.copyFailed"), 3000, "error");
+            }
+        });
     }
 
     /**
@@ -528,6 +1087,52 @@ export class PanelActions {
                 }
                 return;
             }
+            const colorAlphaWrap = target?.closest?.("[data-psp-color-alpha-wrap]") as HTMLElement | null | undefined;
+            const colorAlphaInput = colorAlphaWrap?.querySelector<HTMLInputElement>("[data-psp-color-alpha]");
+            if (
+                colorAlphaWrap &&
+                colorAlphaInput &&
+                scope.contains(colorAlphaWrap) &&
+                !colorAlphaInput.disabled
+            ) {
+                const colorWrap = colorAlphaWrap.closest<HTMLElement>("[data-psp-color-wrap]");
+                if (colorWrap && colorWrap.getAttribute("aria-disabled") !== "true") {
+                    this.armSliderPointerBlur(colorAlphaInput);
+                    if (event.type === "mousedown") {
+                        const mouseEvent = event as MouseEvent;
+                        if (mouseEvent.button === 0 && Date.now() >= this.suppressSliderMouseUntil) {
+                            mouseEvent.preventDefault();
+                            this.startColorAlphaDrag(
+                                colorWrap,
+                                colorAlphaWrap,
+                                colorAlphaInput,
+                                "mouse",
+                                mouseEvent.clientX,
+                                mouseEvent.clientY,
+                            );
+                        }
+                    }
+                }
+                return;
+            }
+            const rangeControl = target?.closest?.("[data-psp-range-control]") as HTMLElement | null | undefined;
+            if (rangeControl && scope.contains(rangeControl)) {
+                const rangeWrap = rangeControl.closest<HTMLElement>("[data-psp-range-wrap]");
+                const rangeKey = rangeWrap?.dataset.pspRangeWrap;
+                if (
+                    rangeWrap &&
+                    rangeKey &&
+                    rangeWrap.getAttribute("aria-disabled") !== "true" &&
+                    event.type === "mousedown"
+                ) {
+                    const mouseEvent = event as MouseEvent;
+                    if (mouseEvent.button === 0 && Date.now() >= this.suppressSliderMouseUntil) {
+                        mouseEvent.preventDefault();
+                        this.startRangeDrag(rangeWrap, rangeKey, "mouse", mouseEvent.clientX, mouseEvent.clientY, target);
+                    }
+                }
+                return;
+            }
             const clearBtn = target?.closest?.(
                 "[data-psp-date-clear], [data-psp-color-clear], [data-psp-input-clear], [data-psp-tags-clear], [data-psp-hotkey-clear], [data-psp-hotkey-reset], [data-psp-combobox-clear], [data-psp-entity-clear], [data-psp-icon-clear], [data-psp-textarea-clear]",
             ) as HTMLButtonElement | null | undefined;
@@ -556,6 +1161,37 @@ export class PanelActions {
                 return;
             }
             const target = event.target as Element | null;
+            const colorAlphaWrap = target?.closest?.("[data-psp-color-alpha-wrap]") as HTMLElement | null | undefined;
+            const colorAlphaInput = colorAlphaWrap?.querySelector<HTMLInputElement>("[data-psp-color-alpha]");
+            if (colorAlphaWrap && colorAlphaInput && scope.contains(colorAlphaWrap) && !colorAlphaInput.disabled) {
+                const colorWrap = colorAlphaWrap.closest<HTMLElement>("[data-psp-color-wrap]");
+                if (colorWrap && colorWrap.getAttribute("aria-disabled") !== "true") {
+                    this.suppressSliderMouseUntil = Date.now() + SLIDER_TOUCH_MOUSE_SUPPRESS_MS;
+                    this.armSliderPointerBlur(colorAlphaInput);
+                    const touch = event.touches[0];
+                    this.startColorAlphaDrag(
+                        colorWrap,
+                        colorAlphaWrap,
+                        colorAlphaInput,
+                        "touch",
+                        touch.clientX,
+                        touch.clientY,
+                        touch.identifier,
+                    );
+                }
+                return;
+            }
+            const rangeControl = target?.closest?.("[data-psp-range-control]") as HTMLElement | null | undefined;
+            if (rangeControl && scope.contains(rangeControl)) {
+                const rangeWrap = rangeControl.closest<HTMLElement>("[data-psp-range-wrap]");
+                const rangeKey = rangeWrap?.dataset.pspRangeWrap;
+                if (rangeWrap && rangeKey && rangeWrap.getAttribute("aria-disabled") !== "true") {
+                    this.suppressSliderMouseUntil = Date.now() + SLIDER_TOUCH_MOUSE_SUPPRESS_MS;
+                    const touch = event.touches[0];
+                    this.startRangeDrag(rangeWrap, rangeKey, "touch", touch.clientX, touch.clientY, target, touch.identifier);
+                }
+                return;
+            }
             const sliderWrap = target?.closest?.("[data-psp-slider-wrap]") as HTMLElement | null | undefined;
             const slider = sliderWrap?.querySelector<HTMLInputElement>("[data-psp-slider]");
             if (
@@ -592,6 +1228,25 @@ export class PanelActions {
                 const clearBtn = container?.querySelector<HTMLButtonElement>("[data-psp-tags-clear]");
                 if (clearBtn) {
                     clearBtn.classList.toggle("fn__none", input.value === "");
+                }
+                return;
+            }
+            const colorAlphaKey = input?.dataset.pspColorAlpha;
+            if (input && colorAlphaKey) {
+                const wrap = input.closest<HTMLElement>("[data-psp-color-wrap]");
+                const alpha = Number(input.value);
+                if (wrap && Number.isFinite(alpha) && wrap.getAttribute("aria-disabled") !== "true") {
+                    const [itemId, key] = parseBindKey(colorAlphaKey);
+                    const field = this.findField(itemId, key, "color");
+                    if (field) {
+                        const base = wrap.dataset.pspColorValue || field.fallbackColor || "#3575f0";
+                        const nextColor = withColorAlpha(base, alpha, resolveColorFormat(field), {
+                            fallback: field.fallbackColor ?? "#3575f0",
+                            omitOpaqueAlpha: field.omitOpaqueAlpha,
+                        });
+                        this.edits.syncColorDisplay(wrap, colorAlphaKey, nextColor);
+                        this.host.reporter.guardSilent(`color.${itemId}.${key}.preview`, () => field.onPreview?.(nextColor));
+                    }
                 }
                 return;
             }
@@ -651,6 +1306,47 @@ export class PanelActions {
             const selectKey = control.dataset.pspSelect;
             if (selectKey) {
                 this.edits.commitControl(selectKey, control.value);
+                return;
+            }
+            const colorAlphaKey = control.dataset.pspColorAlpha;
+            if (colorAlphaKey && control.tagName === "INPUT") {
+                const wrap = control.closest<HTMLElement>("[data-psp-color-wrap]");
+                const alpha = Number(control.value);
+                if (wrap && Number.isFinite(alpha) && wrap.getAttribute("aria-disabled") !== "true") {
+                    const [itemId, key] = parseBindKey(colorAlphaKey);
+                    const field = this.findField(itemId, key, "color");
+                    if (field) {
+                        const base = wrap.dataset.pspColorValue || field.fallbackColor || "#3575f0";
+                        const nextColor = withColorAlpha(base, alpha, resolveColorFormat(field), {
+                            fallback: field.fallbackColor ?? "#3575f0",
+                            omitOpaqueAlpha: field.omitOpaqueAlpha,
+                        });
+                        this.edits.syncColorDisplay(wrap, colorAlphaKey, nextColor);
+                        this.edits.commitControl(colorAlphaKey, nextColor);
+                        this.host.reporter.guardSilent(`color.${itemId}.${key}.previewEnd`, () => field.onPreviewEnd?.());
+                    }
+                }
+                return;
+            }
+            const rangeInputSide = control.dataset.pspRangeInput;
+            if ((rangeInputSide === "start" || rangeInputSide === "end") && control.tagName === "INPUT") {
+                const wrap = control.closest<HTMLElement>("[data-psp-range-wrap]");
+                const encoded = wrap?.dataset.pspRangeWrap;
+                if (wrap && encoded && wrap.getAttribute("aria-disabled") !== "true") {
+                    const [itemId, key] = parseBindKey(encoded);
+                    const field = this.findField(itemId, key, "range");
+                    const parsed = Number(control.value);
+                    const current = this.readRangePair(wrap);
+                    if (Number.isFinite(parsed) && field) {
+                        const moved = updateRangeThumb(current, rangeInputSide, parsed, field);
+                        this.edits.syncRangeDisplay(wrap, encoded, moved.value);
+                        (control as HTMLInputElement).value = String(moved.value[rangeInputSide === "start" ? 0 : 1]);
+                        this.edits.commitControl(encoded, moved.value);
+                    } else {
+                        this.edits.syncRangeDisplay(wrap, encoded, current);
+                        (control as HTMLInputElement).value = String(current[rangeInputSide === "start" ? 0 : 1]);
+                    }
+                }
                 return;
             }
             const sliderKey = control.dataset.pspSlider;
@@ -764,6 +1460,109 @@ export class PanelActions {
                     this.combobox.openMenu(container, encoded);
                     return;
                 }
+            }
+            const radioOption = target?.closest?.("[data-psp-radio-option]") as HTMLButtonElement | null | undefined;
+            if (radioOption && scope.contains(radioOption)) {
+                const container = radioOption.closest<HTMLElement>("[data-psp-radio]");
+                if (!container || container.getAttribute("aria-disabled") === "true" || radioOption.disabled) {
+                    return;
+                }
+                const enabledOptions = [
+                    ...container.querySelectorAll<HTMLButtonElement>("[data-psp-radio-option]"),
+                ].filter((opt) => !opt.disabled);
+                const currentIndex = enabledOptions.indexOf(radioOption);
+                if (currentIndex < 0 || enabledOptions.length === 0) {
+                    return;
+                }
+                const rtl = this.collapse.isRtlDirection(container);
+                const prevKey = rtl ? "ArrowRight" : "ArrowLeft";
+                const nextKey = rtl ? "ArrowLeft" : "ArrowRight";
+                let nextIndex = -1;
+                if (event.key === nextKey || event.key === "ArrowDown") {
+                    nextIndex = (currentIndex + 1) % enabledOptions.length;
+                } else if (event.key === prevKey || event.key === "ArrowUp") {
+                    nextIndex = (currentIndex - 1 + enabledOptions.length) % enabledOptions.length;
+                } else if (event.key === "Home") {
+                    nextIndex = 0;
+                } else if (event.key === "End") {
+                    nextIndex = enabledOptions.length - 1;
+                }
+                if (nextIndex >= 0) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const targetOpt = enabledOptions[nextIndex];
+                    targetOpt.focus();
+                    const encoded = container.dataset.pspRadio;
+                    const nextValue = targetOpt.dataset.pspRadioOption;
+                    if (encoded && nextValue !== undefined && targetOpt.getAttribute("aria-checked") !== "true") {
+                        this.edits.syncRadioDisplay(container, nextValue);
+                        this.edits.commitControl(encoded, nextValue);
+                    }
+                }
+                return;
+            }
+            const rangeThumb = target?.closest?.("[data-psp-range-thumb]") as HTMLButtonElement | null | undefined;
+            if (rangeThumb && scope.contains(rangeThumb) && !rangeThumb.disabled) {
+                const side = rangeThumb.dataset.pspRangeThumb;
+                const wrap = rangeThumb.closest<HTMLElement>("[data-psp-range-wrap]");
+                const encoded = wrap?.dataset.pspRangeWrap;
+                if (
+                    wrap &&
+                    encoded &&
+                    wrap.getAttribute("aria-disabled") !== "true" &&
+                    (side === "start" || side === "end")
+                ) {
+                    const [itemId, key] = parseBindKey(encoded);
+                    const field = this.findField(itemId, key, "range");
+                    const bounds = field ?
+                        resolveRangeBounds(field) :
+                        resolveRangeBounds({
+                            min: parseSliderAttr(wrap.dataset.pspRangeMin ?? ""),
+                            max: parseSliderAttr(wrap.dataset.pspRangeMax ?? ""),
+                            step: parseSliderAttr(wrap.dataset.pspRangeStep ?? ""),
+                            minGap: parseSliderAttr(wrap.dataset.pspRangeMinGap ?? ""),
+                            maxGap: parseSliderAttr(wrap.dataset.pspRangeMaxGap ?? ""),
+                        });
+                    const moveCfg = {
+                        ...bounds,
+                        pushable: field?.pushable ?? wrap.dataset.pspRangePushable === "1",
+                        allowCross: field?.allowCross ?? wrap.dataset.pspRangeCross === "1",
+                    };
+                    const rtl = isSliderRtl(wrap);
+                    const decKey = rtl ? "ArrowRight" : "ArrowLeft";
+                    const incKey = rtl ? "ArrowLeft" : "ArrowRight";
+                    const current = normalizeRangeValue(this.readRangePair(wrap), bounds).value;
+                    const curVal = side === "start" ? current[0] : current[1];
+                    let nextTarget: number | undefined;
+                    if (event.key === incKey || event.key === "ArrowUp") {
+                        nextTarget = curVal + bounds.step;
+                    } else if (event.key === decKey || event.key === "ArrowDown") {
+                        nextTarget = curVal - bounds.step;
+                    } else if (event.key === "PageUp") {
+                        nextTarget = curVal + bounds.step * 10;
+                    } else if (event.key === "PageDown") {
+                        nextTarget = curVal - bounds.step * 10;
+                    } else if (event.key === "Home") {
+                        nextTarget = bounds.min;
+                    } else if (event.key === "End") {
+                        nextTarget = bounds.max;
+                    }
+                    if (nextTarget !== undefined) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const moved = updateRangeThumb(current, side, nextTarget, moveCfg);
+                        if (moved.value[0] !== current[0] || moved.value[1] !== current[1]) {
+                            this.edits.syncRangeDisplay(wrap, encoded, moved.value);
+                            this.edits.commitControl(encoded, moved.value);
+                            if (moved.activeThumb !== side) {
+                                wrap.querySelector<HTMLButtonElement>(
+                                    `[data-psp-range-thumb="${moved.activeThumb}"]`,
+                                )?.focus();
+                            }
+                        }
+                    }
+                }
+                return;
             }
             const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
                 | HTMLButtonElement
@@ -1466,6 +2265,50 @@ export class PanelActions {
                 }
                 return;
             }
+            const colorCopy = target?.closest?.("[data-psp-color-copy]") as HTMLButtonElement | null | undefined;
+            if (colorCopy && scope.contains(colorCopy) && !colorCopy.disabled) {
+                const wrap = colorCopy.closest<HTMLElement>("[data-psp-color-wrap]");
+                const val = wrap?.dataset.pspColorValue ?? "";
+                if (val) {
+                    this.triggerCopyFeedback(colorCopy, val);
+                }
+                return;
+            }
+            const radioOption = target?.closest?.("[data-psp-radio-option]") as HTMLButtonElement | null | undefined;
+            if (radioOption && scope.contains(radioOption) && !radioOption.disabled) {
+                const container = radioOption.closest<HTMLElement>("[data-psp-radio]");
+                const encoded = container?.dataset.pspRadio;
+                const val = radioOption.dataset.pspRadioOption;
+                if (container && encoded && val !== undefined && container.getAttribute("aria-disabled") !== "true") {
+                    const alreadyChecked = radioOption.getAttribute("aria-checked") === "true";
+                    if (alreadyChecked) {
+                        if (container.dataset.pspRadioDeselect === "1") {
+                            this.edits.syncRadioDisplay(container, "");
+                            this.edits.commitControl(encoded, "");
+                        }
+                    } else {
+                        this.edits.syncRadioDisplay(container, val);
+                        this.edits.commitControl(encoded, val);
+                    }
+                }
+                return;
+            }
+            const statusCopy = target?.closest?.("[data-psp-status-copy]") as HTMLButtonElement | null | undefined;
+            if (statusCopy && scope.contains(statusCopy) && !statusCopy.disabled) {
+                const text = statusCopy.dataset.pspStatusCopyText ?? "";
+                if (text) {
+                    this.triggerCopyFeedback(statusCopy, text);
+                }
+                return;
+            }
+            const statusRefresh = target?.closest?.("[data-psp-status-refresh]") as HTMLButtonElement | null | undefined;
+            if (statusRefresh && scope.contains(statusRefresh) && !statusRefresh.disabled) {
+                const encoded = statusRefresh.dataset.pspStatusRefresh;
+                if (encoded) {
+                    this.host.refreshStatus?.(encoded);
+                }
+                return;
+            }
             const colorClear = target?.closest?.("[data-psp-color-clear]") as HTMLButtonElement | null | undefined;
             if (colorClear && scope.contains(colorClear)) {
                 event.preventDefault();
@@ -1547,7 +2390,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-entity], [data-psp-icon-wrap], [data-psp-file], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-carousel]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-entity], [data-psp-icon-wrap], [data-psp-file], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-radio], [data-psp-range-wrap], [data-psp-status], [data-psp-carousel]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -1946,20 +2789,28 @@ export class PanelActions {
         if (!field) {
             return;
         }
+        const alphaEnabled = isColorAlphaEnabled(field);
+        const format = resolveColorFormat(field);
         const stored = String(this.host.store.get(itemId)[key] ?? wrap.dataset.pspColorValue ?? field.default ?? "");
-        const initialHex = normalizeColorValue(stored, false) ??
-            normalizeColorValue(field.fallbackColor, false) ??
+        const initialColor = normalizeColorForField(stored, field, false) ??
+            normalizeColorForField(field.fallbackColor, field, false) ??
+            normalizeColorForField("#3575f0", field, false) ??
             "#3575f0";
         const handle = openColorPickerBridge({
-            value: initialHex,
+            value: initialColor,
             title: field.pickerTitle ? this.host.t(field.pickerTitle) : this.host.t(field.title),
+            alpha: alphaEnabled,
+            format,
+            alphaStep: alphaEnabled ? resolveColorAlphaStep(field) : undefined,
+            omitOpaqueAlpha: field.omitOpaqueAlpha,
+            useNativePicker: field.useNativePicker,
             ownerPlugin: this.host.plugin,
             ownerElement: trigger,
             onPreview: (value) => {
                 if (wrap.isConnected) {
-                    this.edits.syncColorDisplay(wrap, encoded, value.hex);
+                    this.edits.syncColorDisplay(wrap, encoded, value.formatted);
                 }
-                this.host.reporter.guardSilent(`color.${itemId}.${key}.preview`, () => field.onPreview?.(value.hex));
+                this.host.reporter.guardSilent(`color.${itemId}.${key}.preview`, () => field.onPreview?.(value.formatted));
             },
             onPreviewEnd: () => {
                 if (wrap.isConnected) {
@@ -1970,6 +2821,7 @@ export class PanelActions {
             },
             labels: {
                 title: this.host.t(field.title),
+                alpha: alphaEnabled ? this.host.t("panel.color.alpha") : undefined,
                 cancel: this.host.t("panel.common.cancel"),
                 confirm: this.host.t("panel.common.confirm"),
             },
@@ -1979,8 +2831,8 @@ export class PanelActions {
             .then((outcome) => {
                 this.activePickers.delete(handle);
                 if (outcome.type === "confirm" && wrap.isConnected) {
-                    this.edits.syncColorDisplay(wrap, encoded, outcome.value.hex);
-                    this.edits.commitControl(encoded, outcome.value.hex);
+                    this.edits.syncColorDisplay(wrap, encoded, outcome.value.formatted);
+                    this.edits.commitControl(encoded, outcome.value.formatted);
                 }
             })
             .catch((error) => {
@@ -2000,7 +2852,7 @@ export class PanelActions {
             if (field.kind === "button" && field.key === key) {
                 return field;
             }
-            if (field.kind === "note") {
+            if (field.kind === "note" || field.kind === "heading" || field.kind === "status") {
                 const action = field.actions?.find((entry) => entry.key === key);
                 if (action) {
                     return action;

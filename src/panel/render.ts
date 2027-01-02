@@ -3,6 +3,11 @@
  */
 import {unavailableReasons} from "../core/availability";
 import {resolveInlineField} from "../core/collapse-store";
+import {
+    isColorAlphaEnabled,
+    normalizeColorForField,
+    resolveColorAlphaStep,
+} from "../core/color";
 import {isEntityMultiple, normalizeEntityValue, resolveEntityLimits} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
 import {isFileMultiple, isFileObjectFormat, isFilePersisted, normalizeFileValue} from "../core/file";
@@ -14,6 +19,11 @@ import {
     normalizeHotkey,
 } from "../core/hotkey";
 import {normalizeIconValue, resolveIconDisplayLabel} from "../core/icon";
+import {
+    normalizeRangeValue,
+    resolveRangeBounds,
+    resolveRangeTicks,
+} from "../core/range";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
@@ -21,7 +31,6 @@ import {
     isColorClearable,
     isComboboxMultiple,
     normalizeChipsValue,
-    normalizeColorValue,
     normalizeComboboxValue,
     normalizeDateValue,
     normalizeKeyValueList,
@@ -29,6 +38,7 @@ import {
     normalizeStepperValue,
     normalizeTagsValue,
     resolveChipsLimits,
+    resolveRadioColumns,
     resolveSliderBounds,
     resolveStepperBounds,
 } from "../core/store";
@@ -45,10 +55,12 @@ import type {
     PanelCategory,
     PanelFrontend,
     PanelLogger,
+    RadioOption,
     SegmentedOption,
     SettingField,
     SettingOption,
     SettingsStoreAdapter,
+    StatusSnapshot,
 } from "../types";
 import type {PanelClasses} from "./classes";
 import type {PanelCollapse} from "./collapse-dom";
@@ -64,9 +76,11 @@ import {
     comboboxRowHtml,
     customRowHtml,
     dateRowHtml,
+    dividerRowHtml,
     entityRowHtml,
     escapeHtml,
     fileRowHtml,
+    headingRowHtml,
     hotkeyRowHtml,
     iconRowHtml,
     kvListRowHtml,
@@ -74,6 +88,9 @@ import {
     noteBodyHtml,
     noteRowHtml,
     numberRowHtml,
+    radioOptionsHtml,
+    radioRowHtml,
+    rangeRowHtml,
     searchBoxHtml,
     searchGroupHtml,
     segmentedControlHtml,
@@ -83,6 +100,8 @@ import {
     selectRowHtml,
     sliderControlHtml,
     sliderRowHtml,
+    statusContentHtml,
+    statusRowHtml,
     stepperControlHtml,
     stepperRowHtml,
     subtitleRowHtml,
@@ -104,9 +123,11 @@ import {
     type RenderedCarouselSlide,
     type RenderedChipOption,
     type RenderedComboboxOption,
+    type RenderedRadioOption,
     type RenderedSegmentedOption,
     type RenderedSelectOption,
     type RenderedTab,
+    type StatusRenderOptions,
 } from "./html";
 import {
     bindKey,
@@ -156,7 +177,10 @@ export interface PanelRenderHost {
     updateItemConfig(itemId: string, patch: ItemConfig): Promise<void>;
     bindPanel(panel: HTMLElement, full: boolean): void;
     resolvedEntityMap?(): ReadonlyMap<string, EntityOption>;
-    onAsyncOptionsHydrated?(encodedKey: string, fieldKind: "select" | "segmented" | "chips" | "wheel" | "combobox"): void;
+    onAsyncOptionsHydrated?(
+        encodedKey: string,
+        fieldKind: "select" | "segmented" | "chips" | "wheel" | "combobox" | "radio",
+    ): void;
 }
 
 interface MountedCustomField {
@@ -180,8 +204,13 @@ interface AsyncOptionCacheEntry {
 
 type AsyncOptionsField = Extract<
     SettingField,
-    {kind: "select" | "segmented" | "chips" | "wheel" | "combobox";}
+    {kind: "select" | "segmented" | "chips" | "wheel" | "combobox" | "radio";}
 >;
+
+interface StatusCacheEntry {
+    readonly state?: "loading" | "error";
+    readonly snapshot?: StatusSnapshot;
+}
 
 const isThenable = <T>(value: unknown): value is PromiseLike<T> =>
     typeof value === "object" && value !== null && typeof (value as {then?: unknown;}).then === "function";
@@ -189,6 +218,7 @@ const isThenable = <T>(value: unknown): value is PromiseLike<T> =>
 export class PanelRender {
     private mountedCustomFields: MountedCustomField[] = [];
     private asyncOptionsCache = new Map<string, AsyncOptionCacheEntry>();
+    private statusCache = new Map<string, StatusCacheEntry>();
     private asyncRenderGeneration = 0;
 
     constructor(
@@ -199,6 +229,7 @@ export class PanelRender {
     disposeCustomFields(): void {
         this.asyncRenderGeneration += 1;
         this.asyncOptionsCache.clear();
+        this.statusCache.clear();
         const mounted = this.mountedCustomFields.splice(0);
         mounted.forEach((entry) => {
             const destroy = entry.handle?.destroy;
@@ -743,7 +774,7 @@ export class PanelRender {
             (entry): entry is AsyncOptionsField =>
                 entry.key === key &&
                 (entry.kind === "select" || entry.kind === "segmented" || entry.kind === "chips" ||
-                    entry.kind === "wheel" || entry.kind === "combobox"),
+                    entry.kind === "wheel" || entry.kind === "combobox" || entry.kind === "radio"),
         );
         if (!item || !field || !field.optionsProvider) {
             return;
@@ -865,6 +896,35 @@ export class PanelRender {
                     container.replaceWith(nextEl);
                 }
             });
+        } else if (field.kind === "radio") {
+            const {options, asyncState} = this.radioOptionsWithState(itemId, field);
+            const current = String(config[field.key] ?? field.default);
+            const richText = field.richText !== undefined ? field.richText : this.host.isRichTextEnabled();
+            root.querySelectorAll<HTMLElement>(`[data-psp-radio="${escaped}"]`).forEach((container) => {
+                const disabled = readonly || field.disabled === true || container.getAttribute("aria-disabled") === "true";
+                if (asyncState) {
+                    container.dataset.pspAsyncState = asyncState;
+                } else {
+                    delete container.dataset.pspAsyncState;
+                }
+                if (asyncState === "loading" || (asyncState === "error" && options.length === 0)) {
+                    container.innerHTML = asyncOptionsStatusHtml(
+                        c,
+                        encodedKey,
+                        asyncState,
+                        this.asyncStatusLabel(asyncState, field),
+                        field.retryable === false ? undefined : this.host.t("panel.common.retry"),
+                        disabled,
+                    );
+                } else {
+                    container.innerHTML = radioOptionsHtml(c, options, current, {
+                        disabled,
+                        showIndicator: field.showIndicator,
+                        showDescription: field.showDescription,
+                        richText,
+                    });
+                }
+            });
         }
         this.host.onAsyncOptionsHydrated?.(encodedKey, field.kind);
     }
@@ -949,6 +1009,286 @@ export class PanelRender {
             })),
             asyncState,
         };
+    }
+
+    radioOptionsWithState(
+        itemId: string | undefined,
+        field: Extract<SettingField, {kind: "radio";}>,
+    ): {options: RenderedRadioOption[]; asyncState?: AsyncOptionsState;} {
+        const {raw, asyncState} = this.resolveRawOptions<RadioOption>(itemId, field);
+        return {
+            options: raw.map((option) => ({
+                value: option.value,
+                label: this.host.t(option.label),
+                description: option.description ? this.host.t(option.description) : undefined,
+                badge: option.badge ? this.host.t(option.badge) : undefined,
+                icon: option.icon,
+                iconSvg: option.iconSvg,
+                disabled: option.disabled,
+            })),
+            asyncState,
+        };
+    }
+
+    radioOptionsOf(field: Extract<SettingField, {kind: "radio";}>, itemId?: string): RenderedRadioOption[] {
+        return this.radioOptionsWithState(itemId, field).options;
+    }
+
+    formatRangeThumb(
+        field: Extract<SettingField, {kind: "range";}>,
+        value: number,
+        thumb: "start" | "end",
+    ): string {
+        if (field.formatValue) {
+            try {
+                return String(field.formatValue(value, thumb));
+            } catch (error) {
+                this.host.reporter.report(
+                    `range.${field.key}.formatValue`,
+                    error,
+                    false,
+                    this.host.root?.ownerDocument,
+                );
+            }
+        }
+        return field.unit ? `${value}${this.host.t(field.unit)}` : String(value);
+    }
+
+    formatRangeSummary(
+        field: Extract<SettingField, {kind: "range";}>,
+        range: readonly [number, number],
+    ): string {
+        if (field.formatRange) {
+            try {
+                return String(field.formatRange([range[0], range[1]]));
+            } catch (error) {
+                this.host.reporter.report(
+                    `range.${field.key}.formatRange`,
+                    error,
+                    false,
+                    this.host.root?.ownerDocument,
+                );
+            }
+        }
+        const sep = field.separator ?? " – ";
+        return `${this.formatRangeThumb(field, range[0], "start")}${sep}${this.formatRangeThumb(field, range[1], "end")}`;
+    }
+
+    private resolveStatusRenderOptions(
+        itemId: string,
+        field: Extract<SettingField, {kind: "status";}>,
+        disabled: boolean,
+        forceReload = false,
+    ): StatusRenderOptions {
+        const cacheKey = bindKey(itemId, field.key);
+        const context = this.host.actionContext(itemId);
+        let state: "loading" | "error" | undefined;
+        let dynamicSnapshot: StatusSnapshot | undefined;
+
+        if (field.statusProvider) {
+            const cached = !forceReload ? this.statusCache.get(cacheKey) : undefined;
+            if (cached) {
+                state = cached.state;
+                dynamicSnapshot = cached.snapshot;
+            } else {
+                const generation = this.asyncRenderGeneration;
+                try {
+                    const provided = field.statusProvider(context);
+                    if (isThenable<StatusSnapshot>(provided)) {
+                        state = "loading";
+                        this.statusCache.set(cacheKey, {state: "loading"});
+                        void Promise.resolve(provided).then(
+                            (resolved) => {
+                                if (generation !== this.asyncRenderGeneration) {
+                                    return;
+                                }
+                                this.statusCache.set(cacheKey, {snapshot: resolved});
+                                this.hydrateStatusDom(cacheKey, itemId, field);
+                            },
+                            (error) => {
+                                if (generation !== this.asyncRenderGeneration) {
+                                    return;
+                                }
+                                this.host.reporter.report(
+                                    `status.${cacheKey}.statusProvider`,
+                                    error,
+                                    false,
+                                    this.host.root?.ownerDocument,
+                                );
+                                this.statusCache.set(cacheKey, {state: "error"});
+                                this.hydrateStatusDom(cacheKey, itemId, field);
+                            },
+                        );
+                    } else {
+                        dynamicSnapshot = provided;
+                        this.statusCache.set(cacheKey, {snapshot: provided});
+                    }
+                } catch (error) {
+                    this.host.reporter.report(
+                        `status.${cacheKey}.statusProvider`,
+                        error,
+                        false,
+                        this.host.root?.ownerDocument,
+                    );
+                    state = "error";
+                    this.statusCache.set(cacheKey, {state: "error"});
+                }
+            }
+        } else if (typeof field.value === "function") {
+            try {
+                const evaluated = field.value(context);
+                dynamicSnapshot = typeof evaluated === "string" ? {value: evaluated} : evaluated;
+            } catch (error) {
+                this.host.reporter.report(
+                    `status.${cacheKey}.value`,
+                    error,
+                    false,
+                    this.host.root?.ownerDocument,
+                );
+                state = "error";
+            }
+        }
+
+        const actionsHtml = (field.actions ?? [])
+            .map((action) =>
+                actionButtonHtml(
+                    bindKey(itemId, action.key),
+                    this.host.actionLabel(action.label, itemId),
+                    {
+                        disabled,
+                        appearance: action.appearance,
+                        tone: action.tone,
+                        icon: action.icon,
+                        iconSvg: action.iconSvg,
+                    },
+                )
+            )
+            .join("");
+
+        const refreshable = field.refreshable ?? Boolean(field.statusProvider || typeof field.value === "function");
+        const refreshLabel = field.refreshLabel ?
+            this.host.t(field.refreshLabel) :
+            this.host.t("panel.common.refresh");
+        const copyLabel = this.host.t("panel.common.copy");
+
+        if (state === "loading") {
+            return {
+                value: field.loadingText ? this.host.t(field.loadingText) : this.host.t("panel.status.loading"),
+                tone: field.tone ?? "neutral",
+                showDot: field.showDot,
+                pulse: true,
+                indeterminate: field.indeterminate ?? (field.progress !== undefined),
+                progressMax: field.progressMax,
+                showProgressText: field.showProgressText,
+                monospace: field.monospace,
+                copyable: false,
+                refreshable,
+                refreshLabel,
+                copyLabel,
+                actionsHtml,
+                loading: true,
+                disabled,
+            };
+        }
+        if (state === "error") {
+            return {
+                value: field.errorText ? this.host.t(field.errorText) : this.host.t("panel.status.loadFailed"),
+                tone: "danger",
+                showDot: field.showDot,
+                pulse: false,
+                monospace: field.monospace,
+                copyable: false,
+                refreshable,
+                refreshLabel,
+                copyLabel,
+                actionsHtml,
+                disabled,
+            };
+        }
+
+        const rawValue = dynamicSnapshot?.value ?? (typeof field.value === "string" ? field.value : "");
+        const rawDetail = dynamicSnapshot?.detail ?? field.detail;
+        const rawBadge = dynamicSnapshot?.badge ?? field.badge;
+        const rawProgressText = dynamicSnapshot?.progressText ?? field.progressText;
+        let resolvedCopyText = dynamicSnapshot?.copyText;
+        if (resolvedCopyText === undefined && field.copyText !== undefined) {
+            if (typeof field.copyText === "function") {
+                try {
+                    resolvedCopyText = String(field.copyText(context));
+                } catch (error) {
+                    this.host.reporter.report(
+                        `status.${cacheKey}.copyText`,
+                        error,
+                        false,
+                        this.host.root?.ownerDocument,
+                    );
+                }
+            } else {
+                resolvedCopyText = this.host.t(field.copyText);
+            }
+        }
+        return {
+            value: rawValue ? this.host.t(rawValue) : "",
+            detail: rawDetail ? this.host.t(rawDetail) : undefined,
+            tone: dynamicSnapshot?.tone ?? field.tone ?? "neutral",
+            badge: rawBadge ? this.host.t(rawBadge) : undefined,
+            showDot: field.showDot,
+            pulse: field.pulse,
+            progress: dynamicSnapshot?.progress ?? field.progress,
+            progressMax: dynamicSnapshot?.progressMax ?? field.progressMax,
+            progressText: rawProgressText ? this.host.t(rawProgressText) : undefined,
+            showProgressText: field.showProgressText,
+            indeterminate: dynamicSnapshot?.indeterminate ?? field.indeterminate,
+            monospace: field.monospace,
+            copyable: field.copyable === true,
+            copyText: resolvedCopyText,
+            copyLabel,
+            refreshable,
+            refreshLabel,
+            actionsHtml,
+            disabled,
+        };
+    }
+
+    refreshStatus(encodedKey: string): void {
+        const [itemId, key] = parseBindKey(encodedKey);
+        const item = this.host.visibleItemsAll().find((entry) => entry.id === itemId);
+        const field = item?.settings.find(
+            (entry): entry is Extract<SettingField, {kind: "status";}> =>
+                entry.kind === "status" && entry.key === key,
+        );
+        if (!item || !field) {
+            return;
+        }
+        this.statusCache.delete(encodedKey);
+        this.hydrateStatusDom(encodedKey, itemId, field, true);
+    }
+
+    private hydrateStatusDom(
+        encodedKey: string,
+        itemId: string,
+        field: Extract<SettingField, {kind: "status";}>,
+        forceReload = false,
+    ): void {
+        const root = this.host.root;
+        if (!root || !root.isConnected) {
+            return;
+        }
+        const c = this.host.classes;
+        const escaped = escapeAttrValue(encodedKey);
+        const readonly = this.host.readonlyGuard && isReadonlyHost();
+        root.querySelectorAll<HTMLElement>(`[data-psp-status="${escaped}"]`).forEach((statusEl) => {
+            const row = statusEl.closest<HTMLElement>(".config-item");
+            const disabled = readonly || field.disabled === true || Boolean(row?.hasAttribute(UNAVAILABLE_ATTR));
+            const opts = this.resolveStatusRenderOptions(itemId, field, disabled, forceReload);
+            const html = statusContentHtml(c, encodedKey, opts);
+            const temp = statusEl.ownerDocument.createElement("div");
+            temp.innerHTML = html;
+            const next = temp.firstElementChild;
+            if (next) {
+                statusEl.replaceWith(next);
+            }
+        });
     }
 
     kvListLabelsOf(field: Extract<SettingField, {kind: "kv-list";}>): KvListLabels {
@@ -1073,8 +1413,11 @@ export class PanelRender {
     ): string {
         const c = this.host.classes;
         const panelRichText = this.host.isRichTextEnabled();
-        const disabled = rowDisabled || (field.kind !== "note" && field.disabled === true);
-        const richText = field.kind !== "note" && field.richText !== undefined ? field.richText : panelRichText;
+        const disabled = rowDisabled ||
+            (field.kind !== "note" && field.kind !== "heading" && field.kind !== "divider" && field.disabled === true);
+        const richText = field.kind !== "note" && field.kind !== "divider" && field.richText !== undefined ?
+            field.richText :
+            panelRichText;
         switch (field.kind) {
             case "switch":
                 return switchRowHtml(
@@ -1440,11 +1783,12 @@ export class PanelRender {
             case "color": {
                 const allowEmpty = isColorClearable(field);
                 const clearable = (field.clearable ?? field.allowClear) === true;
-                const value = normalizeColorValue(config[field.key], allowEmpty) ??
-                    normalizeColorValue(field.default, allowEmpty) ??
-                    (allowEmpty ? "" : "#3575f0");
+                const alphaEnabled = isColorAlphaEnabled(field);
+                const fallbackNormalized = normalizeColorForField(field.default, field, allowEmpty) ??
+                    (allowEmpty ? "" : normalizeColorForField("#3575f0", field, false) ?? "#3575f0");
+                const value = normalizeColorForField(config[field.key], field, allowEmpty) ?? fallbackNormalized;
                 const presets = (field.presets ?? [])
-                    .map((entry) => normalizeColorValue(entry, false))
+                    .map((entry) => normalizeColorForField(entry, field, false))
                     .filter((entry): entry is string => Boolean(entry));
                 return colorRowHtml(
                     c,
@@ -1455,10 +1799,156 @@ export class PanelRender {
                         placeholder: this.colorPlaceholderOf(field),
                         clearLabel: this.host.t("panel.date.clear"),
                         clearable,
+                        copyable: field.copyable === true,
+                        copyLabel: field.copyable ? this.host.t("panel.common.copy") : undefined,
                         showCode: field.showCode !== false,
+                        alpha: alphaEnabled,
+                        alphaStep: alphaEnabled ? resolveColorAlphaStep(field) : undefined,
+                        showAlphaSlider: field.showAlphaSlider,
+                        showAlphaPercent: field.showAlphaPercent,
+                        alphaLabel: alphaEnabled ? this.host.t("panel.color.alpha") : undefined,
+                        fallbackColor: field.fallbackColor,
                         presets,
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "radio": {
+                const resolved = this.radioOptionsWithState(item.id, field);
+                return radioRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    resolved.options,
+                    String(config[field.key] ?? field.default),
+                    {
+                        appearance: field.appearance,
+                        direction: field.direction,
+                        columns: resolveRadioColumns(field.columns),
+                        layout: field.layout ?? "block",
+                        showIndicator: field.showIndicator,
+                        showDescription: field.showDescription,
+                        allowDeselect: field.allowDeselect,
+                        asyncState: resolved.asyncState,
+                        statusLabel: resolved.asyncState ?
+                            this.asyncStatusLabel(resolved.asyncState, field) :
+                            undefined,
+                        retryLabel: field.retryable === false ? undefined : this.host.t("panel.common.retry"),
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "range": {
+                const bounds = resolveRangeBounds(field);
+                const pair = normalizeRangeValue(config[field.key], field).value;
+                const ticks = resolveRangeTicks(field, (v) => this.formatRangeThumb(field, v, "start"))
+                    .map((tick) => ({...tick, label: this.host.t(tick.label)}));
+                const summaryText = this.formatRangeSummary(field, pair);
+                const maxSummaryLen = Math.max(
+                    summaryText.length,
+                    this.formatRangeSummary(field, [bounds.min, bounds.min]).length,
+                    this.formatRangeSummary(field, [bounds.min, bounds.max]).length,
+                    this.formatRangeSummary(field, [bounds.max, bounds.max]).length,
+                );
+                return rangeRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    pair,
+                    {
+                        ...bounds,
+                        pushable: field.pushable,
+                        allowCross: field.allowCross,
+                        draggableTrack: field.draggableTrack,
+                        startText: this.formatRangeThumb(field, pair[0], "start"),
+                        endText: this.formatRangeThumb(field, pair[1], "end"),
+                        summaryText,
+                        valueMinCh: Math.max(5, maxSummaryLen),
+                        minLabel: this.host.t("panel.range.min"),
+                        maxLabel: this.host.t("panel.range.max"),
+                        separator: field.separator ?? " – ",
+                        showValue: field.showValue,
+                        showTooltip: field.showTooltip,
+                        showInputs: field.showInputs,
+                        ticks,
+                        layout: field.layout,
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "heading": {
+                const actionsHtml = (field.actions ?? [])
+                    .map((action) =>
+                        actionButtonHtml(
+                            bindKey(item.id, action.key),
+                            this.host.actionLabel(action.label, item.id),
+                            {
+                                disabled: rowDisabled,
+                                appearance: action.appearance,
+                                tone: action.tone,
+                                icon: action.icon,
+                                iconSvg: action.iconSvg,
+                            },
+                        )
+                    )
+                    .join("");
+                return headingRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    {
+                        description: field.description ? this.host.t(field.description) : "",
+                        level: field.level,
+                        icon: field.icon,
+                        iconSvg: field.iconSvg,
+                        badge: field.badge ? this.host.t(field.badge) : undefined,
+                        badgeTone: field.badgeTone,
+                        align: field.align,
+                        divider: field.divider,
+                        compact: field.compact,
+                        actionsHtml,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "divider":
+                return dividerRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    {
+                        label: field.label ? this.host.t(field.label) : undefined,
+                        labelAlign: field.labelAlign,
+                        variant: field.variant,
+                        spacing: field.spacing,
+                        inset: field.inset,
+                        isChild,
+                        className: field.className,
+                    },
+                );
+            case "status": {
+                const statusOpts = this.resolveStatusRenderOptions(item.id, field, disabled);
+                return statusRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    {
+                        ...statusOpts,
+                        description: field.description ? this.host.t(field.description) : "",
+                        layout: field.layout,
                         isChild,
                         className: field.className,
                         richText,

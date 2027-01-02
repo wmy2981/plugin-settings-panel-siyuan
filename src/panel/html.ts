@@ -2,6 +2,12 @@
  * 思源原生风格的面板 HTML 基元构造器（支持分组主行/缩进子行与独立顶层行）。
  */
 import {
+    colorToAlpha,
+    colorToCss,
+    colorToHexRgb,
+    sameColorValue,
+} from "../core/color";
+import {
     classifySiYuanIcon,
     defaultEntityIconName,
     resolveSiYuanDefaultEntityIcon,
@@ -28,11 +34,13 @@ import {
     renderRichBlock,
     renderRichInline,
 } from "../core/rich-text";
+import type {ResolvedRangeTick} from "../core/range";
 import type {
     EntityOption,
     KeyValueEntry,
     SiYuanEntityType,
     SliderAppearance,
+    StatusTone,
 } from "../types";
 import type {PanelClasses} from "./classes";
 
@@ -759,7 +767,15 @@ export interface ColorControlOptions {
     placeholder: string;
     clearLabel: string;
     clearable?: boolean;
+    copyable?: boolean;
+    copyLabel?: string;
     showCode?: boolean;
+    alpha?: boolean;
+    alphaStep?: number;
+    showAlphaSlider?: boolean;
+    showAlphaPercent?: boolean;
+    alphaLabel?: string;
+    fallbackColor?: string;
     presets?: readonly string[];
     disabled?: boolean;
 }
@@ -774,18 +790,37 @@ export const colorControlHtml = (
     const escapedKey = escapeHtml(key);
     const escapedLabel = escapeHtml(label);
     const isEmpty = value === "";
-    const swatchStyle = isEmpty ? "" : ` style="background-color:${escapeHtml(value)}"`;
+    const alphaEnabled = options.alpha === true;
+    const cssColor = isEmpty ? "" : (colorToCss(value) || value);
+    const swatchInner = alphaEnabled ?
+        `<span data-psp-color-swatch-fill="1"${isEmpty ? "" : ` style="background-color:${escapeHtml(cssColor)}"`}></span>` :
+        "";
+    const swatchStyle = !alphaEnabled && !isEmpty ? ` style="background-color:${escapeHtml(value)}"` : "";
     const showClear = options.clearable === true;
+    const showCopy = options.copyable === true;
     const showCode = options.showCode !== false;
     const clearBtn = showClear ?
         `<button class="${c.colorClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-color-clear="${escapedKey}" aria-label="${
             escapeHtml(options.clearLabel)
         }" title="${escapeHtml(options.clearLabel)}"${options.disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
         "";
+    const copyBtn = showCopy ?
+        `<button class="${c.inputActionBtn} ${c.colorCopy}${isEmpty ? " fn__none" : ""}" type="button" data-psp-color-copy="${escapedKey}" aria-label="${
+            escapeHtml(options.copyLabel ?? "")
+        }" title="${escapeHtml(options.copyLabel ?? "")}"${options.disabled ? " disabled" : ""}>${COPY_SVG}</button>` :
+        "";
     const presetsHtml = options.presets && options.presets.length > 0 ?
         `<div class="${c.colorPresets}" role="group" aria-label="${escapedLabel}">${
             options.presets.map((preset) => {
-                const active = preset === value;
+                const active = !isEmpty && sameColorValue(preset, value);
+                const presetCss = colorToCss(preset) || preset;
+                if (alphaEnabled) {
+                    return `<button class="${c.colorPreset}${active ? ` ${c.colorPresetActive}` : ""}" type="button" data-psp-color-preset="${
+                        escapeHtml(preset)
+                    }" title="${escapeHtml(preset)}" aria-label="${
+                        escapeHtml(preset)
+                    }" aria-pressed="${active ? "true" : "false"}"${options.disabled ? " disabled" : ""}><span style="background-color:${escapeHtml(presetCss)}"></span></button>`;
+                }
                 return `<button class="${c.colorPreset}${active ? ` ${c.colorPresetActive}` : ""}" type="button" data-psp-color-preset="${
                     escapeHtml(preset)
                 }" style="background-color:${escapeHtml(preset)}" title="${escapeHtml(preset)}" aria-label="${
@@ -799,19 +834,48 @@ export const colorControlHtml = (
             escapeHtml(isEmpty ? options.placeholder : value)
         }</span>` :
         "";
+    const showAlphaBar = alphaEnabled && options.showAlphaSlider !== false;
+    const alphaVal = isEmpty ? 1 : colorToAlpha(value, 1);
+    const rgbHex = colorToHexRgb(isEmpty ? (options.fallbackColor ?? "#3575f0") : value, options.fallbackColor ?? "#3575f0");
+    const alphaStep = options.alphaStep ?? 0.01;
+    const alphaPct = Math.round(alphaVal * 100);
+    const alphaBarHtml = showAlphaBar ?
+        `<div class="${c.colorAlpha}" data-psp-color-alpha-wrap="${escapedKey}" style="--psp-color-rgb:${escapeHtml(rgbHex)};--psp-color-alpha:${alphaVal};"${
+            options.disabled ? ' aria-disabled="true"' : ""
+        }>
+        <div class="${c.colorAlphaControl} b3-tooltips b3-tooltips__n" data-psp-color-alpha-control="1" aria-label="${alphaPct}%">
+            <div class="${c.colorAlphaTrack}" aria-hidden="true"></div>
+            <div class="${c.colorAlphaThumbRail}" aria-hidden="true">
+                <div class="${c.colorAlphaThumbPos}">
+                    <div class="${c.colorAlphaThumb}"></div>
+                </div>
+            </div>
+            <input class="${c.colorAlphaInput}" type="range" min="0" max="1" step="${alphaStep}" value="${alphaVal}" data-psp-color-alpha="${escapedKey}" aria-label="${
+            escapeHtml(options.alphaLabel ?? "Opacity")
+        }" aria-valuetext="${alphaPct}%"${options.disabled ? " disabled" : ""}/>
+        </div>
+        ${
+            options.showAlphaPercent !== false ?
+                `<output class="${c.colorAlphaValue} ft__on-surface" data-psp-color-alpha-value="${escapedKey}">${alphaPct}%</output>` :
+                ""
+        }
+    </div>` :
+        "";
     return `<div class="${c.color} fn__flex-center" data-psp-color-wrap="${escapedKey}" data-psp-color-value="${
         escapeHtml(value)
-    }"${options.disabled ? ' aria-disabled="true"' : ""}>
+    }"${alphaEnabled ? ' data-psp-color-alpha-enabled="1"' : ""}${options.disabled ? ' aria-disabled="true"' : ""}>
     ${presetsHtml}
     <div class="fn__size200" data-psp-color-field="1">
         <button class="b3-text-field ${c.colorTrigger}${showClear ? ` ${c.inputHasClear}` : ""}" type="button" data-psp-color-trigger="${escapedKey}" aria-label="${escapedLabel}"${
         options.disabled ? " disabled" : ""
     }>
-            <span class="${c.colorSwatch}${isEmpty ? ` ${c.colorSwatchEmpty}` : ""}" data-psp-color-swatch="${escapedKey}"${swatchStyle}></span>
+            <span class="${c.colorSwatch}${isEmpty ? ` ${c.colorSwatchEmpty}` : ""}" data-psp-color-swatch="${escapedKey}"${swatchStyle}>${swatchInner}</span>
             ${codeHtml}
         </button>
         ${clearBtn}
     </div>
+    ${copyBtn}
+    ${alphaBarHtml}
 </div>`;
 };
 
@@ -2725,5 +2789,524 @@ export const fileRowHtml = (
     ${mainHtml(c, title, options.description, richText)}
     <span class="fn__space"></span>
     ${control}
+</div>`;
+};
+
+const statusToneClass = (c: PanelClasses, tone?: StatusTone): string => {
+    switch (tone) {
+        case "info":
+            return c.statusToneInfo;
+        case "success":
+            return c.statusToneSuccess;
+        case "warning":
+            return c.statusToneWarning;
+        case "danger":
+            return c.statusToneDanger;
+        default:
+            return c.statusToneNeutral;
+    }
+};
+
+export interface RenderedRadioOption {
+    value: string;
+    label: string;
+    description?: string;
+    badge?: string;
+    icon?: string;
+    iconSvg?: string;
+    disabled?: boolean;
+}
+
+export const radioOptionsHtml = (
+    c: PanelClasses,
+    options: readonly RenderedRadioOption[],
+    selected: string,
+    config: {
+        disabled?: boolean;
+        showIndicator?: boolean;
+        showDescription?: boolean;
+        richText?: boolean;
+    } = {},
+): string => {
+    const showIndicator = config.showIndicator !== false;
+    const showDesc = config.showDescription !== false;
+    const richText = config.richText !== false;
+    return options.map((opt) => {
+        const active = opt.value === selected;
+        const optDisabled = Boolean(config.disabled || opt.disabled);
+        const iconHtml = opt.iconSvg ?
+            `<span class="${c.radioIcon}" aria-hidden="true">${opt.iconSvg}</span>` :
+            (opt.icon ?
+                `<svg class="${c.radioIcon}" aria-hidden="true"><use xlink:href="#${escapeHtml(opt.icon)}"></use></svg>` :
+                "");
+        const badgeHtml = opt.badge ?
+            `<span class="${c.radioBadge}">${escapeHtml(opt.badge)}</span>` :
+            "";
+        const descHtml = showDesc && opt.description ?
+            `<span class="${c.radioDesc} ft__on-surface${richText ? ` ${c.richText}` : ""}">${
+                richText ? renderRichInline(opt.description) : escapeHtml(opt.description)
+            }</span>` :
+            "";
+        return `<button class="${c.radioOption}${active ? ` ${c.radioOptionActive}` : ""}${
+            optDisabled ? ` ${c.radioOptionDisabled}` : ""
+        }" type="button" role="radio" aria-checked="${active ? "true" : "false"}" data-psp-radio-option="${
+            escapeHtml(opt.value)
+        }"${optDisabled ? " disabled" : ""}>
+    ${showIndicator ? `<span class="${c.radioIndicator}" aria-hidden="true"></span>` : ""}
+    <span class="${c.radioOptionBody}">
+        <span class="${c.radioOptionHeader}">${iconHtml}<span class="${c.radioLabel}">${escapeHtml(opt.label)}</span>${badgeHtml}</span>
+        ${descHtml}
+    </span>
+</button>`;
+    }).join("");
+};
+
+export interface RadioControlOptions {
+    appearance?: "card" | "list";
+    direction?: "vertical" | "horizontal" | "grid";
+    columns?: number;
+    showIndicator?: boolean;
+    showDescription?: boolean;
+    allowDeselect?: boolean;
+    asyncState?: AsyncOptionsState;
+    statusLabel?: string;
+    retryLabel?: string;
+    disabled?: boolean;
+    richText?: boolean;
+}
+
+export const radioControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    options: readonly RenderedRadioOption[],
+    selected: string,
+    config: RadioControlOptions = {},
+): string => {
+    const escapedKey = escapeHtml(key);
+    const appearanceCls = config.appearance === "list" ? c.radioList : c.radioCard;
+    const dirCls = config.direction === "horizontal" ?
+        ` ${c.radioHorizontal}` :
+        (config.direction === "grid" ? ` ${c.radioGrid}` : "");
+    const gridStyle = config.direction === "grid" ?
+        ` style="--psp-radio-cols:${config.columns ?? 2};"` :
+        "";
+    const body = config.asyncState === "loading" || (config.asyncState === "error" && options.length === 0) ?
+        asyncOptionsStatusHtml(
+            c,
+            key,
+            config.asyncState,
+            config.statusLabel ?? "",
+            config.retryLabel,
+            config.disabled,
+        ) :
+        radioOptionsHtml(c, options, selected, {
+            disabled: config.disabled,
+            showIndicator: config.showIndicator,
+            showDescription: config.showDescription,
+            richText: config.richText,
+        });
+    return `<div class="${c.radio} ${appearanceCls}${dirCls}" role="radiogroup" aria-label="${escapeHtml(label)}" data-psp-radio="${escapedKey}"${
+        config.allowDeselect ? ' data-psp-radio-deselect="1"' : ""
+    }${config.asyncState ? ` data-psp-async-state="${config.asyncState}"` : ""}${
+        config.disabled ? ' aria-disabled="true"' : ""
+    }${gridStyle}>${body}</div>`;
+};
+
+export const radioRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: readonly RenderedRadioOption[],
+    selected: string,
+    config: RadioControlOptions & {
+        description?: string;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+    } = {},
+): string => {
+    const escapedKey = escapeHtml(key);
+    const layout = config.layout ?? "block";
+    const isChild = config.isChild !== false;
+    const richText = config.richText !== false;
+    const extra = extraClass(config.className);
+    const control = radioControlHtml(c, key, title, options, selected, config);
+    if (layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.radioRow} ${c.radioBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, config.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.radioRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, config.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export interface RangeControlOptions {
+    min: number;
+    max: number;
+    step: number;
+    minGap: number;
+    maxGap?: number;
+    pushable?: boolean;
+    allowCross?: boolean;
+    draggableTrack?: boolean;
+    startText: string;
+    endText: string;
+    summaryText: string;
+    minLabel: string;
+    maxLabel: string;
+    separator: string;
+    showValue?: boolean;
+    showTooltip?: boolean;
+    showInputs?: boolean;
+    valueMinCh?: number;
+    ticks?: readonly ResolvedRangeTick[];
+    disabled?: boolean;
+}
+
+export const rangeControlHtml = (
+    c: PanelClasses,
+    key: string,
+    label: string,
+    value: readonly [number, number],
+    options: RangeControlOptions,
+): string => {
+    const escapedKey = escapeHtml(key);
+    const escapedLabel = escapeHtml(label);
+    const [start, end] = value;
+    const span = options.max - options.min;
+    const startPct = span > 0 ? Math.max(0, Math.min(1, (start - options.min) / span)) : 0;
+    const endPct = span > 0 ? Math.max(0, Math.min(1, (end - options.min) / span)) : 1;
+    const valueMod = options.showValue === true ?
+        ` ${c.rangeShowValue}` :
+        (options.showValue === false ? ` ${c.rangeHideValue}` : "");
+    const showTooltip = options.showTooltip !== false;
+    const ticks = options.ticks ?? [];
+    const ticksHtml = ticks.length > 0 ?
+        `<div class="${c.rangeTicks}" aria-hidden="true">${
+            ticks.map((tick) =>
+                `<span class="${c.rangeTick}" style="--psp-tick-pos:${tick.progress};"><span class="${c.rangeTickMark}"></span><span class="${c.rangeTickLabel}">${escapeHtml(tick.label)}</span></span>`
+            ).join("")
+        }</div>` :
+        "";
+    const inputsHtml = options.showInputs === true ?
+        `<div class="${c.rangeInputs}">
+        <input class="b3-text-field ${c.rangeInputField}" type="number" data-psp-range-input="start" value="${start}" min="${options.min}" max="${options.max}" step="${options.step}" aria-label="${escapedLabel} (${escapeHtml(options.minLabel)})"${options.disabled ? " disabled" : ""}/>
+        <span class="${c.rangeInputSep} ft__on-surface">${escapeHtml(options.separator.trim() || "–")}</span>
+        <input class="b3-text-field ${c.rangeInputField}" type="number" data-psp-range-input="end" value="${end}" min="${options.min}" max="${options.max}" step="${options.step}" aria-label="${escapedLabel} (${escapeHtml(options.maxLabel)})"${options.disabled ? " disabled" : ""}/>
+    </div>` :
+        "";
+    return `<div class="${c.range}${valueMod}" data-psp-range-wrap="${escapedKey}" data-psp-range-min="${options.min}" data-psp-range-max="${options.max}" data-psp-range-step="${options.step}" data-psp-range-min-gap="${options.minGap}"${
+        options.maxGap !== undefined ? ` data-psp-range-max-gap="${options.maxGap}"` : ""
+    }${options.pushable ? ' data-psp-range-pushable="1"' : ""}${
+        options.allowCross ? ' data-psp-range-cross="1"' : ""
+    }${options.draggableTrack ? ' data-psp-range-draggable-track="1"' : ""} data-psp-range-start="${start}" data-psp-range-end="${end}" style="--psp-range-start:${startPct};--psp-range-end:${endPct};"${
+        options.disabled ? ' aria-disabled="true"' : ""
+    }>
+    <div class="${c.rangeMain}">
+        <div class="${c.rangeTrackArea}">
+            <div class="${c.rangeControl}" data-psp-range-control="1">
+                <div class="${c.rangeTrack}" data-psp-range-track="1">
+                    <div class="${c.rangeFill}${options.draggableTrack ? ` ${c.rangeFillDraggable}` : ""}" data-psp-range-fill="1"></div>
+                </div>
+                <div class="${c.rangeThumbRail}">
+                    <div class="${c.rangeThumbPos}" data-psp-range-thumb-pos="start">
+                        <button class="${c.rangeThumb}" type="button" role="slider" data-psp-range-thumb="start" aria-label="${escapedLabel} (${escapeHtml(options.minLabel)})" aria-valuemin="${options.min}" aria-valuemax="${options.max}" aria-valuenow="${start}" aria-valuetext="${escapeHtml(options.startText)}"${
+        options.disabled ? " disabled" : ""
+    }>${showTooltip ? `<span class="${c.rangeThumbTooltip}" data-psp-range-tooltip="start">${escapeHtml(options.startText)}</span>` : ""}</button>
+                    </div>
+                    <div class="${c.rangeThumbPos}" data-psp-range-thumb-pos="end">
+                        <button class="${c.rangeThumb}" type="button" role="slider" data-psp-range-thumb="end" aria-label="${escapedLabel} (${escapeHtml(options.maxLabel)})" aria-valuemin="${options.min}" aria-valuemax="${options.max}" aria-valuenow="${end}" aria-valuetext="${escapeHtml(options.endText)}"${
+        options.disabled ? " disabled" : ""
+    }>${showTooltip ? `<span class="${c.rangeThumbTooltip}" data-psp-range-tooltip="end">${escapeHtml(options.endText)}</span>` : ""}</button>
+                    </div>
+                </div>
+            </div>
+            ${ticksHtml}
+        </div>
+        <output class="${c.rangeValue} ft__on-surface" data-psp-range-value="${escapedKey}"${
+        options.valueMinCh ? ` style="min-width:${options.valueMinCh}ch;"` : ""
+    }>${escapeHtml(options.summaryText)}</output>
+    </div>
+    ${inputsHtml}
+</div>`;
+};
+
+export const rangeRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: readonly [number, number],
+    options: RangeControlOptions & {
+        description?: string;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const hasExtras = options.showInputs === true || (options.ticks !== undefined && options.ticks.length > 0);
+    const layout = options.layout ?? (hasExtras ? "block" : "row");
+    const isChild = options.isChild !== false;
+    const richText = options.richText !== false;
+    const extra = extraClass(options.className);
+    const control = rangeControlHtml(c, key, title, value, options);
+    if (layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.rangeRow} ${c.rangeBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.rangeRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export const headingRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: {
+        description?: string;
+        level?: 1 | 2 | 3;
+        icon?: string;
+        iconSvg?: string;
+        badge?: string;
+        badgeTone?: StatusTone;
+        align?: "left" | "center" | "right";
+        divider?: boolean;
+        compact?: boolean;
+        actionsHtml?: string;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    } = {},
+): string => {
+    const escapedKey = escapeHtml(key);
+    const levelCls = options.level === 1 ? c.headingLevel1 : (options.level === 3 ? c.headingLevel3 : c.headingLevel2);
+    const alignCls = options.align === "center" ?
+        ` ${c.headingAlignCenter}` :
+        (options.align === "right" ? ` ${c.headingAlignRight}` : "");
+    const iconHtml = options.iconSvg ?
+        `<span class="${c.headingIcon}" aria-hidden="true">${options.iconSvg}</span>` :
+        (options.icon ?
+            `<svg class="${c.headingIcon}" aria-hidden="true"><use xlink:href="#${escapeHtml(options.icon)}"></use></svg>` :
+            "");
+    const badgeHtml = options.badge ?
+        `<span class="${c.headingBadge} ${statusToneClass(c, options.badgeTone)}">${escapeHtml(options.badge)}</span>` :
+        "";
+    const actionsHtml = options.actionsHtml ?
+        `<div class="${c.headingActions}">${options.actionsHtml}</div>` :
+        "";
+    const richText = options.richText !== false;
+    const descHtml = options.description ?
+        `<div class="${c.headingDesc} ft__on-surface${richText ? ` ${c.richText}` : ""}">${
+            richText ? renderRichInline(options.description) : escapeHtml(options.description)
+        }</div>` :
+        "";
+    const dividerHtml = options.divider !== false ?
+        `<div class="${c.headingDivider}" aria-hidden="true"></div>` :
+        "";
+    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.headingRow}${
+        options.compact ? ` ${c.headingCompact}` : ""
+    }${extraClass(options.className)}" data-psp-row="${escapedKey}" data-psp-heading="${escapedKey}">
+    <div class="${c.heading} ${levelCls}${alignCls}">
+        <div class="${c.headingHeader}">
+            <div class="${c.headingTitleWrap}">${iconHtml}<span class="${c.headingTitle}">${escapeHtml(title)}</span>${badgeHtml}</div>
+            ${actionsHtml}
+        </div>
+        ${descHtml}
+        ${dividerHtml}
+    </div>
+</div>`;
+};
+
+export const dividerRowHtml = (
+    c: PanelClasses,
+    key: string,
+    options: {
+        label?: string;
+        labelAlign?: "left" | "center" | "right";
+        variant?: "solid" | "dashed" | "dotted";
+        spacing?: "compact" | "normal" | "relaxed";
+        inset?: boolean;
+        isChild?: boolean;
+        className?: string;
+    } = {},
+): string => {
+    const escapedKey = escapeHtml(key);
+    const spacingCls = options.spacing === "compact" ?
+        ` ${c.dividerCompact}` :
+        (options.spacing === "relaxed" ? ` ${c.dividerRelaxed}` : "");
+    const insetCls = options.inset ? ` ${c.dividerInset}` : "";
+    const variantCls = options.variant === "dashed" ?
+        ` ${c.dividerDashed}` :
+        (options.variant === "dotted" ? ` ${c.dividerDotted}` : "");
+    const label = options.label?.trim() ?? "";
+    const align = options.labelAlign ?? "center";
+    let inner: string;
+    if (!label) {
+        inner = `<span class="${c.dividerLine}"></span>`;
+    } else if (align === "left") {
+        inner = `<span class="${c.dividerLine}" style="flex:0 0 12px;"></span><span class="${c.dividerLabel}">${
+            escapeHtml(label)
+        }</span><span class="${c.dividerLine}"></span>`;
+    } else if (align === "right") {
+        inner = `<span class="${c.dividerLine}"></span><span class="${c.dividerLabel}">${
+            escapeHtml(label)
+        }</span><span class="${c.dividerLine}" style="flex:0 0 12px;"></span>`;
+    } else {
+        inner = `<span class="${c.dividerLine}"></span><span class="${c.dividerLabel}">${
+            escapeHtml(label)
+        }</span><span class="${c.dividerLine}"></span>`;
+    }
+    return `<div class="b3-label config-item${childCls(c, options.isChild !== false)} ${c.dividerRow}${spacingCls}${insetCls}${
+        extraClass(options.className)
+    }" data-psp-row="${escapedKey}" data-psp-divider="${escapedKey}" role="separator"${
+        label ? ` aria-label="${escapeHtml(label)}"` : ""
+    }>
+    <div class="${c.divider}${variantCls}">${inner}</div>
+</div>`;
+};
+
+export interface StatusRenderOptions {
+    value: string;
+    detail?: string;
+    tone?: StatusTone;
+    badge?: string;
+    showDot?: boolean;
+    pulse?: boolean;
+    progress?: number;
+    progressMax?: number;
+    progressText?: string;
+    showProgressText?: boolean;
+    indeterminate?: boolean;
+    monospace?: boolean;
+    copyable?: boolean;
+    copyText?: string;
+    copyLabel?: string;
+    refreshable?: boolean;
+    refreshLabel?: string;
+    actionsHtml?: string;
+    loading?: boolean;
+    disabled?: boolean;
+}
+
+export const statusContentHtml = (
+    c: PanelClasses,
+    key: string,
+    options: StatusRenderOptions,
+): string => {
+    const escapedKey = escapeHtml(key);
+    const toneCls = statusToneClass(c, options.tone);
+    const showDot = options.showDot !== false;
+    const dotHtml = showDot ?
+        `<span class="${c.statusDot}${options.pulse || options.loading ? ` ${c.statusDotPulse}` : ""}" aria-hidden="true"></span>` :
+        "";
+    const valueHtml = options.value ?
+        `<span class="${c.statusValue}${options.monospace ? ` ${c.inputMonospace}` : ""}" data-psp-status-value="${escapedKey}">${
+            escapeHtml(options.value)
+        }</span>` :
+        "";
+    const badgeHtml = options.badge ?
+        `<span class="${c.statusBadge}">${escapeHtml(options.badge)}</span>` :
+        "";
+    const copyPayload = options.copyText ?? options.value;
+    const utilityBtns: string[] = [];
+    if (options.copyable && copyPayload) {
+        utilityBtns.push(
+            `<button class="${c.inputActionBtn} ${c.statusActionBtn}" type="button" data-psp-status-copy="${escapedKey}" data-psp-status-copy-text="${
+                escapeHtml(copyPayload)
+            }" aria-label="${escapeHtml(options.copyLabel ?? "")}" title="${
+                escapeHtml(options.copyLabel ?? "")
+            }"${options.disabled ? " disabled" : ""}>${COPY_SVG}</button>`,
+        );
+    }
+    if (options.refreshable) {
+        utilityBtns.push(
+            `<button class="${c.inputActionBtn} ${c.statusActionBtn}" type="button" data-psp-status-refresh="${escapedKey}" aria-label="${
+                escapeHtml(options.refreshLabel ?? "")
+            }" title="${escapeHtml(options.refreshLabel ?? "")}"${
+                options.disabled || options.loading ? " disabled" : ""
+            }><svg aria-hidden="true"><use xlink:href="#iconRefresh"></use></svg></button>`,
+        );
+    }
+    const actionsRow = utilityBtns.length > 0 || options.actionsHtml ?
+        `<div class="${c.statusActions}">${utilityBtns.join("")}${options.actionsHtml ?? ""}</div>` :
+        "";
+    const detailHtml = options.detail ?
+        `<div class="${c.statusDetail} ft__on-surface">${escapeHtml(options.detail)}</div>` :
+        "";
+    let progressHtml = "";
+    const hasProgress = options.indeterminate === true ||
+        (typeof options.progress === "number" && Number.isFinite(options.progress));
+    if (hasProgress) {
+        const max = typeof options.progressMax === "number" && Number.isFinite(options.progressMax) && options.progressMax > 0 ?
+            options.progressMax :
+            100;
+        const clamped = typeof options.progress === "number" && Number.isFinite(options.progress) ?
+            Math.max(0, Math.min(max, options.progress)) :
+            0;
+        const pct = Math.round((clamped / max) * 100);
+        const label = options.progressText ?? (options.indeterminate ? "" : `${pct}%`);
+        progressHtml = `<div class="${c.statusProgressWrap}">
+            <div class="${c.statusProgressBar}" role="progressbar" aria-valuemin="0" aria-valuemax="${max}"${
+            options.indeterminate ? "" : ` aria-valuenow="${clamped}"`
+        }><div class="${c.statusProgressFill}${options.indeterminate ? ` ${c.statusProgressIndeterminate}` : ""}"${
+            options.indeterminate ? "" : ` style="width:${pct}%;"`
+        }></div></div>
+            ${
+            options.showProgressText !== false && label ?
+                `<span class="${c.statusProgressText} ft__on-surface">${escapeHtml(label)}</span>` :
+                ""
+        }
+        </div>`;
+    }
+    return `<div class="${c.status} ${toneCls}" data-psp-status="${escapedKey}"${
+        options.disabled ? ' aria-disabled="true"' : ""
+    }>
+    <div class="${c.statusHeader}">${dotHtml}${valueHtml}${badgeHtml}${actionsRow}</div>
+    ${detailHtml}
+    ${progressHtml}
+</div>`;
+};
+
+export const statusRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    options: StatusRenderOptions & {
+        description?: string;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const hasProgress = options.indeterminate === true ||
+        (typeof options.progress === "number" && Number.isFinite(options.progress));
+    const layout = options.layout ?? (hasProgress || options.detail || options.actionsHtml ? "block" : "row");
+    const isChild = options.isChild !== false;
+    const richText = options.richText !== false;
+    const extra = extraClass(options.className);
+    const content = statusContentHtml(c, key, options);
+    if (layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.statusRow} ${c.statusBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    ${content}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.statusRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    <span class="fn__space"></span>
+    ${content}
 </div>`;
 };
