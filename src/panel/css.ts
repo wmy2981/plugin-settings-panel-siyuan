@@ -7,6 +7,7 @@
 import {
     DIALOG_SCOPE_ATTR,
     MOBILE_VIEWS_MIN_HEIGHT_VAR,
+    MODAL_SCOPE_ATTR,
     SCOPE_ATTR,
     TABBAR_HEIGHT_VAR,
     type PanelClasses,
@@ -21,6 +22,7 @@ export const buildPanelCss = (
     const R = `.${c.root}[${SCOPE_ATTR}="${scopeId}"]`;
     const D = `[${DIALOG_SCOPE_ATTR}="${scopeId}"]`;
     const M = `.${c.comboboxMenu}[${SCOPE_ATTR}="${scopeId}"]`;
+    const P = `[${MODAL_SCOPE_ATTR}="${scopeId}"]`;
     const animNext = `${c.root}-${scopeId}-view-enter-next`;
     const animPrev = `${c.root}-${scopeId}-view-enter-prev`;
 
@@ -264,6 +266,17 @@ ${R}.${c.searchActive} > .${c.side} {
     ${M} .${c.comboboxOption},
     ${M} .${c.inputClear},
     ${R} .${c.kvListBtn},
+    ${R} .${c.entityTrigger},
+    ${R} .${c.entityClear},
+    ${R} .${c.entityTagRemove},
+    ${R} .${c.iconTrigger},
+    ${R} .${c.iconClear},
+    ${R} .${c.iconPreset},
+    ${R} .${c.fileDropzone},
+    ${P} .${c.inputActionBtn},
+    ${P} .${c.pickerTab},
+    ${P} .${c.pickerItem},
+    ${P} .${c.iconTile},
     ${R}.${c.mobile} > .${c.views} > .${c.panes} > .${c.viewSwipeSettling},
     ${R} .config-items > .${c.animatingChild} {
         transition: none;
@@ -305,7 +318,7 @@ ${R} .${c.searchField} .b3-text-field {
     box-sizing: border-box;
 }
 ${R} .${c.searchField}:has(> .${c.searchClear}:not(.fn__none)) .b3-text-field.${c.inputHasClear},
-${R} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}),
+${R} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none), > .${c.entityClear}:not(.fn__none), > .${c.iconClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}),
 ${M} .${c.comboboxSearchField}:has(> .${c.inputClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear} {
     padding-inline-end: 28px;
 }
@@ -315,6 +328,8 @@ ${R} .${c.colorClear},
 ${R} .${c.inputClear},
 ${R} .${c.hotkeyClear},
 ${R} .${c.comboboxClear},
+${R} .${c.entityClear},
+${R} .${c.iconClear},
 ${M} .${c.inputClear} {
     position: absolute;
     top: 50%;
@@ -366,6 +381,8 @@ ${R} .${c.textareaClear} {
     ${R} .${c.inputClear}:hover:not(:disabled),
     ${R} .${c.hotkeyClear}:hover:not(:disabled),
     ${R} .${c.comboboxClear}:hover:not(:disabled),
+    ${R} .${c.entityClear}:hover:not(:disabled),
+    ${R} .${c.iconClear}:hover:not(:disabled),
     ${R} .${c.textareaClear}:hover:not(:disabled),
     ${M} .${c.inputClear}:hover:not(:disabled) {
         color: var(--b3-theme-on-background);
@@ -378,6 +395,8 @@ ${R} .${c.colorClear}:focus-visible,
 ${R} .${c.inputClear}:focus-visible,
 ${R} .${c.hotkeyClear}:focus-visible,
 ${R} .${c.comboboxClear}:focus-visible,
+${R} .${c.entityClear}:focus-visible,
+${R} .${c.iconClear}:focus-visible,
 ${R} .${c.textareaClear}:focus-visible,
 ${M} .${c.inputClear}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
@@ -389,6 +408,8 @@ ${R} .${c.colorClear}:disabled,
 ${R} .${c.inputClear}:disabled,
 ${R} .${c.hotkeyClear}:disabled,
 ${R} .${c.comboboxClear}:disabled,
+${R} .${c.entityClear}:disabled,
+${R} .${c.iconClear}:disabled,
 ${R} .${c.textareaClear}:disabled,
 ${M} .${c.inputClear}:disabled {
     cursor: default;
@@ -400,6 +421,8 @@ ${R} .${c.colorClear} svg,
 ${R} .${c.inputClear} svg,
 ${R} .${c.hotkeyClear} svg,
 ${R} .${c.comboboxClear} svg,
+${R} .${c.entityClear} svg,
+${R} .${c.iconClear} svg,
 ${R} .${c.textareaClear} svg,
 ${M} .${c.inputClear} svg {
     width: 11px;
@@ -412,6 +435,8 @@ ${R}.${c.mobile} .${c.colorClear},
 ${R}.${c.mobile} .${c.inputClear},
 ${R}.${c.mobile} .${c.hotkeyClear},
 ${R}.${c.mobile} .${c.comboboxClear},
+${R}.${c.mobile} .${c.entityClear},
+${R}.${c.mobile} .${c.iconClear},
 ${R}.${c.mobile} .${c.textareaClear} {
     width: 22px;
     height: 22px;
@@ -422,12 +447,14 @@ ${R}.${c.mobile} .${c.colorClear} svg,
 ${R}.${c.mobile} .${c.inputClear} svg,
 ${R}.${c.mobile} .${c.hotkeyClear} svg,
 ${R}.${c.mobile} .${c.comboboxClear} svg,
+${R}.${c.mobile} .${c.entityClear} svg,
+${R}.${c.mobile} .${c.iconClear} svg,
 ${R}.${c.mobile} .${c.textareaClear} svg {
     width: 13px;
     height: 13px;
 }
 ${R}.${c.mobile} .${c.searchField}:has(> .${c.searchClear}:not(.fn__none)) .b3-text-field.${c.inputHasClear},
-${R}.${c.mobile} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}) {
+${R}.${c.mobile} .${c.inputInner}:has(> .${c.inputClear}:not(.fn__none), > .${c.hotkeyClear}:not(.fn__none), > .${c.entityClear}:not(.fn__none), > .${c.iconClear}:not(.fn__none)) > .b3-text-field.${c.inputHasClear}:not(.${c.comboboxTrigger}) {
     padding-inline-end: 30px;
 }
 ${R}.${c.mobile} > .${c.search} {
@@ -1815,6 +1842,7 @@ ${R} .${c.chipCheck} > svg {
     height: 14px;
     flex: 0 0 auto;
     margin: 0;
+    fill: currentColor;
 }
 ${R} .${c.chip} > svg.${c.chipIcon} {
     width: 14px;
@@ -2328,7 +2356,8 @@ ${R} .${c.inputActions} {
 }
 ${R} .${c.inputActionBtn},
 ${R} .${c.hotkeyBtn},
-${R} .${c.kvListBtn} {
+${R} .${c.kvListBtn},
+${P} .${c.inputActionBtn} {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2347,7 +2376,8 @@ ${R} .${c.kvListBtn} {
 }
 ${R} .${c.inputActionBtn} svg,
 ${R} .${c.hotkeyBtn} svg,
-${R} .${c.kvListBtn} svg {
+${R} .${c.kvListBtn} svg,
+${P} .${c.inputActionBtn} svg {
     width: 14px;
     height: 14px;
     fill: currentColor;
@@ -2355,26 +2385,30 @@ ${R} .${c.kvListBtn} svg {
 @media (hover: hover) {
     ${R} .${c.inputActionBtn}:hover:not(:disabled),
     ${R} .${c.hotkeyBtn}:hover:not(:disabled),
-    ${R} .${c.kvListBtn}:hover:not(:disabled) {
+    ${R} .${c.kvListBtn}:hover:not(:disabled),
+    ${P} .${c.inputActionBtn}:hover:not(:disabled) {
         background-color: var(--b3-list-hover);
         color: var(--b3-theme-on-background);
     }
 }
 ${R} .${c.inputActionBtn}:active:not(:disabled),
 ${R} .${c.hotkeyBtn}:active:not(:disabled),
-${R} .${c.kvListBtn}:active:not(:disabled) {
+${R} .${c.kvListBtn}:active:not(:disabled),
+${P} .${c.inputActionBtn}:active:not(:disabled) {
     background-color: var(--b3-theme-surface-lighter);
     transform: scale(.92);
 }
 ${R} .${c.inputActionBtn}:focus-visible,
 ${R} .${c.hotkeyBtn}:focus-visible,
-${R} .${c.kvListBtn}:focus-visible {
+${R} .${c.kvListBtn}:focus-visible,
+${P} .${c.inputActionBtn}:focus-visible {
     outline: 2px solid var(--b3-theme-primary);
     outline-offset: -1px;
 }
 ${R} .${c.inputActionBtn}:disabled,
 ${R} .${c.hotkeyBtn}:disabled,
-${R} .${c.kvListBtn}:disabled {
+${R} .${c.kvListBtn}:disabled,
+${P} .${c.inputActionBtn}:disabled {
     opacity: .4;
     cursor: default;
 }
@@ -2436,7 +2470,9 @@ ${R} .${c.tagsBlock} {
 }
 ${R} .config-items > .${c.tagsBlock}::after,
 ${R} .config-items > .${c.comboboxBlock}::after,
-${R} .config-items > .${c.kvListRow}::after {
+${R} .config-items > .${c.kvListRow}::after,
+${R} .config-items > .${c.entityBlock}::after,
+${R} .config-items > .${c.fileBlock}::after {
     top: 26px;
 }
 ${R} .${c.tags} {
@@ -2632,7 +2668,7 @@ ${R} .${c.comboboxTrigger} {
     font-family: inherit;
     font-size: 14px;
     line-height: 20px;
-    background: var(--b3-select-background, url("data:image/svg+xml;utf8,<svg fill='rgba(95, 99, 104, .68)' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>") no-repeat right 2px center var(--b3-theme-background));
+    background: var(--b3-select-background);
     background-color: var(--b3-theme-background);
     -webkit-appearance: none;
     appearance: none;
@@ -2783,7 +2819,8 @@ ${M} .${c.comboboxOptionSelected} {
     color: var(--b3-theme-primary);
     font-weight: 500;
 }
-${M} .${c.comboboxOptionCheck} {
+${M} .${c.comboboxOptionCheck},
+${P} .${c.comboboxOptionCheck} {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2792,7 +2829,8 @@ ${M} .${c.comboboxOptionCheck} {
     flex: 0 0 14px;
     color: var(--b3-theme-primary);
 }
-${M} .${c.comboboxOptionCheck} svg {
+${M} .${c.comboboxOptionCheck} svg,
+${P} .${c.comboboxOptionCheck} svg {
     width: 13px;
     height: 13px;
     fill: currentColor;
@@ -2929,6 +2967,643 @@ ${R} .${c.kvListFooter} {
     align-items: center;
     justify-content: flex-start;
 }
+${R} .${c.entityBlock},
+${R} .${c.fileBlock} {
+    display: block;
+}
+${R} .${c.entity} {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.entityBlock} > .${c.entity},
+${R} .${c.fileBlock} > .${c.file} {
+    width: 100%;
+    margin-top: 8px;
+}
+${R} .${c.entityTrigger} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 8px;
+    margin: 0;
+    text-align: start;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+${R} .${c.entityTrigger}:disabled {
+    opacity: .6;
+    cursor: default;
+}
+${R} .${c.entityIcon} {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    object-fit: contain;
+    fill: currentColor;
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.entityValue} {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.entityPlaceholder} {
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.entityTags} {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+}
+${R} .${c.entityTag} {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--b3-theme-on-background);
+    box-sizing: border-box;
+}
+${R} .${c.entityTagRemove} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.entityTagRemove} svg {
+    width: 10px;
+    height: 10px;
+    fill: currentColor;
+}
+@media (hover: hover) {
+    ${R} .${c.entityTagRemove}:hover {
+        background-color: var(--b3-list-hover);
+        color: var(--b3-theme-on-background);
+    }
+}
+${R} .${c.entityActions} {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+${R} .${c.icon} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+${R} .${c.iconTrigger} {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px 8px;
+    margin: 0;
+    text-align: start;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+${R} .${c.iconTrigger}:disabled {
+    opacity: .6;
+    cursor: default;
+}
+${R} .${c.iconPreview} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--b3-theme-on-background);
+}
+${R} .${c.iconPreview} svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+${R} .${c.iconPreviewEmpty} {
+    border: 1px dashed var(--b3-border-color);
+    border-radius: var(--b3-border-radius-s, 4px);
+    box-sizing: border-box;
+}
+${R} .${c.iconCode} {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 12px;
+    line-height: 20px;
+}
+${R} .${c.iconPresets},
+${P} .${c.iconPresets} {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+${R} .${c.iconPreset},
+${P} .${c.iconPreset} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--b3-border-color);
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-theme-background);
+    color: var(--b3-theme-on-background);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.iconPreset} svg,
+${P} .${c.iconPreset} svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+${R} .${c.iconPresetActive},
+${P} .${c.iconPresetActive} {
+    border-color: var(--b3-theme-primary);
+    background-color: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+}
+@media (hover: hover) {
+    ${R} .${c.iconPreset}:hover:not(:disabled),
+    ${P} .${c.iconPreset}:hover:not(:disabled) {
+        background-color: var(--b3-list-hover);
+    }
+}
+${R} .${c.iconPreset}:focus-visible,
+${P} .${c.iconPreset}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 1px;
+}
+${R} .${c.iconPreset}:disabled {
+    opacity: .55;
+    cursor: default;
+}
+${R} .${c.file} {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+${R} .${c.fileTriggerRow} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+${R} .${c.fileBlock} .${c.fileTriggerRow} {
+    justify-content: flex-start;
+}
+${R} .${c.fileSummary} {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 220px;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--b3-theme-on-background);
+    overflow: hidden;
+}
+${R} .${c.fileSummary} > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.filePlaceholder} {
+    color: var(--b3-theme-on-surface-light);
+}
+${R} .${c.fileDropzone} {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 14px;
+    border: 1px dashed var(--b3-border-color);
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${R} .${c.fileDropzone} svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+    flex: 0 0 auto;
+}
+@media (hover: hover) {
+    ${R} .${c.fileDropzone}:hover:not(:disabled) {
+        border-color: var(--b3-theme-primary);
+        color: var(--b3-theme-primary);
+    }
+}
+${R} .${c.fileDropzoneActive} {
+    border-color: var(--b3-theme-primary);
+    background-color: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+}
+${R} .${c.fileDropzone}:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+}
+${R} .${c.fileDropzone}:disabled {
+    opacity: .6;
+    cursor: default;
+}
+${R} .${c.fileList} {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--b3-border-color);
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    overflow: hidden;
+}
+${R} .${c.fileItem} {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--b3-border-color);
+    min-width: 0;
+}
+${R} .${c.fileItem}:last-child {
+    border-bottom: 0;
+}
+${R} .${c.fileItemThumb} {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--b3-border-radius-s, 4px);
+    object-fit: cover;
+    flex: 0 0 auto;
+    border: 1px solid var(--b3-border-color);
+    background-color: var(--b3-theme-background);
+}
+${R} .${c.fileSummary} .${c.fileItemThumb} {
+    width: 20px;
+    height: 20px;
+}
+${R} .${c.fileItemMeta} {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+${R} .${c.fileItemName} {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--b3-theme-on-background);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.fileItemSize} {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--b3-theme-on-surface-light);
+    flex: 0 0 auto;
+}
+${R} .${c.fileItemPreview} {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--b3-theme-on-surface-light);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${R} .${c.fileItemActions} {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+${P} .${c.pickerModal} {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--b3-theme-on-background);
+}
+${P} .${c.pickerTabs} {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+}
+${P} .${c.pickerTab} {
+    flex: 1 1 0;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-surface);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+${P} .${c.pickerTabActive} {
+    background-color: var(--b3-theme-background);
+    color: var(--b3-theme-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+}
+${P} .${c.pickerSearchRow},
+${P} .${c.pickerManualRow} {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+${P} .${c.pickerSearchRow} > .b3-text-field,
+${P} .${c.pickerManualRow} > .b3-text-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+${P} .${c.pickerBody} {
+    overflow-y: auto;
+    border: 1px solid var(--b3-border-color);
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-background);
+    padding: 6px;
+    box-sizing: border-box;
+    min-height: 120px;
+}
+${P} .${c.pickerList} {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+${P} .${c.pickerItem} {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: var(--b3-border-radius-s, 4px);
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--b3-theme-on-background);
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${P} .${c.pickerItem}:hover {
+        background-color: var(--b3-list-hover);
+    }
+}
+${P} .${c.pickerItemSelected} {
+    background-color: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+    font-weight: 500;
+}
+${P} .${c.pickerItemExpand} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-surface-light);
+    cursor: pointer;
+    flex: 0 0 20px;
+}
+${P} .${c.pickerItemExpand} svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+}
+${P} .${c.pickerItemIcon} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    font-size: 14px;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    object-fit: contain;
+    fill: currentColor;
+    color: var(--b3-theme-on-surface-light);
+}
+${P} .${c.pickerItemMain} {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+${P} .${c.pickerItemLabel} {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${P} .${c.pickerItemDesc} {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--b3-theme-on-surface-light);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${P} .${c.pickerItemBadge} {
+    flex: 0 0 auto;
+    margin: 0;
+}
+${P} .${c.pickerStatus} {
+    font-size: 12px;
+    color: var(--b3-theme-on-surface-light);
+    padding: 4px 0;
+}
+${P} .${c.pickerEmpty} {
+    padding: 20px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--b3-theme-on-surface-light);
+}
+${P} .${c.pickerPreviewBar} {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: var(--b3-border-radius, 6px);
+    background-color: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+}
+${P} .${c.pickerPreviewGlyph} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    font-size: 20px;
+    line-height: 1;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background-color: var(--b3-theme-background);
+    border: 1px solid var(--b3-border-color);
+}
+${P} .${c.pickerPreviewGlyph} svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+${P} .${c.pickerPreviewText} {
+    font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    font-size: 12px;
+    color: var(--b3-theme-on-background);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+${P} .${c.iconGroupTitle} {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--b3-theme-on-surface-light);
+    padding: 6px 4px 4px;
+    user-select: none;
+}
+${P} .${c.iconGrid} {
+    display: grid;
+    grid-template-columns: repeat(var(--psp-icon-cols, 8), minmax(0, 1fr));
+    gap: 4px;
+}
+${P} .${c.iconTile} {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 36px;
+    padding: 6px 4px;
+    border: 1px solid transparent;
+    border-radius: var(--b3-border-radius-s, 4px);
+    background: transparent;
+    color: var(--b3-theme-on-background);
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), border-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
+}
+@media (hover: hover) {
+    ${P} .${c.iconTile}:hover {
+        background-color: var(--b3-list-hover);
+    }
+}
+${P} .${c.iconTileActive} {
+    border-color: var(--b3-theme-primary);
+    background-color: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+}
+${P} .${c.iconTileGlyph} {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--psp-icon-size, 18px);
+    line-height: 1;
+}
+${P} .${c.iconTileGlyph} svg {
+    width: var(--psp-icon-size, 18px);
+    height: var(--psp-icon-size, 18px);
+    fill: currentColor;
+}
+${P} .${c.iconTileLabel} {
+    font-size: 10px;
+    line-height: 1.2;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--b3-theme-on-surface-light);
+}
+${P} .${c.fieldError} {
+    position: absolute;
+    bottom: 2px;
+    inset-inline: 16px;
+    font-size: 12px;
+    line-height: 15px;
+    color: var(--b3-theme-error, #e05252);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
 @media (max-width: ${narrowBreakpoint}px) {
     ${D} .b3-dialog__action {
         padding: 7px 8px;
@@ -2994,7 +3669,9 @@ ${R} .${c.kvListFooter} {
     .b3-dialog__body ${R} .config-items > .${c.customBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.tagsBlock}::after,
     .b3-dialog__body ${R} .config-items > .${c.comboboxBlock}::after,
-    .b3-dialog__body ${R} .config-items > .${c.kvListRow}::after {
+    .b3-dialog__body ${R} .config-items > .${c.kvListRow}::after,
+    .b3-dialog__body ${R} .config-items > .${c.entityBlock}::after,
+    .b3-dialog__body ${R} .config-items > .${c.fileBlock}::after {
         top: 22px;
     }
     .b3-dialog__body ${R} .${c.segmentedRow}:not(.${c.segmentedBlock}) > .${c.segmented},
@@ -3002,6 +3679,9 @@ ${R} .${c.kvListFooter} {
     .b3-dialog__body ${R} .${c.wheelRow}:not(.${c.wheelBlock}) > .${c.wheel},
     .b3-dialog__body ${R} .${c.tagsRow}:not(.${c.tagsBlock}) > .${c.tags},
     .b3-dialog__body ${R} .${c.comboboxRow}:not(.${c.comboboxBlock}) > .${c.combobox},
+    .b3-dialog__body ${R} .${c.entityRow}:not(.${c.entityBlock}) > .${c.entity},
+    .b3-dialog__body ${R} .${c.fileRow}:not(.${c.fileBlock}) > .${c.file},
+    .b3-dialog__body ${R} .${c.iconRow} > .${c.icon},
     .b3-dialog__body ${R} .${c.colorRow} > .${c.color} {
         flex: 1 1 100%;
         width: 100%;
@@ -3010,7 +3690,8 @@ ${R} .${c.kvListFooter} {
         justify-content: flex-start;
         margin-top: 6px;
     }
-    .b3-dialog__body ${R} .${c.colorRow} > .${c.color} > [data-psp-color-field] {
+    .b3-dialog__body ${R} .${c.colorRow} > .${c.color} > [data-psp-color-field],
+    .b3-dialog__body ${R} .${c.iconRow} > .${c.icon} > [data-psp-icon-field] {
         flex: 1 1 100%;
         width: 100%;
         max-width: 100%;

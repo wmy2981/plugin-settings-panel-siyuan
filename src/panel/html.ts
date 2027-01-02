@@ -1,10 +1,18 @@
 /**
  * 思源原生风格的面板 HTML 基元构造器（支持分组主行/缩进子行与独立顶层行）。
  */
+import {classifySiYuanIcon, defaultEntityIconName} from "../core/entity";
+import {
+    formatFileSize,
+    isPreviewableImageDataUrl,
+    normalizeAcceptAttr,
+    normalizeFileEntry,
+} from "../core/file";
 import {
     highlightCodeHtml,
     type NormalizedTextareaHighlight,
 } from "../core/highlight";
+import {isSiYuanIconSymbol} from "../core/icon";
 import {
     escapeHtml,
     isSafeImageSrc,
@@ -12,7 +20,9 @@ import {
     renderRichInline,
 } from "../core/rich-text";
 import type {
+    EntityOption,
     KeyValueEntry,
+    SiYuanEntityType,
     SliderAppearance,
 } from "../types";
 import type {PanelClasses} from "./classes";
@@ -414,8 +424,7 @@ export interface RenderedChipOption {
     iconSvg?: string;
 }
 
-const CHIP_CHECK_SVG =
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.2 8.4L6.5 11.6L12.8 4.8"/></svg>';
+const CHIP_CHECK_SVG = '<svg aria-hidden="true"><use xlink:href="#iconCheck"></use></svg>';
 
 export const chipsOptionsHtml = (
     c: PanelClasses,
@@ -1214,12 +1223,9 @@ export const numberRowHtml = (
 </div>`;
 };
 
-const EYE_SVG =
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M1.5 8s2.5-4.2 6.5-4.2S14.5 8 14.5 8s-2.5 4.2-6.5 4.2S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
-const EYE_OFF_SVG =
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M2 2l12 12M6.7 6.8a1.9 1.9 0 0 0 2.5 2.5M4.4 4.8C2.6 6 1.5 8 1.5 8s2.5 4.2 6.5 4.2c1.4 0 2.6-.4 3.6-1M9.5 4a7 7 0 0 1 5 4s-.8 1.4-2.2 2.5"/></svg>';
-const COPY_SVG =
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M10.5 3.5V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5"/></svg>';
+const EYE_SVG = '<svg aria-hidden="true"><use xlink:href="#iconEye"></use></svg>';
+const EYE_OFF_SVG = '<svg aria-hidden="true"><use xlink:href="#iconEyeoff"></use></svg>';
+const COPY_SVG = '<svg aria-hidden="true"><use xlink:href="#iconCopy"></use></svg>';
 
 export interface TextRowOptions {
     placeholder?: string;
@@ -2101,5 +2107,549 @@ export const kvListRowHtml = (
         <div class="${c.kvListItems}" data-psp-kv-items="1">${itemsHtml}</div>
         ${footerHtml}
     </div>
+</div>`;
+};
+
+export const entityIconHtml = (icon: string | undefined, fallbackSymbol: string, className: string): string => {
+    const resolved = classifySiYuanIcon(icon);
+    if (resolved.kind === "image") {
+        return `<img class="${className}" src="${escapeHtml(resolved.src)}" alt="" aria-hidden="true" loading="lazy"/>`;
+    }
+    if (resolved.kind === "symbol") {
+        return `<svg class="${className}" aria-hidden="true"><use xlink:href="#${escapeHtml(resolved.symbol)}"></use></svg>`;
+    }
+    if (resolved.kind === "emoji") {
+        return `<span class="${className}" aria-hidden="true">${escapeHtml(resolved.text)}</span>`;
+    }
+    return `<svg class="${className}" aria-hidden="true"><use xlink:href="#${escapeHtml(fallbackSymbol)}"></use></svg>`;
+};
+
+export interface EntityDisplayOptions {
+    entityType: SiYuanEntityType;
+    multiple: boolean;
+    placeholder: string;
+    selectLabel: string;
+    removeLabelTemplate: string;
+    showIcon?: boolean;
+    resolvedMap?: ReadonlyMap<string, EntityOption>;
+    formatDisplay?: (entity: EntityOption) => string;
+    disabled?: boolean;
+}
+
+const formatEntityLabel = (
+    id: string,
+    options: Pick<EntityDisplayOptions, "entityType" | "resolvedMap" | "formatDisplay">,
+): {label: string; icon?: string; titleAttr: string;} => {
+    const entity = options.resolvedMap?.get(id);
+    if (entity) {
+        const label = options.formatDisplay ? options.formatDisplay(entity) : entity.label;
+        const titleAttr = entity.description ? `${label} (${entity.description})` : label;
+        return {label, icon: entity.icon, titleAttr};
+    }
+    const label = options.entityType === "tag" && !id.startsWith("#") ? `#${id}` : id;
+    return {label, titleAttr: label};
+};
+
+export const entityTriggerDisplayHtml = (
+    c: PanelClasses,
+    value: string,
+    options: EntityDisplayOptions,
+): string => {
+    const showIcon = options.showIcon !== false;
+    const fallbackSym = defaultEntityIconName(options.entityType);
+    if (!value) {
+        const iconHtml = showIcon ? entityIconHtml("", fallbackSym, c.entityIcon) : "";
+        return `${iconHtml}<span class="${c.entityValue} ${c.entityPlaceholder}">${escapeHtml(options.placeholder)}</span>`;
+    }
+    const info = formatEntityLabel(value, options);
+    const iconHtml = showIcon ? entityIconHtml(info.icon, fallbackSym, c.entityIcon) : "";
+    return `${iconHtml}<span class="${c.entityValue}" title="${escapeHtml(info.titleAttr)}">${escapeHtml(info.label)}</span>`;
+};
+
+export const entityTagsHtml = (
+    c: PanelClasses,
+    values: readonly string[],
+    options: EntityDisplayOptions,
+): string => {
+    if (values.length === 0) {
+        return "";
+    }
+    const showIcon = options.showIcon !== false;
+    const fallbackSym = defaultEntityIconName(options.entityType);
+    const disabled = options.disabled === true;
+    return values.map((id) => {
+        const info = formatEntityLabel(id, options);
+        const iconHtml = showIcon ? entityIconHtml(info.icon, fallbackSym, c.entityIcon) : "";
+        const removeLabel = options.removeLabelTemplate.replace(/\{tag\}/g, info.label);
+        const removeBtn = disabled ?
+            "" :
+            `<button class="${c.entityTagRemove}" type="button" data-psp-entity-remove="${escapeHtml(id)}" aria-label="${
+                escapeHtml(removeLabel)
+            }" title="${escapeHtml(removeLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`;
+        return `<span class="${c.entityTag}" data-psp-entity-chip="${escapeHtml(id)}" title="${escapeHtml(info.titleAttr)}">${iconHtml}<span class="${c.tagLabel}">${
+            escapeHtml(info.label)
+        }</span>${removeBtn}</span>`;
+    }).join("");
+};
+
+export const entityRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string | readonly string[],
+    options: EntityDisplayOptions & {
+        clearable?: boolean;
+        clearLabel: string;
+        description?: string;
+        layout?: "row" | "block";
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = options.disabled === true;
+    const multiple = options.multiple;
+    const values = multiple ?
+        (Array.isArray(value) ? value : []) :
+        (typeof value === "string" && value ? [value] : []);
+    const isEmpty = values.length === 0;
+    const showClear = options.clearable === true && !disabled;
+    const layout = options.layout ?? (multiple ? "block" : "row");
+
+    let control: string;
+    if (multiple) {
+        const tagsHtml = entityTagsHtml(c, values, options);
+        const clearBtn = showClear ?
+            `<button class="b3-button b3-button--cancel${isEmpty ? " fn__none" : ""}" type="button" data-psp-entity-clear="${escapedKey}" aria-label="${
+                escapeHtml(options.clearLabel)
+            }" title="${escapeHtml(options.clearLabel)}">${escapeHtml(options.clearLabel)}</button>` :
+            "";
+        control = `<div class="${c.entity}${layout === "row" ? " fn__flex-center fn__size200" : ""}" data-psp-entity="${escapedKey}" data-psp-entity-type="${
+            escapeHtml(options.entityType)
+        }" data-psp-entity-multiple="1"${disabled ? ' aria-disabled="true"' : ""}>
+    <div class="${c.entityTags}${isEmpty ? " fn__none" : ""}" data-psp-entity-tags="1">${tagsHtml}</div>
+    <div class="${c.entityActions}">
+        <button class="b3-button b3-button--outline" type="button" data-psp-entity-trigger="${escapedKey}"${
+            disabled ? " disabled" : ""
+        }><svg class="b3-button__icon"><use xlink:href="#${
+            escapeHtml(defaultEntityIconName(options.entityType))
+        }"></use></svg>${escapeHtml(options.selectLabel)}</button>
+        ${clearBtn}
+    </div>
+    <div class="${c.fieldError} fn__none" data-psp-field-error="${escapedKey}" role="alert"></div>
+</div>`;
+    } else {
+        const singleVal = values[0] ?? "";
+        const clearBtn = showClear ?
+            `<button class="${c.entityClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-entity-clear="${escapedKey}" aria-label="${
+                escapeHtml(options.clearLabel)
+            }" title="${escapeHtml(options.clearLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+            "";
+        control = `<div class="${c.entity}${layout === "row" ? " fn__flex-center fn__size200" : ""}" data-psp-entity="${escapedKey}" data-psp-entity-type="${
+            escapeHtml(options.entityType)
+        }" data-psp-entity-value="${escapeHtml(singleVal)}"${disabled ? ' aria-disabled="true"' : ""}>
+    <div class="${c.inputInner}">
+        <button class="b3-text-field fn__flex-1 ${c.entityTrigger}${showClear ? ` ${c.inputHasClear}` : ""}" type="button" data-psp-entity-trigger="${escapedKey}" aria-label="${
+            escapeHtml(title)
+        }"${disabled ? " disabled" : ""}>${entityTriggerDisplayHtml(c, singleVal, options)}</button>
+        ${clearBtn}
+    </div>
+    <div class="${c.fieldError} fn__none" data-psp-field-error="${escapedKey}" role="alert"></div>
+</div>`;
+    }
+
+    const isChild = options.isChild !== false;
+    const richText = options.richText !== false;
+    const extra = extraClass(options.className);
+    if (layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.entityRow} ${c.entityBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.entityRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
+</div>`;
+};
+
+export const iconGlyphHtml = (value: string, symbolPrefix = "icon"): string => {
+    const clean = value.trim();
+    if (!clean) {
+        return "";
+    }
+    if (isSiYuanIconSymbol(clean, symbolPrefix)) {
+        return `<svg aria-hidden="true"><use xlink:href="#${escapeHtml(clean)}"></use></svg>`;
+    }
+    return `<span aria-hidden="true">${escapeHtml(clean)}</span>`;
+};
+
+export interface IconControlOptions {
+    placeholder: string;
+    clearLabel: string;
+    clearable?: boolean;
+    showCode?: boolean;
+    symbolPrefix?: string;
+    presets?: readonly string[];
+    showPresetsInline?: boolean;
+    disabled?: boolean;
+}
+
+export const iconRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: string,
+    options: IconControlOptions & {
+        description?: string;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = options.disabled === true;
+    const clean = value.trim();
+    const isEmpty = clean === "";
+    const prefix = options.symbolPrefix ?? "icon";
+    const showClear = options.clearable === true && !disabled;
+    const showCode = options.showCode !== false;
+    const presets = options.showPresetsInline !== false && options.presets && options.presets.length > 0 ?
+        options.presets.filter((entry) => entry.trim() !== "") :
+        [];
+    const presetsHtml = presets.length > 0 ?
+        `<div class="${c.iconPresets}" data-psp-icon-presets="${escapedKey}">${
+            presets.map((preset) => {
+                const active = preset === clean;
+                return `<button class="${c.iconPreset}${active ? ` ${c.iconPresetActive}` : ""}" type="button" data-psp-icon-preset="${
+                    escapeHtml(preset)
+                }" title="${escapeHtml(preset)}" aria-label="${escapeHtml(preset)}" aria-pressed="${
+                    active ? "true" : "false"
+                }"${disabled ? " disabled" : ""}>${iconGlyphHtml(preset, prefix)}</button>`;
+            }).join("")
+        }</div>` :
+        "";
+    const clearBtn = showClear ?
+        `<button class="${c.iconClear}${isEmpty ? " fn__none" : ""}" type="button" data-psp-icon-clear="${escapedKey}" aria-label="${
+            escapeHtml(options.clearLabel)
+        }" title="${escapeHtml(options.clearLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>` :
+        "";
+    const previewHtml = `<span class="${c.iconPreview}${isEmpty ? ` ${c.iconPreviewEmpty}` : ""}" data-psp-icon-preview="${escapedKey}">${
+        isEmpty ? "" : iconGlyphHtml(clean, prefix)
+    }</span>`;
+    const codeHtml = showCode ?
+        `<span class="${c.iconCode}${isEmpty ? ` ${c.datePlaceholder}` : ""}" data-psp-icon-code="${escapedKey}">${
+            escapeHtml(isEmpty ? options.placeholder : clean)
+        }</span>` :
+        "";
+    return `<div class="fn__flex b3-label config-item${childCls(c, options.isChild !== false)} ${c.iconRow}${
+        extraClass(options.className)
+    }" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, options.richText !== false)}
+    <span class="fn__space"></span>
+    <div class="${c.icon} fn__flex-center" data-psp-icon-wrap="${escapedKey}" data-psp-icon-value="${
+        escapeHtml(clean)
+    }"${disabled ? ' aria-disabled="true"' : ""}>
+        ${presetsHtml}
+        <div class="${c.inputInner} fn__size200" data-psp-icon-field="1">
+            <button class="b3-text-field fn__flex-1 ${c.iconTrigger}${showClear ? ` ${c.inputHasClear}` : ""}" type="button" data-psp-icon-trigger="${escapedKey}" aria-label="${
+                escapeHtml(title)
+            }"${disabled ? " disabled" : ""}>
+                ${previewHtml}
+                ${codeHtml}
+            </button>
+            ${clearBtn}
+            <div class="${c.fieldError} fn__none" data-psp-field-error="${escapedKey}" role="alert"></div>
+        </div>
+    </div>
+</div>`;
+};
+
+export interface FileRenderItem {
+    name: string;
+    size?: number;
+    previewText?: string;
+    imageSrc?: string;
+}
+
+export const extractFileRenderItems = (
+    value: unknown,
+    options: {
+        multiple: boolean;
+        objectFormat: boolean;
+        showPreview?: boolean;
+        previewMaxLength?: number;
+        fallbackName: string;
+    },
+): FileRenderItem[] => {
+    const showPreview = options.showPreview !== false;
+    const maxLen = typeof options.previewMaxLength === "number" && Number.isFinite(options.previewMaxLength) && options.previewMaxLength > 0 ?
+        Math.floor(options.previewMaxLength) :
+        160;
+    const rawList: unknown[] = options.multiple ?
+        (Array.isArray(value) ? value : []) :
+        (value === null || value === undefined || value === "" ? [] : [value]);
+
+    const formatPreview = (content: unknown): {previewText?: string; imageSrc?: string;} => {
+        if (!showPreview || content === undefined || content === null || content === "") {
+            return {};
+        }
+        if (isPreviewableImageDataUrl(content)) {
+            return {imageSrc: content.trim()};
+        }
+        const rawText = typeof content === "string" ? content : JSON.stringify(content);
+        if (!rawText) {
+            return {};
+        }
+        const compact = rawText.replace(/\s+/g, " ").trim();
+        const truncated = compact.length > maxLen ? `${compact.slice(0, maxLen)}…` : compact;
+        return {previewText: truncated};
+    };
+
+    const items: FileRenderItem[] = [];
+    for (const raw of rawList) {
+        const entry = options.objectFormat ? normalizeFileEntry(raw) : undefined;
+        if (entry) {
+            items.push({
+                name: entry.name,
+                size: entry.size,
+                ...formatPreview(entry.content),
+            });
+        } else if (typeof raw === "string") {
+            if (raw === "") {
+                continue;
+            }
+            const preview = formatPreview(raw);
+            items.push({
+                name: preview.imageSrc ? options.fallbackName : options.fallbackName,
+                size: raw.length,
+                ...preview,
+            });
+        } else if (raw !== null && raw !== undefined) {
+            const text = JSON.stringify(raw);
+            items.push({
+                name: options.fallbackName,
+                size: text.length,
+                ...formatPreview(raw),
+            });
+        }
+    }
+    return items;
+};
+
+export interface FileControlLabels {
+    choose: string;
+    placeholder: string;
+    dropHint: string;
+    clear: string;
+    copy: string;
+    download: string;
+    removeTemplate: string;
+}
+
+export const fileListHtml = (
+    c: PanelClasses,
+    encodedKey: string,
+    items: readonly FileRenderItem[],
+    options: {
+        multiple: boolean;
+        showFileSize?: boolean;
+        copyable?: boolean;
+        downloadable?: boolean;
+        clearable?: boolean;
+        disabled?: boolean;
+        labels: FileControlLabels;
+    },
+): string => {
+    if (items.length === 0) {
+        return "";
+    }
+    const escapedKey = escapeHtml(encodedKey);
+    const disabled = options.disabled === true;
+    const showSize = options.showFileSize !== false;
+    return items.map((item, index) => {
+        const thumbHtml = item.imageSrc ?
+            `<img class="${c.fileItemThumb}" src="${escapeHtml(item.imageSrc)}" alt="${escapeHtml(item.name)}"/>` :
+            "";
+        const sizeHtml = showSize && typeof item.size === "number" ?
+            `<span class="${c.fileItemSize}">${escapeHtml(formatFileSize(item.size))}</span>` :
+            "";
+        const previewHtml = item.previewText ?
+            `<div class="${c.fileItemPreview}">${escapeHtml(item.previewText)}</div>` :
+            "";
+        const actions: string[] = [];
+        if (options.copyable) {
+            actions.push(
+                `<button class="${c.inputActionBtn}" type="button" data-psp-file-copy="${escapedKey}" data-psp-file-index="${index}" aria-label="${
+                    escapeHtml(options.labels.copy)
+                }" title="${escapeHtml(options.labels.copy)}"><svg aria-hidden="true"><use xlink:href="#iconCopy"></use></svg></button>`,
+            );
+        }
+        if (options.downloadable) {
+            actions.push(
+                `<button class="${c.inputActionBtn}" type="button" data-psp-file-download="${escapedKey}" data-psp-file-index="${index}" aria-label="${
+                    escapeHtml(options.labels.download)
+                }" title="${escapeHtml(options.labels.download)}"><svg aria-hidden="true"><use xlink:href="#iconDownload"></use></svg></button>`,
+            );
+        }
+        if (!disabled && (options.multiple || options.clearable)) {
+            const removeLabel = options.labels.removeTemplate.replace(/\{name\}/g, item.name);
+            actions.push(
+                `<button class="${c.inputActionBtn}" type="button" data-psp-file-remove="${escapedKey}" data-psp-file-index="${index}" aria-label="${
+                    escapeHtml(removeLabel)
+                }" title="${escapeHtml(removeLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`,
+            );
+        }
+        return `<div class="${c.fileItem}" data-psp-file-item="${index}">
+    ${thumbHtml}
+    <div class="${c.fileItemMeta}">
+        <div class="${c.fileItemName}">${escapeHtml(item.name)}${sizeHtml}</div>
+        ${previewHtml}
+    </div>
+    ${actions.length > 0 ? `<div class="${c.fileItemActions}">${actions.join("")}</div>` : ""}
+</div>`;
+    }).join("");
+};
+
+export const fileRowHtml = (
+    c: PanelClasses,
+    key: string,
+    title: string,
+    value: unknown,
+    options: {
+        multiple: boolean;
+        objectFormat: boolean;
+        persisted: boolean;
+        accept?: string | readonly string[];
+        dragDrop: boolean;
+        showPreview?: boolean;
+        previewMaxLength?: number;
+        showFileSize?: boolean;
+        copyable?: boolean;
+        downloadable?: boolean;
+        clearable?: boolean;
+        layout: "row" | "block";
+        labels: FileControlLabels;
+        description?: string;
+        disabled?: boolean;
+        isChild?: boolean;
+        className?: string;
+        richText?: boolean;
+    },
+): string => {
+    const escapedKey = escapeHtml(key);
+    const disabled = options.disabled === true;
+    const acceptAttr = normalizeAcceptAttr(options.accept);
+    const items = options.persisted ?
+        extractFileRenderItems(value, {
+            multiple: options.multiple,
+            objectFormat: options.objectFormat,
+            showPreview: options.showPreview,
+            previewMaxLength: options.previewMaxLength,
+            fallbackName: title,
+        }) :
+        [];
+    const hasItems = items.length > 0;
+    const inputHtml = `<input class="fn__none" type="file" data-psp-file-input="${escapedKey}"${
+        acceptAttr ? ` accept="${escapeHtml(acceptAttr)}"` : ""
+    }${options.multiple ? " multiple" : ""}${disabled ? " disabled" : ""}/>`;
+
+    let innerHtml: string;
+    if (options.layout === "block") {
+        const dropzoneHtml = options.dragDrop ?
+            `<button class="${c.fileDropzone}" type="button" data-psp-file-dropzone="${escapedKey}" data-psp-file-trigger="${escapedKey}"${
+                disabled ? " disabled" : ""
+            }><svg aria-hidden="true"><use xlink:href="#iconUpload"></use></svg><span>${
+                escapeHtml(options.labels.dropHint)
+            }</span></button>` :
+            `<div class="${c.fileTriggerRow}">
+                <button class="b3-button b3-button--outline ${c.fileTrigger}" type="button" data-psp-file-trigger="${escapedKey}"${
+                    disabled ? " disabled" : ""
+                }><svg class="b3-button__icon"><use xlink:href="#iconUpload"></use></svg>${escapeHtml(options.labels.choose)}</button>
+                ${
+                    options.clearable && !disabled ?
+                        `<button class="b3-button b3-button--cancel${hasItems ? "" : " fn__none"}" type="button" data-psp-file-clear="${escapedKey}">${
+                            escapeHtml(options.labels.clear)
+                        }</button>` :
+                        ""
+                }
+            </div>`;
+        const listHtml = fileListHtml(c, key, items, {
+            multiple: options.multiple,
+            showFileSize: options.showFileSize,
+            copyable: options.copyable,
+            downloadable: options.downloadable,
+            clearable: options.clearable,
+            disabled,
+            labels: options.labels,
+        });
+        innerHtml = `${dropzoneHtml}
+        <div class="${c.fileList}${hasItems ? "" : " fn__none"}" data-psp-file-list="${escapedKey}">${listHtml}</div>`;
+    } else {
+        const first = items[0];
+        const summaryText = first ?
+            (options.showFileSize !== false && typeof first.size === "number" ?
+                `${first.name} (${formatFileSize(first.size)})` :
+                first.name) :
+            options.labels.placeholder;
+        const actionBtns: string[] = [];
+        if (options.copyable) {
+            actionBtns.push(
+                `<button class="${c.inputActionBtn}${hasItems ? "" : " fn__none"}" type="button" data-psp-file-copy="${escapedKey}" data-psp-file-index="0" aria-label="${
+                    escapeHtml(options.labels.copy)
+                }" title="${escapeHtml(options.labels.copy)}"><svg aria-hidden="true"><use xlink:href="#iconCopy"></use></svg></button>`,
+            );
+        }
+        if (options.downloadable) {
+            actionBtns.push(
+                `<button class="${c.inputActionBtn}${hasItems ? "" : " fn__none"}" type="button" data-psp-file-download="${escapedKey}" data-psp-file-index="0" aria-label="${
+                    escapeHtml(options.labels.download)
+                }" title="${escapeHtml(options.labels.download)}"><svg aria-hidden="true"><use xlink:href="#iconDownload"></use></svg></button>`,
+            );
+        }
+        if (options.clearable && !disabled) {
+            actionBtns.push(
+                `<button class="${c.inputActionBtn}${hasItems ? "" : " fn__none"}" type="button" data-psp-file-clear="${escapedKey}" aria-label="${
+                    escapeHtml(options.labels.clear)
+                }" title="${escapeHtml(options.labels.clear)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`,
+            );
+        }
+        const thumbHtml = first?.imageSrc ?
+            `<img class="${c.fileItemThumb}" src="${escapeHtml(first.imageSrc)}" alt="${escapeHtml(first.name)}"/>` :
+            "";
+        innerHtml = `<div class="${c.fileTriggerRow}">
+            <span class="${c.fileSummary}${hasItems ? "" : ` ${c.filePlaceholder}`}" data-psp-file-summary="${escapedKey}">${thumbHtml}<span>${
+                escapeHtml(summaryText)
+            }</span></span>
+            <button class="b3-button b3-button--outline ${c.fileTrigger}" type="button" data-psp-file-trigger="${escapedKey}"${
+                disabled ? " disabled" : ""
+            }>${escapeHtml(options.labels.choose)}</button>
+            ${actionBtns.length > 0 ? `<div class="${c.inputActions}">${actionBtns.join("")}</div>` : ""}
+        </div>`;
+    }
+
+    const control = `<div class="${c.file}" data-psp-file="${escapedKey}"${
+        options.multiple ? ' data-psp-file-multiple="1"' : ""
+    }${options.dragDrop ? ' data-psp-file-dragdrop="1"' : ""}${disabled ? ' aria-disabled="true"' : ""}>
+    ${inputHtml}
+    ${innerHtml}
+    <div class="${c.fieldError} fn__none" data-psp-field-error="${escapedKey}" role="alert"></div>
+</div>`;
+
+    const isChild = options.isChild !== false;
+    const richText = options.richText !== false;
+    const extra = extraClass(options.className);
+    if (options.layout === "block") {
+        return `<div class="b3-label config-item${childCls(c, isChild)} ${c.fileRow} ${c.fileBlock}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    ${control}
+</div>`;
+    }
+    return `<div class="fn__flex b3-label config-item${childCls(c, isChild)} ${c.fileRow}${extra}" data-psp-row="${escapedKey}">
+    ${mainHtml(c, title, options.description, richText)}
+    <span class="fn__space"></span>
+    ${control}
 </div>`;
 };

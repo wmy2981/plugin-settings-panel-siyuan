@@ -50,6 +50,7 @@ import {TextResolver} from "../i18n/index";
 import {
     normalizeItem,
     type CollapseMode,
+    type EntityOption,
     type ItemConfig,
     type NormalizedSettingsItem,
     type PanelActionContext,
@@ -87,6 +88,7 @@ import type {
     RenderedSelectOption,
 } from "./html";
 import {PanelLayout} from "./layout";
+import {PanelP1Pickers} from "./p1-pickers";
 import {PanelRender} from "./render";
 import {
     parseBindKey,
@@ -281,6 +283,7 @@ export class SettingsPanel {
     private readonly codeEditor: PanelCodeEditor;
     private readonly hotkey: PanelHotkey;
     private readonly combobox: PanelCombobox;
+    private readonly p1Pickers: PanelP1Pickers;
     private readonly renderer: PanelRender;
     private readonly actions: PanelActions;
 
@@ -325,6 +328,7 @@ export class SettingsPanel {
         this.codeEditor = new PanelCodeEditor(this);
         this.hotkey = new PanelHotkey(this);
         this.combobox = new PanelCombobox(this);
+        this.p1Pickers = new PanelP1Pickers(this);
         this.renderer = new PanelRender(this, this.collapse);
         this.actions = new PanelActions(
             this,
@@ -335,6 +339,7 @@ export class SettingsPanel {
             this.carousel,
             this.hotkey,
             this.combobox,
+            this.p1Pickers,
         );
     }
 
@@ -561,6 +566,30 @@ export class SettingsPanel {
 
     commitComboboxValue(encodedKey: string, value: string | string[]): void {
         this.edits.commitControl(encodedKey, value);
+    }
+
+    commitControl(encodedKey: string, value: unknown): void {
+        this.edits.commitControl(encodedKey, value);
+    }
+
+    resolvedEntityMap(): ReadonlyMap<string, EntityOption> {
+        return this.p1Pickers.resolvedEntityMap;
+    }
+
+    syncEntityValue(container: HTMLElement, encodedKey: string, value: string | readonly string[]): void {
+        this.p1Pickers.syncEntityDisplay(container, encodedKey, value);
+    }
+
+    syncIconValue(wrap: HTMLElement, encodedKey: string, value: string): void {
+        this.p1Pickers.syncIconDisplay(wrap, encodedKey, value);
+    }
+
+    syncFileValue(container: HTMLElement, encodedKey: string, value: unknown): void {
+        this.p1Pickers.syncFileDisplay(container, encodedKey, value);
+    }
+
+    buildActionContext(itemId: string): PanelActionContext {
+        return this.actionContext(itemId);
     }
 
     retryAsyncOptions(encodedKey: string): void {
@@ -1153,6 +1182,7 @@ export class SettingsPanel {
         this.codeEditor.dispose();
         this.hotkey.dispose();
         this.combobox.dispose();
+        this.p1Pickers.dispose();
         this.pendingMessages = [];
 
         const handleDestroy = (): void => {
@@ -1177,6 +1207,7 @@ export class SettingsPanel {
             this.codeEditor.dispose();
             this.hotkey.dispose();
             this.combobox.dispose();
+            this.p1Pickers.dispose();
             this.collapseUnsubscribe?.();
             this.collapseUnsubscribe = undefined;
             this.collapseModeUnsubscribe?.();
@@ -1398,6 +1429,7 @@ export class SettingsPanel {
         this.codeEditor.dispose();
         this.hotkey.dispose();
         this.combobox.dispose();
+        this.p1Pickers.dispose();
         this.collapse.clearAllCollapseAnimations();
         this.collapseUnsubscribe?.();
         this.collapseUnsubscribe = undefined;
@@ -1488,6 +1520,7 @@ export class SettingsPanel {
         this.search.invalidateIndex();
         this.actions.bindControls(panel);
         this.codeEditor.bind(panel);
+        this.p1Pickers.hydrateEntities(panel);
         if (!full) {
             return;
         }
@@ -1555,6 +1588,7 @@ export class SettingsPanel {
             this.codeEditor.dispose();
             this.hotkey.dispose();
             this.combobox.dispose();
+            this.p1Pickers.dispose();
             this.render();
             if (!this.isFlatEffective()) {
                 this.tabs.restoreLastTab();

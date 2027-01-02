@@ -108,7 +108,8 @@ const shouldIgnoreTouchTarget = (target: EventTarget | null, boundary: HTMLEleme
         target.closest(".layout-tab-bar") ||
         target.closest("[data-psp-carousel]") ||
         target.closest("[data-psp-slider-wrap]") ||
-        target.closest("[data-psp-combobox-menu]")
+        target.closest("[data-psp-combobox-menu]") ||
+        target.closest("[data-psp-file-dropzone]")
     ) {
         return true;
     }

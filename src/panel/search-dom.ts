@@ -551,10 +551,22 @@ export class PanelSearch {
             }
             if (
                 (field.kind === "text" || field.kind === "password" || field.kind === "textarea" ||
-                    field.kind === "tags" || field.kind === "hotkey" || field.kind === "combobox") &&
+                    field.kind === "tags" || field.kind === "hotkey" || field.kind === "combobox" ||
+                    field.kind === "entity" || field.kind === "icon" || field.kind === "file") &&
                 field.placeholder
             ) {
                 fields.push(this.staticField(field.placeholder));
+            }
+            if ((field.kind === "entity" || field.kind === "icon") && field.pickerTitle) {
+                fields.push(this.staticField(field.pickerTitle));
+            }
+            if (field.kind === "file") {
+                if (field.buttonLabel) {
+                    fields.push(this.staticField(field.buttonLabel));
+                }
+                if (field.dropHint) {
+                    fields.push(this.staticField(field.dropHint));
+                }
             }
             if (field.kind === "select") {
                 if (field.optionsProvider) {

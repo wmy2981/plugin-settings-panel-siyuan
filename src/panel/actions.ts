@@ -40,6 +40,7 @@ import type {PanelCollapse} from "./collapse-dom";
 import type {PanelCombobox} from "./combobox";
 import type {PanelEdits} from "./edits";
 import type {PanelHotkey} from "./hotkey";
+import type {PanelP1Pickers} from "./p1-pickers";
 import {
     escapeHtml,
     INPUT_COPIED_SVG,
@@ -133,6 +134,7 @@ export class PanelActions {
         private readonly carousel: PanelCarousel,
         private readonly hotkey: PanelHotkey,
         private readonly combobox: PanelCombobox,
+        private readonly p1Pickers: PanelP1Pickers,
     ) {
         this.clickGuard = new PendingClickGuard(host.reporter);
     }
@@ -596,6 +598,17 @@ export class PanelActions {
         const onChange = (event: Event): void => {
             const control = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
             if (!control) {
+                return;
+            }
+            const fileInputKey = control.dataset.pspFileInput;
+            if (fileInputKey && control.tagName === "INPUT") {
+                const input = control as HTMLInputElement;
+                const container = input.closest<HTMLElement>("[data-psp-file]");
+                const files = input.files ? Array.from(input.files) : [];
+                input.value = "";
+                if (container && files.length > 0) {
+                    void this.p1Pickers.handleFilesSelected(container, fileInputKey, files);
+                }
                 return;
             }
             if (control.dataset.pspKvToggle !== undefined) {
@@ -1225,6 +1238,121 @@ export class PanelActions {
                 }
                 return;
             }
+            const entityRemove = target?.closest?.("[data-psp-entity-remove]") as HTMLButtonElement | null | undefined;
+            if (entityRemove && scope.contains(entityRemove) && !entityRemove.disabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                const container = entityRemove.closest<HTMLElement>("[data-psp-entity]");
+                const encoded = container?.dataset.pspEntity;
+                const id = entityRemove.dataset.pspEntityRemove;
+                if (container && encoded && id) {
+                    this.p1Pickers.removeEntityTag(container, encoded, id);
+                }
+                return;
+            }
+            const entityClear = target?.closest?.("[data-psp-entity-clear]") as HTMLButtonElement | null | undefined;
+            if (entityClear && scope.contains(entityClear) && !entityClear.disabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                const container = entityClear.closest<HTMLElement>("[data-psp-entity]");
+                const encoded = entityClear.dataset.pspEntityClear;
+                if (container && encoded) {
+                    this.runWithScrollGuard(container, () => {
+                        this.p1Pickers.clearEntity(container, encoded);
+                    });
+                }
+                return;
+            }
+            const entityTrigger = target?.closest?.("[data-psp-entity-trigger]") as HTMLButtonElement | null | undefined;
+            if (entityTrigger && scope.contains(entityTrigger) && !entityTrigger.disabled) {
+                const container = entityTrigger.closest<HTMLElement>("[data-psp-entity]");
+                const encoded = entityTrigger.dataset.pspEntityTrigger;
+                if (container && encoded) {
+                    this.p1Pickers.openEntityPicker(container, encoded);
+                }
+                return;
+            }
+            const iconPreset = target?.closest?.("[data-psp-icon-preset]") as HTMLButtonElement | null | undefined;
+            if (iconPreset && scope.contains(iconPreset) && !iconPreset.disabled) {
+                const wrap = iconPreset.closest<HTMLElement>("[data-psp-icon-wrap]");
+                const encoded = wrap?.dataset.pspIconWrap;
+                const val = iconPreset.dataset.pspIconPreset;
+                if (wrap && encoded && val !== undefined) {
+                    this.p1Pickers.selectIconPreset(wrap, encoded, val);
+                }
+                return;
+            }
+            const iconClear = target?.closest?.("[data-psp-icon-clear]") as HTMLButtonElement | null | undefined;
+            if (iconClear && scope.contains(iconClear) && !iconClear.disabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                const wrap = iconClear.closest<HTMLElement>("[data-psp-icon-wrap]");
+                const encoded = iconClear.dataset.pspIconClear;
+                if (wrap && encoded) {
+                    this.runWithScrollGuard(wrap, () => {
+                        this.p1Pickers.clearIcon(wrap, encoded);
+                    });
+                }
+                return;
+            }
+            const iconTrigger = target?.closest?.("[data-psp-icon-trigger]") as HTMLButtonElement | null | undefined;
+            if (iconTrigger && scope.contains(iconTrigger) && !iconTrigger.disabled) {
+                const wrap = iconTrigger.closest<HTMLElement>("[data-psp-icon-wrap]");
+                const encoded = iconTrigger.dataset.pspIconTrigger;
+                if (wrap && encoded) {
+                    this.p1Pickers.openIconPicker(wrap, encoded);
+                }
+                return;
+            }
+            const fileCopy = target?.closest?.("[data-psp-file-copy]") as HTMLButtonElement | null | undefined;
+            if (fileCopy && scope.contains(fileCopy) && !fileCopy.disabled) {
+                const container = fileCopy.closest<HTMLElement>("[data-psp-file]");
+                const encoded = fileCopy.dataset.pspFileCopy;
+                const idx = Number(fileCopy.dataset.pspFileIndex ?? "0");
+                if (container && encoded) {
+                    this.p1Pickers.copyFileContent(container, encoded, Number.isFinite(idx) ? idx : 0);
+                }
+                return;
+            }
+            const fileDownload = target?.closest?.("[data-psp-file-download]") as HTMLButtonElement | null | undefined;
+            if (fileDownload && scope.contains(fileDownload) && !fileDownload.disabled) {
+                const container = fileDownload.closest<HTMLElement>("[data-psp-file]");
+                const encoded = fileDownload.dataset.pspFileDownload;
+                const idx = Number(fileDownload.dataset.pspFileIndex ?? "0");
+                if (container && encoded) {
+                    this.p1Pickers.downloadFileContent(container, encoded, Number.isFinite(idx) ? idx : 0);
+                }
+                return;
+            }
+            const fileRemove = target?.closest?.("[data-psp-file-remove]") as HTMLButtonElement | null | undefined;
+            if (fileRemove && scope.contains(fileRemove) && !fileRemove.disabled) {
+                const container = fileRemove.closest<HTMLElement>("[data-psp-file]");
+                const encoded = fileRemove.dataset.pspFileRemove;
+                const idx = Number(fileRemove.dataset.pspFileIndex ?? "0");
+                if (container && encoded && Number.isInteger(idx) && idx >= 0) {
+                    this.p1Pickers.removeFileItem(container, encoded, idx);
+                }
+                return;
+            }
+            const fileClear = target?.closest?.("[data-psp-file-clear]") as HTMLButtonElement | null | undefined;
+            if (fileClear && scope.contains(fileClear) && !fileClear.disabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                const container = fileClear.closest<HTMLElement>("[data-psp-file]");
+                const encoded = fileClear.dataset.pspFileClear;
+                if (container && encoded) {
+                    this.p1Pickers.clearFile(container, encoded);
+                }
+                return;
+            }
+            const fileTrigger = target?.closest?.("[data-psp-file-trigger]") as HTMLButtonElement | null | undefined;
+            if (fileTrigger && scope.contains(fileTrigger) && !fileTrigger.disabled) {
+                const container = fileTrigger.closest<HTMLElement>("[data-psp-file]");
+                if (container) {
+                    this.p1Pickers.triggerFilePicker(container);
+                }
+                return;
+            }
             const segmentedOption = target?.closest?.("[data-psp-segmented-option]") as
                 | HTMLButtonElement
                 | null
@@ -1381,7 +1509,7 @@ export class PanelActions {
                 collapsibleHeader &&
                 scope.contains(collapsibleHeader) &&
                 !collapsibleHeader.classList.contains(c.unavailable) &&
-                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-carousel]")
+                !target?.closest?.("a, button, input, select, textarea, label, [data-psp-code-editor], [data-psp-input-group], [data-psp-tags], [data-psp-hotkey-wrap], [data-psp-combobox], [data-psp-kv-list], [data-psp-entity], [data-psp-icon-wrap], [data-psp-file], [data-psp-segmented], [data-psp-slider-wrap], [data-psp-stepper-wrap], [data-psp-chips], [data-psp-wheel], [data-psp-date-wrap], [data-psp-color-wrap], [data-psp-carousel]")
             ) {
                 const selection = collapsibleHeader.ownerDocument.defaultView?.getSelection();
                 if (selection && !selection.isCollapsed) {
@@ -1452,6 +1580,46 @@ export class PanelActions {
             }
             executeAction();
         };
+        const onDragOver = (event: DragEvent): void => {
+            const target = event.target as HTMLElement | null;
+            const zone = target?.closest?.("[data-psp-file-dropzone]") as HTMLElement | null | undefined;
+            if (!zone || !scope.contains(zone)) {
+                return;
+            }
+            const container = zone.closest<HTMLElement>("[data-psp-file]");
+            if (!container || container.getAttribute("aria-disabled") === "true") {
+                return;
+            }
+            event.preventDefault();
+            zone.classList.add(c.fileDropzoneActive);
+        };
+        const onDragLeave = (event: DragEvent): void => {
+            const target = event.target as HTMLElement | null;
+            const zone = target?.closest?.("[data-psp-file-dropzone]") as HTMLElement | null | undefined;
+            if (!zone || !scope.contains(zone)) {
+                return;
+            }
+            const related = event.relatedTarget as Node | null;
+            if (related && zone.contains(related)) {
+                return;
+            }
+            zone.classList.remove(c.fileDropzoneActive);
+        };
+        const onDrop = (event: DragEvent): void => {
+            const target = event.target as HTMLElement | null;
+            const zone = target?.closest?.("[data-psp-file-dropzone]") as HTMLElement | null | undefined;
+            if (!zone || !scope.contains(zone)) {
+                return;
+            }
+            event.preventDefault();
+            zone.classList.remove(c.fileDropzoneActive);
+            const container = zone.closest<HTMLElement>("[data-psp-file]");
+            const encoded = zone.dataset.pspFileDropzone;
+            const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+            if (container && encoded && files.length > 0) {
+                void this.p1Pickers.handleFilesSelected(container, encoded, files);
+            }
+        };
         scope.addEventListener("pointerdown", onPointerDown);
         scope.addEventListener("mousedown", onPointerDown);
         scope.addEventListener("touchstart", onTouchStart, {passive: true});
@@ -1461,6 +1629,9 @@ export class PanelActions {
         scope.addEventListener("focusout", onFocusOut);
         scope.addEventListener("keydown", onKeyDown);
         scope.addEventListener("click", onClick);
+        scope.addEventListener("dragover", onDragOver);
+        scope.addEventListener("dragleave", onDragLeave);
+        scope.addEventListener("drop", onDrop);
         this.cleanupControls = () => {
             scope.removeEventListener("pointerdown", onPointerDown);
             scope.removeEventListener("mousedown", onPointerDown);
@@ -1471,6 +1642,9 @@ export class PanelActions {
             scope.removeEventListener("focusout", onFocusOut);
             scope.removeEventListener("keydown", onKeyDown);
             scope.removeEventListener("click", onClick);
+            scope.removeEventListener("dragover", onDragOver);
+            scope.removeEventListener("dragleave", onDragLeave);
+            scope.removeEventListener("drop", onDrop);
         };
     }
 

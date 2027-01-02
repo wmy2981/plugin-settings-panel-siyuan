@@ -3,7 +3,9 @@
  */
 import {unavailableReasons} from "../core/availability";
 import {resolveInlineField} from "../core/collapse-store";
+import {isEntityMultiple, normalizeEntityValue} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
+import {isFileMultiple, isFileObjectFormat, isFilePersisted, normalizeFileValue} from "../core/file";
 import {isMobileFrontend} from "../core/frontend";
 import {normalizeTextareaHighlight} from "../core/highlight";
 import {
@@ -11,6 +13,7 @@ import {
     isMacPlatform,
     normalizeHotkey,
 } from "../core/hotkey";
+import {normalizeIconValue} from "../core/icon";
 import {isReadonlyHost} from "../core/storage-io";
 import {
     defaultConfig,
@@ -33,6 +36,7 @@ import type {
     ComboboxOption,
     CustomFieldHandle,
     CustomFieldRenderContext,
+    EntityOption,
     ItemConfig,
     KeyValueEntry,
     NormalizedSettingsItem,
@@ -59,8 +63,11 @@ import {
     comboboxRowHtml,
     customRowHtml,
     dateRowHtml,
+    entityRowHtml,
     escapeHtml,
+    fileRowHtml,
     hotkeyRowHtml,
+    iconRowHtml,
     kvListRowHtml,
     markLastChildRow,
     noteBodyHtml,
@@ -147,6 +154,7 @@ export interface PanelRenderHost {
     actionLabel(label: string | ((context: PanelActionContext) => string), itemId: string): string;
     updateItemConfig(itemId: string, patch: ItemConfig): Promise<void>;
     bindPanel(panel: HTMLElement, full: boolean): void;
+    resolvedEntityMap?(): ReadonlyMap<string, EntityOption>;
     onAsyncOptionsHydrated?(encodedKey: string, fieldKind: "select" | "segmented" | "chips" | "wheel" | "combobox"): void;
 }
 
@@ -1274,6 +1282,110 @@ export class PanelRender {
                         secretValue: field.secretValue,
                         maxItems: field.maxItems,
                         labels: this.kvListLabelsOf(field),
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "entity": {
+                const multiple = isEntityMultiple(field);
+                const val = normalizeEntityValue(config[field.key], field).value;
+                const defaultPh = field.entityType === "notebook" ?
+                    "panel.entity.placeholderNotebook" :
+                    (field.entityType === "document" ? "panel.entity.placeholderDocument" : "panel.entity.placeholderTag");
+                return entityRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    val,
+                    {
+                        entityType: field.entityType,
+                        multiple,
+                        placeholder: field.placeholder ? this.host.t(field.placeholder) : this.host.t(defaultPh),
+                        selectLabel: this.host.t("panel.common.select"),
+                        clearLabel: this.host.t("panel.common.clear"),
+                        removeLabelTemplate: this.host.t("panel.tags.remove"),
+                        showIcon: field.showIcon,
+                        resolvedMap: this.host.resolvedEntityMap?.(),
+                        formatDisplay: field.formatDisplay,
+                        clearable: field.clearable === true,
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        layout: field.layout,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "icon": {
+                const val = normalizeIconValue(config[field.key], field).value;
+                return iconRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    val,
+                    {
+                        placeholder: field.placeholder ?
+                            this.host.t(field.placeholder) :
+                            this.host.t("panel.icon.placeholder"),
+                        clearLabel: this.host.t("panel.common.clear"),
+                        clearable: field.clearable === true,
+                        showCode: field.showCode !== false,
+                        symbolPrefix: field.symbolPrefix,
+                        presets: field.presets,
+                        showPresetsInline: field.showPresetsInline,
+                        description: field.description ? this.host.t(field.description) : "",
+                        disabled,
+                        isChild,
+                        className: field.className,
+                        richText,
+                    },
+                );
+            }
+            case "file": {
+                const multiple = isFileMultiple(field);
+                const persisted = isFilePersisted(field);
+                const objectFormat = isFileObjectFormat(field);
+                const val = persisted ? normalizeFileValue(config[field.key], field).value : undefined;
+                const dragDrop = field.dragDrop ?? (field.layout === "block" || multiple);
+                const layout = field.layout ?? (multiple || dragDrop ? "block" : "row");
+                return fileRowHtml(
+                    c,
+                    bindKey(item.id, field.key),
+                    this.host.t(field.title),
+                    val,
+                    {
+                        multiple,
+                        objectFormat,
+                        persisted,
+                        accept: field.accept,
+                        dragDrop,
+                        showPreview: field.showPreview,
+                        previewMaxLength: field.previewMaxLength,
+                        showFileSize: field.showFileSize,
+                        copyable: field.copyable === true,
+                        downloadable: field.downloadable === true,
+                        clearable: field.clearable === true,
+                        layout,
+                        labels: {
+                            choose: field.buttonLabel ?
+                                this.host.t(field.buttonLabel) :
+                                this.host.t(multiple ? "panel.file.chooseMultiple" : "panel.file.choose"),
+                            placeholder: field.placeholder ?
+                                this.host.t(field.placeholder) :
+                                this.host.t("panel.file.placeholder"),
+                            dropHint: field.dropHint ?
+                                this.host.t(field.dropHint) :
+                                this.host.t("panel.file.dropHint"),
+                            clear: this.host.t("panel.common.clear"),
+                            copy: this.host.t("panel.common.copy"),
+                            download: this.host.t("panel.common.download"),
+                            removeTemplate: this.host.t("panel.file.remove"),
+                        },
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
                         isChild,

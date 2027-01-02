@@ -1,7 +1,10 @@
 /**
  * 设置面板「改完即落盘」引擎：防抖合并写盘、在途输入保护、失败自动回滚控件、开启自动展开子项。
  */
+import {normalizeEntityValue} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
+import {isFilePersisted, normalizeFileValue} from "../core/file";
+import {normalizeIconValue} from "../core/icon";
 import {
     normalizeChipsValue,
     normalizeComboboxValue,
@@ -53,6 +56,9 @@ export interface PanelEditsHost {
     syncCarouselValue?(container: HTMLElement, value: string): void;
     syncHotkeyValue?(wrap: HTMLElement, encodedKey: string, value: string): void;
     syncComboboxValue?(container: HTMLElement, encodedKey: string, value: string | readonly string[]): void;
+    syncEntityValue?(container: HTMLElement, encodedKey: string, value: string | readonly string[]): void;
+    syncIconValue?(wrap: HTMLElement, encodedKey: string, value: string): void;
+    syncFileValue?(container: HTMLElement, encodedKey: string, value: unknown): void;
     kvListLabelsOf?(field: Extract<SettingField, {kind: "kv-list";}>): KvListLabels;
     formatSliderValue?(itemId: string, key: string, value: number): string;
     formatStepperValue?(itemId: string, key: string, value: number): string;
@@ -83,6 +89,9 @@ interface ItemControlGroup {
     hotkeys: ControlBinding<HTMLElement>[];
     comboboxes: ControlBinding<HTMLElement>[];
     kvLists: ControlBinding<HTMLElement>[];
+    entities: ControlBinding<HTMLElement>[];
+    icons: ControlBinding<HTMLElement>[];
+    files: ControlBinding<HTMLElement>[];
     inputs: ControlBinding<HTMLInputElement | HTMLTextAreaElement>[];
 }
 
@@ -1021,6 +1030,9 @@ export class PanelEdits {
                     hotkeys: [],
                     comboboxes: [],
                     kvLists: [],
+                    entities: [],
+                    icons: [],
+                    files: [],
                     inputs: [],
                 };
                 map.set(itemId, group);
@@ -1167,6 +1179,36 @@ export class PanelEdits {
                 groupOf(id).kvLists.push({element: kvEl, encoded, key});
             }
         });
+        root.querySelectorAll<HTMLElement>("[data-psp-entity]").forEach((entityEl) => {
+            const encoded = entityEl.dataset.pspEntity;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).entities.push({element: entityEl, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-icon-wrap]").forEach((iconEl) => {
+            const encoded = iconEl.dataset.pspIconWrap;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).icons.push({element: iconEl, encoded, key});
+            }
+        });
+        root.querySelectorAll<HTMLElement>("[data-psp-file]").forEach((fileEl) => {
+            const encoded = fileEl.dataset.pspFile;
+            if (!encoded) {
+                return;
+            }
+            const [id, key] = parseBindKey(encoded);
+            if (key) {
+                groupOf(id).files.push({element: fileEl, encoded, key});
+            }
+        });
         root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
             "[data-psp-number], [data-psp-text], [data-psp-textarea]",
         ).forEach((input) => {
@@ -1302,6 +1344,45 @@ export class PanelEdits {
                         normalizeKeyValueList(Array.isArray(rawVal) ? rawVal : field.default, field) :
                         [];
                     this.syncKvListDisplay(element, encoded, entries);
+                }
+            }
+            for (const {element, encoded, key} of group.entities) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "entity";}> =>
+                            entry.kind === "entity" && entry.key === key,
+                    );
+                    const val = field ?
+                        normalizeEntityValue(config[key], field).value :
+                        (Array.isArray(config[key]) ? (config[key] as string[]) : String(config[key] ?? ""));
+                    this.host.syncEntityValue?.(element, encoded, val);
+                }
+            }
+            for (const {element, encoded, key} of group.icons) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "icon";}> =>
+                            entry.kind === "icon" && entry.key === key,
+                    );
+                    const val = field ?
+                        normalizeIconValue(config[key], field).value :
+                        String(config[key] ?? "");
+                    this.host.syncIconValue?.(element, encoded, val);
+                }
+            }
+            for (const {element, encoded, key} of group.files) {
+                if (!this.dirtyControls.has(encoded)) {
+                    const item = this.lookupItem(itemId);
+                    const field = item?.settings.find(
+                        (entry): entry is Extract<SettingField, {kind: "file";}> =>
+                            entry.kind === "file" && entry.key === key,
+                    );
+                    if (field && isFilePersisted(field)) {
+                        const val = normalizeFileValue(config[key], field).value;
+                        this.host.syncFileValue?.(element, encoded, val);
+                    }
                 }
             }
             for (const {element, encoded, key} of group.inputs) {
