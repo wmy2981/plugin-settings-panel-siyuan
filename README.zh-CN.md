@@ -7,7 +7,14 @@
 ## 核心特性
 
 - **思源原生 UI 体系与移动端原生抽屉**：基于思源 `--b3-*` 主题变量与原生控件类构建，所有输入类控件统一采用原生 `.b3-text-field` 边框样式，内嵌式清空叉号均默认关闭并支持通过 `clearable` 按需开启。桌面端适配原生弹窗与 Electron 独立设置窗口（`openInWindow`），移动端主面板与所有内置窗口均优先调用思源官方原生底部抽屉 API（`openMobileSheetDialog` 等），旧版不支持时自动回退至 `Dialog` / `Setting`。
-- **灵活数据模型与 24 种高度可配置控件**：同时支持**分组型条目**（主行标题 + 可选内联 `switch`/`select`/`segmented`/`slider`/`stepper` + 缩进子行、树形引导线与折叠）与**独立顶层行**（直出单行控件）。全部控件均支持单字段 `disabled`、`richText` 及细粒度特性/参数开关：`switch`、`text`（`inputType`、`secret`、`revealable`、`copyable`、`clearable`、`monospace`、`maxLength`、`autocomplete`、`spellcheck`、`trim`、`validate`）、`password`（`revealable`、`copyable`、`clearable` 默认 `false`、`monospace`、`maxLength`、`trim`、`validate`）、`textarea`（`rows`、`resize`、`maxLength`、`spellcheck`、`copyable`、`clearable`、`monospace`、`validate` 与零依赖 `highlight` 代码语法高亮）、`number`（`min`/`max`/`step`、`unit`、`placeholder`、`clearable`、`monospace`、`validate`）、`slider`（`min`/`max`/`step`、`unit`、`formatValue`、`showValue`、`showTooltip`、`appearance`: `"smooth"` / `"native"`）、`stepper`（`min`/`max`/`step`、`unit`、`editable`、`repeatOnHold`、`pageStep`、`formatValue`）、`select`（静态与同步/异步 `optionsProvider`、`loadingText`/`errorText`、`group` 原生 `<optgroup>`）、`segmented`（`layout`、`animated`、图标、同步/异步 `optionsProvider`）、`chips`（`min`/`max`、`layout`、`showCheckIcon`、同步/异步 `optionsProvider`、`retryable`）、`wheel`（`visibleItems`、`itemHeight`、`layout`、同步/异步 `optionsProvider`、`retryable`）、`tags`（`placeholder`、`separators`、`trim`、`allowDuplicates`、`maxItems`、`clearable`、`showAddButton`、`addOnBlur`、`backspaceToRemove`、`pasteSplit`、`validate`、`layout`）、`hotkey`（`placeholder`、`recordingPlaceholder`、`allowSingleKey`、`clearable` 默认 `false`、`allowReset`、`validate`，兼容独立设置窗口并避让全局搜索快捷键）、`combobox`（展开时传送挂载至 `ownerDocument.body` 避免被滚动/裁切容器截断；支持 `optionsProvider`、`multiple`、`allowCustom`、`clearable` 默认 `false`、`searchable`、`searchPlaceholder`、`searchClearable`、`closeOnSelect`、`maxMenuHeight`、`emptyText`、`maxItems`、`layout`）、`kv-list`（就地 DOM 差量更新完整保留思源原生 `.b3-switch` 过渡动画，复用跨窗口抽屉/弹窗增删改，支持 `enableToggle`、`sortable`、`secretValue`、`addable`/`editable`/`deletable`、`confirmDelete`、`emptyText`、`modalTitleAdd`/`modalTitleEdit`、`maxItems`、`validate`）、`entity`（基于思源内核 HTTP API 的 `notebook` / `document` / `tag` 选择器，支持层级文档树展开、防抖全文检索、自动标题回显、单/多选 `minItems`/`maxItems`、`includeClosed`、`notebookIds`/`excludeNotebooks`、`browseMode`、`maxDepth`/`maxListCount`/`searchLimit`、`allowManualInput`、自定义 `loader`/`filter`/`resolveLabel`/`formatDisplay`、`clearable` 与 `validate`）、`icon`（自动扫描 `ownerDocument` 中 `<symbol id="icon...">` 并支持独立窗口回退 + 分组 Unicode Emoji，支持 `mode`、`defaultTab`、`symbolPrefix`、`symbols`/`excludeSymbols`、自定义 `emojis`、行内 `presets`、`allowCustom`、`confirmOnSelect`、`columns`/`previewSize`/`maxGridHeight`、`showCode`/`showLabelInGrid`、`clearable` 与 `validate`）、`file`（纯浏览器 `<input type="file">` 与拖拽读取/导入控件，支持 `readAs`: `"text"`/`"dataURL"`/`"base64"`/`"json"`/`"none"`、`valueFormat`: `"content"`/`"object"`、`persist: false` 动作模式、`accept`、`multiple`、`maxSizeBytes`/`maxTotalSizeBytes`/`maxFiles`、`encoding`、`showPreview`/`previewMaxLength`、`copyable`/`downloadable`/`clearable`、异步 `validate` 与 `onSelect`）、`date`（`mode`、`min`/`max`/`step`、`required`、`clearable` 默认 `false`、`showIcon`、`pickerTitle`、`locale`、`placeholder`、`formatValue`，优先调用 `openDatePicker` 并兼容旧版降级）、`color`（`clearable` 默认 `false`、`showCode`、`fallbackColor`、`presets`、`pickerTitle`、`placeholder`、`onPreview`/`onPreviewEnd`，优先调用 `openColorPicker` 并兼容旧版降级）、`carousel`（展示/选择双模式、`loop`、`showArrows`、`showIndicators`、`swipeable`、`autoplay`/`autoplayMs`、`onSlideChange`）、`button`（`appearance`、`tone`、`icon`/`iconSvg`、动态文案、内置 `confirm` 二次确认与防重点击）、`note`（安全展示型富文本、`format`、`actions`、`actionsLayout`）与 `custom`（`normalize`、`layout`、`searchText`、`render`/`update`/`destroy`）。
+- **灵活数据模型与 24 种原生风格控件**：同时支持**分组型条目**（主行标题 + 可选内联 `switch`/`select`/`segmented`/`slider`/`stepper` + 缩进子行、树形引导线与折叠）与**独立顶层行**（直出单行控件）；所有控件均支持单字段 `disabled`、`richText` 及细粒度参数配置（完整选项见 [接入指南](./docs/integration-guide.zh-CN.md)）：
+  - **开关与文本输入**：`switch`、`text`（支持 `secret`/`copyable`/`clearable`/`monospace`/`trim` 与行内 `validate`）、`password`（可显隐、复制与校验）、`textarea`（多行输入与零依赖 `highlight` 代码语法高亮）
+  - **数值与滑块**：`number`（范围/步进、单位与校验）、`slider`（`"smooth"` 丝滑与 `"native"` 原生双外观、数值格式化与悬浮提示）、`stepper`（可编辑、长按连发与大步进）
+  - **选择与标签**：`select`（同步/异步 `optionsProvider` 与 `<optgroup>` 分组）、`segmented`、`chips`、`wheel`、`tags`（自由标签、粘贴批量拆分、去重与校验）、`combobox`（菜单挂载至 `ownerDocument.body` 防裁切，支持搜索、多选、自由输入与异步选项）
+  - **快捷键与键值对**：`hotkey`（跨平台录制，兼容独立窗口并避让全局搜索快捷键）、`kv-list`（就地差量更新保留原生开关动画，支持跨窗口弹窗增删改、排序与密钥脱敏）
+  - **思源实体、图标与文件**：`entity`（基于内核 API 的笔记本、树形/检索文档与工作空间标签选择器）、`icon`（扫描 `ownerDocument` 思源内置 SVG 图标与分组 Unicode Emoji，支持预设与自定义）、`file`（纯浏览器本地文件读取与拖拽导入，支持多格式读取、预览、复制与下载）
+  - **日期、颜色与轮播**：`date`（日期/时间选择，优先调用原生 `openDatePicker` 并兼容降级）、`color`（预设色板、取色实时预览，优先调用原生 `openColorPicker`）、`carousel`（展示与选择双模式，支持循环、滑动与自动轮播）
+  - **交互与扩展**：`button`（样式/语气、图标、内置 `confirm` 二次确认与防重点击）、`note`（安全展示型富文本与动作按钮）、`custom`（完整 `normalize`/`render`/`update`/`destroy` 自定义生命周期）
 - **双内置存储 + 自定义适配**：内置 `SingleFileConfigStore`（单文件存储）与 `MultiFileConfigStore`（按条目分文件存储），均默认开启写后读回校验（可关闭）、失败自动回滚、导入/导出/清空，并开放 `SettingsStoreAdapter` 供任意自定义持久化接入。
 - **开发者侧全量可配置与热更新**：无全局单例，全部面板自身功能均支持初始化配置与运行时热更新（`setLayout`、`setWindowMode`、`setSearchEnabled`、`setCollapseMode`、`setMobileNewTabBar`、`setDisableTextSelection`、`setShowUnavailable`、`refresh`、`updateConfig` 等）：
   - 多页签 / 扁平化 / 无分类单页布局（含 `hideSingleTab`）
@@ -28,93 +35,7 @@ pnpm add @wmy2981/plugin-settings-panel-siyuan
 
 Peer 依赖：`siyuan >= 1.3.1`。
 
-## 快速开始
-
-```ts
-import {Plugin} from "siyuan";
-import {
-    createPanelSettingsItems,
-    defineFieldItem,
-    defineGroupItem,
-    registerSettingsWindowBridge,
-    SettingsPanel,
-    SingleFileConfigStore,
-    unregisterSettingsWindowBridge,
-    type PanelCategory,
-    type SettingsItemInput,
-} from "@wmy2981/plugin-settings-panel-siyuan";
-
-const categories: PanelCategory[] = [
-    {id: "general", label: "常规", icon: "iconSettings"},
-    {id: "panel", label: "插件自身", icon: "iconPlugin"},
-];
-
-export default class MyPlugin extends Plugin {
-    private store!: SingleFileConfigStore;
-    private panel!: SettingsPanel;
-    private unbindBuiltin?: () => void;
-
-    async onload(): Promise<void> {
-        registerSettingsWindowBridge();
-
-        // 可选：把面板自身功能按需暴露给终端用户
-        const builtin = createPanelSettingsItems({
-            category: "panel",
-            include: ["search", "collapse", "layout", "windowMode", "mobileNewTabBar", "showUnavailable", "disableTextSelection"],
-        });
-
-        const items: SettingsItemInput[] = [
-            defineGroupItem({
-                id: "blur",
-                category: "general",
-                title: "Modal 遮罩模糊",
-                description: "给弹窗遮罩添加高斯模糊",
-                settings: [
-                    {kind: "switch", key: "enabled", title: "启用", default: false},
-                    {kind: "number", key: "radius", title: "模糊半径", default: 8, min: 0, max: 40, unit: "px"},
-                ],
-            }),
-            defineFieldItem({
-                id: "endpoint",
-                category: "general",
-                field: {
-                    kind: "text",
-                    key: "url",
-                    title: "服务地址",
-                    default: "https://example.com",
-                },
-            }),
-            ...builtin.items,
-        ];
-
-        this.store = new SingleFileConfigStore(this, {storageName: "settings"});
-        await this.store.load(items);
-
-        this.panel = new SettingsPanel({
-            plugin: this,
-            store: this.store,
-            categories,
-            items,
-            layout: "tabs",
-            search: {enabled: true},
-            collapse: {mode: "collapsed"},
-            rememberTab: true,
-        });
-        this.unbindBuiltin = builtin.bind(this.panel, this.store);
-    }
-
-    openSetting(): void {
-        this.panel.open();
-    }
-
-    onunload(): void {
-        unregisterSettingsWindowBridge();
-        this.unbindBuiltin?.();
-        this.panel?.dispose();
-        this.store?.dispose();
-    }
-}
-```
+快速上手、完整接入示例与开发说明请参阅 [文档导航](./docs/README.zh-CN.md)（[思源插件接入全流程指南](./docs/integration-guide.zh-CN.md) / [开发全流程指南](./docs/development.zh-CN.md)）。
 
 ## 配套工具导出
 
