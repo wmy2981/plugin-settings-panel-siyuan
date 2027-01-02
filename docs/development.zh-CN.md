@@ -60,8 +60,9 @@ plugin-settings-panel-siyuan/
 │   ├── index.ts                  # 唯一公开导出入口（树摇友好）
 │   ├── types.ts                  # 全部公开类型与条目归一化函数
 │   ├── i18n/
-│   │   ├── locales.ts            # 内置 23 语种面板与预设项词典
-│   │   └── index.ts              # 语言码映射（兼容 zh_CN/zh_CHT）与 TextResolver
+│   │   ├── codes.ts              # 23 种内置语言码清单与类型
+│   │   ├── locales/              # 按需拆分的单语言词典（`<code>.ts`）与 `index.ts` 汇总入口
+│   │   └── index.ts              # 语言码映射（兼容 zh_CN/zh_CHT）与 TextResolver（主入口仅内置 en 兜底）
 │   ├── core/                     # 无 DOM 或轻量宿主适配的通用机制层
 │   │   ├── availability.ts       # 可用性判定（enabled/frontends/version/custom）
 │   │   ├── click.ts              # 实例级 PendingClickGuard（多分类按钮防重）
@@ -167,7 +168,7 @@ plugin-settings-panel-siyuan/
 
 ### 5.3 新增或修改内置文案
 
-1. 所有内置键集中在 `src/i18n/locales.ts` 的 23 个语言对象中；新增键必须同时补齐全部 23 种语言（至少保证 `en` 与 `zh-CN` / `zh-TW` 准确无误，其余语种同步补齐，禁止缺失键导致多语退化）。
+1. 所有内置键集中在 `src/i18n/locales/<code>.ts` 的 23 个语言文件中；新增键必须同时补齐全部 23 种语言（至少保证 `en` 与 `zh-CN` / `zh-TW` 准确无误，其余语种同步补齐，禁止缺失键导致多语退化）。
 2. 在 `tests/core-utils.test.ts` 校验语言数与解析结果。
 
 ### 5.4 修改样式规则

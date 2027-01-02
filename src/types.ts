@@ -12,6 +12,7 @@ import type {
     MobileSheetDialogOptions,
     MobileSheetOptions,
 } from "./core/window-bridge";
+import type {BuiltinLocaleCode} from "./i18n/codes";
 
 /** 设置项适用的前端标识。 */
 export type PanelFrontend = "desktop" | "mobile" | "electron-desktop";
@@ -2077,6 +2078,8 @@ export interface PanelEditingOptions {
 export interface PanelI18nOptions {
     /** 强制指定内置文案语言（默认自动读取 `window.siyuan.config.lang`）。 */
     locale?: string;
+    /** 按需注入的内置语言词典（如 `{ "zh-CN": zhCN }`）。主入口默认仅内置英文 `en`。 */
+    locales?: Partial<Record<BuiltinLocaleCode, Readonly<Record<string, string>>>>;
     /** 自定义文案解析器（优先于 `plugin.i18n` 与内置词典）。 */
     resolver?: (key: string) => string | undefined;
     /** 局部覆写内置面板文案。 */

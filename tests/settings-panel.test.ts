@@ -16,6 +16,7 @@ import {
     type PanelCategory,
     type SettingsItemInput,
 } from "../src/index";
+import zhCN from "../src/i18n/locales/zh-CN";
 import {
     createMemoryPlugin,
     mockState,
@@ -664,6 +665,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
             categories: baseCategories,
             items,
             rememberTab: {enabled: true, storageName: "my-tab-state"},
+            i18n: {locales: {"zh-CN": zhCN}},
         });
         panel.open();
         panel.activateTab("editor");

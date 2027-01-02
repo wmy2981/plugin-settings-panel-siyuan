@@ -603,7 +603,7 @@ defineGroupItem({
 | `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | Persist and restore the last active category tab |
 | `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | Input debounce delay and readonly/publish mode protection |
 | `preheatLayer` | `true` | Preheat GPU layer before dialog entry to prevent mobile flicker |
-| `i18n` | Auto-matched from `window.siyuan.config.lang` | `{ locale, resolver, messages }` locale override, custom resolver, and partial message overrides |
+| `i18n` | Auto-matched from `window.siyuan.config.lang` (fallback `en`) | `{ locale, locales, resolver, messages }` locale override, on-demand locale dictionaries, custom resolver, and partial message overrides |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | Class prefix, multi-plugin scope ID, auto CSS injection, `--psp-*` CSS variable overrides, extra CSS, and custom root/dialog classes |
 | `richText` | `true` | Enable safe display rich-text rendering for `description`s and `note` blocks (unless a `note` sets `format: "plain"`) |
 | `disableTextSelection` | `false` | Disable accidental text selection inside the panel (inputs, textareas, and editable fields stay selectable) |
@@ -653,12 +653,25 @@ const panel = new SettingsPanel({plugin: this, store, categories, items: allItem
 const unbind = builtin.bind(panel, store); // Syncs initial values and hot-updates the panel on change
 ```
 
-> All built-in preset copy is bundled in the 23 built-in locales with zero extra translation work; pass `i18n.messages` to override individual strings if needed.
+> All built-in preset copy is covered across the 23 on-demand locale subpaths (main entry bundles `en` only); pass the needed locales via `i18n.locales` and use `i18n.messages` to override individual strings if needed.
 
 ## 7. Internationalization & Cross-Language Search
 
-1. **Resolution priority**: `i18n.messages` overrides -> `i18n.resolver(key)` -> `plugin.i18n[key]` -> built-in 23-locale dictionary -> raw string fallback. Developers can freely mix plain text and i18n keys.
-2. **Cross-language search**: Pass static locale dictionaries (e.g., `en.json`, `zh-CN.json`) via `search.locales` so users can search English keywords while viewing the Chinese UI (and vice versa):
+1. **Resolution priority**: `i18n.messages` overrides -> `i18n.resolver(key)` -> `plugin.i18n[key]` -> on-demand `i18n.locales[locale][key]` -> built-in `en` fallback -> raw string fallback. Developers can freely mix plain text and i18n keys.
+2. **On-demand built-in locales**: The main entry bundles only `en` to keep plugin bundles small. Import other locales on demand from `@wmy2981/plugin-settings-panel-siyuan/locales/<code>` and pass them via `i18n.locales` (or import all 23 as `BUILTIN_LOCALES` from `@wmy2981/plugin-settings-panel-siyuan/locales`):
+   ```ts
+   import zhCN from "@wmy2981/plugin-settings-panel-siyuan/locales/zh-CN";
+
+   new SettingsPanel({
+       plugin: this,
+       store,
+       items,
+       i18n: {
+           locales: {"zh-CN": zhCN},
+       },
+   });
+   ```
+3. **Cross-language search**: Pass static locale dictionaries (e.g., `en.json`, `zh-CN.json`) via `search.locales` so users can search English keywords while viewing the Chinese UI (and vice versa):
    ```ts
    import enLocale from "./i18n/en.json";
    import zhCNLocale from "./i18n/zh-CN.json";

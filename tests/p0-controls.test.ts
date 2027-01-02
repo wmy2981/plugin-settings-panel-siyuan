@@ -4,8 +4,8 @@ import {
     it,
     vi,
 } from "vitest";
+import {BUILTIN_LOCALES} from "../src/i18n/locales/index";
 import {
-    BUILTIN_LOCALES,
     confirmInDocument,
     defineFieldItem,
     defineGroupItem,
@@ -1131,6 +1131,7 @@ describe("Issue #2 P0 panel controls", () => {
             store,
             items,
             search: {enabled: true, placeholder: "Find setting..."},
+            i18n: {locales: {"zh-CN": BUILTIN_LOCALES["zh-CN"]}},
         });
         panel.open();
 

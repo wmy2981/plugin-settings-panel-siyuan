@@ -36,7 +36,7 @@ flowchart TD
     Panel --> Availability["core/availability.ts"]
     Availability --> Frontend["core/frontend.ts"]
     Availability --> Version["core/version.ts"]
-    Panel --> I18n["i18n/index.ts（23 语种词典）"]
+    Panel --> I18n["i18n/index.ts（en 兜底 + 按需语言包）"]
     Stores --> StorageIO["core/storage-io.ts"]
     CollapseStore --> StorageIO
     Tabs --> StorageIO
@@ -131,7 +131,7 @@ flowchart LR
 
 ### 5.1 全局搜索
 
-- **就地过滤不重建 DOM**：搜索仅切换行与页签的 `fn__none` 类并按 `TextResolver.variantsOf()` 构造当前语种 + `plugin.i18n` + 内置 `en`/`zh-CN`/`zh-TW` + 开发者 `search.locales` 的同字段多语匹配域。
+- **就地过滤不重建 DOM**：搜索仅切换行与页签的 `fn__none` 类并按 `TextResolver.variantsOf()` 构造当前语种 + `plugin.i18n` + 内置 `en` + 按需注入的 `i18n.locales` + 开发者 `search.locales` 的同字段多语匹配域。
 - **防 XSS 高亮与热键避让**：通过 `TreeWalker` 遍历可见文本节点（跳过 `<select>`、`<textarea>` 与代码高亮叠层 `[data-psp-code-backdrop]`），按 `highlightSegments()` 切分并以 `createTextNode` + `<mark>` 替换，清空时还原并 `normalize()`。当 `hotkey` 控件处于录制态时，全局搜索快捷键（`Ctrl/Cmd+F`、`/`、`Esc`）自动放行避免冲突；当 `combobox` 下拉展开时，按 `Esc` 优先收起菜单而不清空搜索。
 - **滚动与导航恢复**：进入搜索时记录桌面各页与移动端滚动容器位置，锁定移动端页签栏实测高度到 `--psp-tabbar-height` 实现平滑收起；退出搜索后恢复导航、激活页签、不可用显隐、持久化折叠态与原始滚动位置。
 

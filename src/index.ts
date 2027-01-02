@@ -218,7 +218,8 @@ export {
     type PanelClasses,
 } from "./panel/classes";
 export {
-    BUILTIN_LOCALES,
+    BUILTIN_LOCALE_CODES,
+    EN_MESSAGES,
     getBuiltinMessages,
     resolveBuiltinLocale,
     TextResolver,

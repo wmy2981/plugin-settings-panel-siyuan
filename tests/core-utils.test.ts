@@ -6,8 +6,9 @@ import {
     vi,
 } from "vitest";
 import {createPanelLogger} from "../src/core/logger";
+import {BUILTIN_LOCALES} from "../src/i18n/locales/index";
+import zhCN from "../src/i18n/locales/zh-CN";
 import {
-    BUILTIN_LOCALES,
     compareVersion,
     confirmInDocument,
     currentFrontends,
@@ -171,14 +172,24 @@ describe("i18n and 23 built-in locales", () => {
         expect(resolveBuiltinLocale("xx-UNKNOWN")).toBe("en");
 
         const {plugin} = createMemoryPlugin({i18n: {"my.key": "Plugin Text"}});
-        const resolver = new TextResolver(plugin as never, {
+        const enOnlyResolver = new TextResolver(plugin as never, {
             locale: "zh-CN",
             messages: {"panel.search.placeholder": "自定义搜索..."},
         });
-        expect(resolver.t("panel.search.placeholder")).toBe("自定义搜索...");
-        expect(resolver.t("panel.search.empty")).toBe("无结果");
-        expect(resolver.t("my.key")).toBe("Plugin Text");
-        expect(resolver.t("纯文本标题")).toBe("纯文本标题");
+        expect(enOnlyResolver.t("panel.search.placeholder")).toBe("自定义搜索...");
+        expect(enOnlyResolver.t("panel.search.empty")).toBe("No results");
+        expect(enOnlyResolver.t("my.key")).toBe("Plugin Text");
+        expect(enOnlyResolver.t("纯文本标题")).toBe("纯文本标题");
+
+        const zhResolver = new TextResolver(plugin as never, {
+            locale: "zh-CN",
+            locales: {"zh-CN": zhCN},
+            messages: {"panel.search.placeholder": "自定义搜索..."},
+        });
+        expect(zhResolver.t("panel.search.placeholder")).toBe("自定义搜索...");
+        expect(zhResolver.t("panel.search.empty")).toBe("无结果");
+        expect(zhResolver.variantsOf("panel.search.empty")).toContain("No results");
+        expect(zhResolver.variantsOf("panel.search.empty")).toContain("无结果");
     });
 });
 

@@ -3,9 +3,9 @@
  */
 import type {Plugin as SiYuanPlugin} from "siyuan";
 import {describe, expect, it, vi} from "vitest";
+import {BUILTIN_LOCALES} from "../src/i18n/locales/index";
 import {
     BUILTIN_EMOJIS,
-    BUILTIN_LOCALES,
     classifySiYuanIcon,
     decodeSiYuanIcon,
     defineFieldItem,

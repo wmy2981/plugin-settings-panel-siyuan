@@ -603,7 +603,7 @@ defineGroupItem({
 | `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | 是否记住上次关闭时的页签 |
 | `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | 输入防抖时长与只读/发布模式保护 |
 | `preheatLayer` | `true` | 弹窗入场前预热 GPU 图层，避免移动端拆层闪烁 |
-| `i18n` | 自动匹配 `window.siyuan.config.lang` | `{ locale, resolver, messages }` 语种覆盖、自定义解析器与局部文案覆写 |
+| `i18n` | 自动匹配 `window.siyuan.config.lang`（兜底 `en`） | `{ locale, locales, resolver, messages }` 语种覆盖、按需语言词典、自定义解析器与局部文案覆写 |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式、`--psp-*` CSS 变量覆写、自定义 CSS 与额外面板/弹窗类名 |
 | `richText` | `true` | 是否默认启用展示型富文本渲染（对 `description` 与未显式指定 `format` 的 `note` 生效） |
 | `disableTextSelection` | `false` | 是否禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中） |
@@ -653,12 +653,25 @@ const panel = new SettingsPanel({plugin: this, store, categories, items: allItem
 const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修改，自动热更新面板
 ```
 
-> 所有内置预设项的文案均已包含在随包的 23 种语言词典中，无需手动翻译；如需调整个别词条，传入 `i18n.messages` 局部覆写即可。
+> 所有内置预设项的文案均已覆盖 23 种按需语言包（主入口默认仅内置 `en`），按需传入 `i18n.locales` 即可；如需调整个别词条，传入 `i18n.messages` 局部覆写。
 
 ## 7. 国际化与跨语言搜索
 
-1. **文案解析顺序**：`i18n.messages` 局部覆写 → `i18n.resolver(key)` → `plugin.i18n[key]` → 内置 23 语种词典 → 原字符串。因此开发者既可以直接写中文/英文纯文本，也可以写 i18n key。
-2. **跨语言联合搜索**：如果插件带有多份静态语言包（如 `en.json`、`zh-CN.json`），将其传入 `search.locales` 后，用户在中文界面输入英文关键词（或反之）同样可以命中：
+1. **文案解析顺序**：`i18n.messages` 局部覆写 → `i18n.resolver(key)` → `plugin.i18n[key]` → 按需注入的 `i18n.locales[locale][key]` → 默认内置 `en` 兜底 → 原字符串。因此开发者既可以直接写中文/英文纯文本，也可以写 i18n key。
+2. **按需引入内置语言包**：主入口默认仅内置英文（`en`）以减小插件打包体积。需要其他语种时从 `@wmy2981/plugin-settings-panel-siyuan/locales/<code>` 按需导入并传入 `i18n.locales`（也可从 `@wmy2981/plugin-settings-panel-siyuan/locales` 一次导入全量 `BUILTIN_LOCALES`）：
+   ```ts
+   import zhCN from "@wmy2981/plugin-settings-panel-siyuan/locales/zh-CN";
+
+   new SettingsPanel({
+       plugin: this,
+       store,
+       items,
+       i18n: {
+           locales: {"zh-CN": zhCN},
+       },
+   });
+   ```
+3. **跨语言联合搜索**：如果插件带有多份静态语言包（如 `en.json`、`zh-CN.json`），将其传入 `search.locales` 后，用户在中文界面输入英文关键词（或反之）同样可以命中：
    ```ts
    import enLocale from "./i18n/en.json";
    import zhCNLocale from "./i18n/zh-CN.json";

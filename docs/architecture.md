@@ -36,7 +36,7 @@ flowchart TD
     Panel --> Availability["core/availability.ts"]
     Availability --> Frontend["core/frontend.ts"]
     Availability --> Version["core/version.ts"]
-    Panel --> I18n["i18n/index.ts (23-Locale Dictionary)"]
+    Panel --> I18n["i18n/index.ts (en Fallback + On-Demand Locales)"]
     Stores --> StorageIO["core/storage-io.ts"]
     CollapseStore --> StorageIO
     Tabs --> StorageIO
@@ -131,7 +131,7 @@ Key Edge Protections:
 
 ### 5.1 Global Search
 
-- **In-Place Filtering Without DOM Rebuilds**: Search only toggles `fn__none` on rows and panes, matching against per-field multi-locale variants built by `TextResolver.variantsOf()` (current locale + `plugin.i18n` + built-in `en`/`zh-CN`/`zh-TW` + developer `search.locales`).
+- **In-Place Filtering Without DOM Rebuilds**: Search only toggles `fn__none` on rows and panes, matching against per-field multi-locale variants built by `TextResolver.variantsOf()` (current locale + `plugin.i18n` + built-in `en` + on-demand `i18n.locales` + developer `search.locales`).
 - **XSS-Safe Highlighting & Shortcut Isolation**: Walks visible text nodes via `TreeWalker` (skipping `<select>`, `<textarea>`, and code-editor `[data-psp-code-backdrop]` nodes), splits matches with `highlightSegments()`, and inserts `createTextNode` + `<mark>` nodes; clearing restores original text and calls `normalize()`. When a `hotkey` field is recording, global search shortcuts (`Ctrl/Cmd+F`, `/`, `Esc`) automatically yield so recorded keys never conflict with search; pressing `Esc` while a `combobox` dropdown is open closes the menu without clearing search.
 - **Scroll & Navigation Restoration**: Snapshots desktop pane scroll positions and mobile container scroll position upon entering search, locks the measured mobile tab bar height into `--psp-tabbar-height` for smooth collapse, and restores navigation, active tab, unavailable visibility, persisted collapse state, and scroll positions upon exit.
 

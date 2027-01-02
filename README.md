@@ -24,7 +24,7 @@ A reusable, SiYuan native-style settings panel engine and pluggable storage laye
   - Unavailable item gray-out (`enabled`, `frontends`, `minAppVersion`, `maxAppVersion`, custom `unavailableReason`), lazy read-only display of stored disk config, and dedicated search group
   - Instant save with configurable debounce, in-flight input protection, write-failure rollback, and readonly/publish mode guard
   - Optional `createPanelSettingsItems()` factory to expose any subset of panel-self controls to end users
-- **23 Built-in Locales**: Bundles 23 languages for all built-in panel texts, supports plain text or i18n keys seamlessly, and allows partial message overrides.
+- **On-Demand 23 Locales**: The main entry bundles only `en` as fallback; import any of the 23 locales on demand via `@wmy2981/plugin-settings-panel-siyuan/locales/<code>` and pass them to `i18n.locales` (or import all via `/locales`). Supports plain text or i18n keys seamlessly, and allows partial message overrides.
 - **Multi-Plugin CSS Isolation & Deep Customization**: Automatically injects scoped `<style>` into `dialog.element.ownerDocument` (works in Electron independent settings windows and hot plugin reloads) isolated per plugin name, with `--psp-*` CSS design tokens (`style.vars`), `classPrefix`, `customCss`, per-panel/category/item/field `className` hooks, and lifecycle callbacks (`onOpen`, `onRender`, `onTabChange`, `onClose`).
 
 ## Installation

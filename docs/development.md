@@ -60,8 +60,9 @@ plugin-settings-panel-siyuan/
 │   ├── index.ts                  # Single public entry point (tree-shakeable)
 │   ├── types.ts                  # Public types and item normalization helpers
 │   ├── i18n/
-│   │   ├── locales.ts            # Built-in 23-locale panel and preset-item dictionaries
-│   │   └── index.ts              # Locale code resolution (incl. zh_CN/zh_CHT) and TextResolver
+│   │   ├── codes.ts              # 23 built-in locale code list and type
+│   │   ├── locales/              # On-demand per-locale dictionaries (`<code>.ts`) + `index.ts` aggregator
+│   │   └── index.ts              # Locale code resolution (incl. zh_CN/zh_CHT) and TextResolver (bundles `en` fallback only)
 │   ├── core/                     # DOM-free or lightweight host-adapter primitives
 │   │   ├── availability.ts       # Availability checks (enabled/frontends/version/custom)
 │   │   ├── click.ts              # Instance-scoped PendingClickGuard (multi-category dedupe)
@@ -167,7 +168,7 @@ plugin-settings-panel-siyuan/
 
 ### 5.3 Adding or Updating Built-in Copy
 
-1. All built-in keys live across the 23 locale objects in `src/i18n/locales.ts`. Every new key must be added to all 23 locales (ensuring `en`, `zh-CN`, and `zh-TW` are accurate and all remaining locales stay complete with no missing keys).
+1. All built-in keys live across the 23 locale files in `src/i18n/locales/<code>.ts`. Every new key must be added to all 23 locales (ensuring `en`, `zh-CN`, and `zh-TW` are accurate and all remaining locales stay complete with no missing keys).
 2. Verify locale count and resolution behavior in `tests/core-utils.test.ts`.
 
 ### 5.4 Updating Styles
