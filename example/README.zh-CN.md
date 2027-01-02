@@ -4,7 +4,7 @@
 
 ## 参考演示内容
 
-- **完整 16 种原生风格控件**：`switch`、`text`、`textarea`、`number`、`slider`（对照演示默认 `"smooth"` 丝滑版与 `"native"` 思源原生版）、`stepper`、`select`（动态 `optionsProvider`）、`segmented`、`chips`、`wheel`、`date`（日期与时间）、`color`（预设色板与取色实时预览）、`carousel`（选择持久化型 + 自动轮播展示型）、`button`、`note`（富文本、Callout 与动作按钮）及 `custom`（完整 `normalize` / `render` / `update` / `destroy` 生命周期）。
+- **完整 16 种原生风格控件**：`switch`、`text`、`textarea`（同时演示纯文本与零依赖 `highlight` 代码高亮编辑：横向滚动 CSS + 软换行 JSON）、`number`、`slider`（对照演示默认 `"smooth"` 丝滑版与 `"native"` 思源原生版）、`stepper`、`select`（动态 `optionsProvider`）、`segmented`、`chips`、`wheel`、`date`（日期与时间）、`color`（预设色板与取色实时预览）、`carousel`（选择持久化型 + 自动轮播展示型）、`button`、`note`（富文本、Callout、代码高亮围栏块与动作按钮）及 `custom`（完整 `normalize` / `render` / `update` / `destroy` 生命周期）。
 - **面板自身设置热更新**：通过 `createPanelSettingsItems()` 演示搜索、折叠模式、多页签/扁平布局、独立窗口打开方式、移动端新版页签、显示不可用设置与禁用文字选择的运行时热更新。
 - **独立设置窗口支持**：在 `plugin.json` 声明 `"settingsWindow": true`，并在 `onload` / `onunload` 成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`。
 - **中英跨语言搜索**：通过 `search.locales` 联合索引 `zh-CN.json` 与 `en.json`。

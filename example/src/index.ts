@@ -253,6 +253,50 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                 ],
             }),
 
+            // 1.5 Code syntax highlight showcase (host window.hljs: horizontal scroll + soft wrap + readonly fenced block)
+            defineGroupItem({
+                id: "code-highlight-demo",
+                category: "basic",
+                title: "groupCodeHighlightTitle",
+                description: "groupCodeHighlightDesc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "textarea",
+                        key: "cssSnippet",
+                        title: "fieldCodeCss",
+                        description: "fieldCodeCssDesc",
+                        placeholder: "fieldCodeCssPlaceholder",
+                        rows: 6,
+                        highlight: {
+                            language: "css",
+                            wrap: false,
+                            tabSize: 2,
+                        },
+                        default: "/* Zero-dependency SiYuan host window.hljs highlight (wrap: false) */\n.demo-banner {\n  color: var(--b3-theme-primary);\n  background: var(--b3-theme-surface);\n  border: 1px solid var(--b3-border-color);\n  border-radius: var(--b3-border-radius, 6px);\n}\n",
+                    },
+                    {
+                        kind: "textarea",
+                        key: "jsonSnippet",
+                        title: "fieldCodeJson",
+                        description: "fieldCodeJsonDesc",
+                        placeholder: "fieldCodeJsonPlaceholder",
+                        rows: 6,
+                        highlight: {
+                            language: "json",
+                            wrap: true,
+                            tabSize: 2,
+                        },
+                        default: "{\n  \"theme\": \"follow-siyuan\",\n  \"description\": \"Supports soft-wrap alignment, CJK IME composition, and automatic plain-text fallback above maxLength.\",\n  \"features\": [\"window.hljs\", \"detached-window\", \"reduced-motion\"]\n}\n",
+                    },
+                    {
+                        kind: "note",
+                        key: "codeBlockPreview",
+                        text: "noteCodeBlockPreview",
+                    },
+                ],
+            }),
+
             // 2. Standalone field item (defineFieldItem)
             defineFieldItem({
                 id: "service-endpoint",
