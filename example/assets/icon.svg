@@ -1,23 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Settings Panel Example">
-  <!-- 思源主色满版底色（蓝白互换），无圆角 -->
-  <rect width="160" height="160" fill="#3575F0"/>
-
   <defs>
     <!-- 柔和光晕：只垫在已生效的那几段下面，元素本身保持锐利 -->
-    <filter id="pspIconGlow" x="-50%" y="-120%" width="200%" height="340%">
-      <feGaussianBlur stdDeviation="7"/>
+    <filter id="pspIconGlow" x="-50%" y="-140%" width="200%" height="380%">
+      <feGaussianBlur stdDeviation="8"/>
     </filter>
+
+    <!-- 磨砂颗粒：细密噪点，低透明度叠加 -->
+    <filter id="pspIconFrost" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 -0.35"/>
+    </filter>
+
+    <!-- 玻璃高光：左上亮、右下略暗 -->
+    <linearGradient id="pspIconSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#0B1E4A" stop-opacity="0.18"/>
+    </linearGradient>
+
+    <!-- 顶部柔光斑 -->
+    <radialGradient id="pspIconBloom" cx="0.3" cy="0.18" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
   </defs>
 
+  <!-- 思源主色满版底色（蓝白互换），无圆角 -->
+  <rect width="160" height="160" fill="#3575F0"/>
+  <rect width="160" height="160" fill="url(#pspIconSheen)"/>
+  <rect width="160" height="160" fill="url(#pspIconBloom)"/>
+  <rect width="160" height="160" filter="url(#pspIconFrost)" opacity="0.05"/>
+
   <!-- 光晕：浅色已生效段模糊后垫底 -->
-  <g fill="#F1F2F5" opacity="0.32" filter="url(#pspIconGlow)">
+  <g fill="#F1F2F5" opacity="0.40" filter="url(#pspIconGlow)">
     <rect x="30" y="40" width="60" height="8" rx="4"/>
     <rect x="30" y="76" width="84" height="8" rx="4"/>
     <rect x="30" y="112" width="46" height="8" rx="4"/>
   </g>
 
-  <!-- 三条轨道：未生效部分用半透浅色，两端圆角 -->
-  <g fill="#F1F2F5" opacity="0.35">
+  <!-- 三条轨道：未生效部分用半透浅色 + 细描边，呈磨砂玻璃槽 -->
+  <g fill="#F1F2F5" fill-opacity="0.28" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="0.75">
     <rect x="30" y="40" width="96" height="8" rx="4"/>
     <rect x="30" y="76" width="96" height="8" rx="4"/>
     <rect x="30" y="112" width="96" height="8" rx="4"/>
