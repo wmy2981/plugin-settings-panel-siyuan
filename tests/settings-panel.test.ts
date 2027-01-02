@@ -16,6 +16,7 @@ import {
     type PanelCategory,
     type SettingsItemInput,
 } from "../src/index";
+import zhCN from "../src/i18n/locales/zh-CN";
 import {
     createMemoryPlugin,
     mockState,
@@ -664,6 +665,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
             categories: baseCategories,
             items,
             rememberTab: {enabled: true, storageName: "my-tab-state"},
+            i18n: {locales: {"zh-CN": zhCN}},
         });
         panel.open();
         panel.activateTab("editor");
@@ -1715,17 +1717,23 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(editorChip.classList.contains("b3-chip--pointer")).toBe(true);
         expect(editorChip.getAttribute("aria-checked")).toBe("true");
 
-        // 1. min: 1 约束：取消唯一已选项时保持选中
+        // 1. min: 1 约束：唯一已选项处于不可点击灰态（disabled），点击保持选中
+        expect(editorChip.disabled).toBe(true);
+        expect(searchChip.disabled).toBe(false);
         editorChip.click();
         await flushMicrotasks();
         expect(store.get("filter-demo").channels).toEqual(["editor"]);
         expect(editorChip.getAttribute("aria-checked")).toBe("true");
 
-        // 2. 选中第二项并触发 max: 2 上限拦截第三项
+        // 2. 选中第二项后解除 min 锁定，并触发 max: 2 上限将未选中的第三项置灰禁用
         searchChip.click();
         await flushMicrotasks();
         expect(store.get("filter-demo").channels).toEqual(["editor", "search"]);
         expect(searchChip.classList.contains("b3-chip--primary")).toBe(true);
+        expect(editorChip.disabled).toBe(false);
+        expect(searchChip.disabled).toBe(false);
+        expect(dockChip.disabled).toBe(true);
+        expect(dockChip.getAttribute("aria-disabled")).toBe("true");
 
         dockChip.click();
         await flushMicrotasks();
@@ -1843,6 +1851,10 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(css).toContain(".siyuan-settings-panel__slider[aria-disabled=\"true\"]");
         expect(css).toContain(".siyuan-settings-panel__custom-block::after");
         expect(css).toContain("[data-psp-color-field]");
+        expect(css).toMatch(/\.siyuan-settings-panel--mobile\s*>\s*\.layout-tab-bar\s*\{[^}]*z-index:\s*20;/);
+        expect(css).toMatch(/\.siyuan-settings-panel--mobile\s*>\s*\.siyuan-settings-panel__views\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*0;[^}]*isolation:\s*isolate;/);
+        expect(css).toMatch(/color-preset\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px;[^}]*border-radius:\s*50%;/);
+        expect(css).toMatch(/carousel-nav\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;[^}]*border-radius:\s*var\(--b3-border-radius,\s*6px\);/);
 
         panel.dispose();
     });
@@ -1947,8 +1959,16 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
                         title: "开始日期",
                         default: "2026-05-01",
                         mode: "date",
+                        clearable: true,
                         min: "2026-01-01",
                         max: "2026-12-31",
+                    },
+                    {
+                        kind: "date",
+                        key: "defaultNoClearDate",
+                        title: "默认无清空日期",
+                        default: "2026-05-02",
+                        mode: "date",
                     },
                     {
                         kind: "date",
@@ -1979,11 +1999,14 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const textEl = wrap.querySelector<HTMLElement>("[data-psp-date-text]")!;
         expect(textEl.textContent).toBe("2026-05-01");
         expect(clearBtn.classList.contains("fn__none")).toBe(false);
-        expect(trigger.classList.contains("b3-text-field")).toBe(false);
+        expect(trigger.classList.contains("b3-text-field")).toBe(true);
+        // 未显式开启 clearable 时默认不渲染内嵌清空叉号
+        const defaultNoClearWrap = panel.root!.querySelector<HTMLElement>(
+            '[data-psp-date-wrap="schedule-demo::defaultNoClearDate"]',
+        )!;
+        expect(defaultNoClearWrap.querySelector("[data-psp-date-clear]")).toBeNull();
         const dateStyleEl = document.getElementById(`siyuan-settings-panel-css-${panel.scopeId}`)!;
         expect(dateStyleEl.textContent).toContain("height: 28px;");
-        expect(dateStyleEl.textContent).toContain("background-color: var(--b3-menu-background, var(--b3-theme-background));");
-        expect(dateStyleEl.textContent).toContain("box-shadow: inset 0 0 0 1px var(--b3-border-color);");
         expect(dateStyleEl.textContent).not.toMatch(/date-trigger\s*\{[^}]*min-height:\s*36px/);
         expect(dateStyleEl.textContent).not.toMatch(/color-trigger\s*\{[^}]*min-height:\s*36px/);
 
@@ -2093,7 +2116,7 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         const clearBtn = wrap.querySelector<HTMLButtonElement>("[data-psp-color-clear]")!;
         const presetGreen = wrap.querySelector<HTMLButtonElement>('[data-psp-color-preset="#2e9e5b"]')!;
         expect(clearBtn.classList.contains("fn__none")).toBe(true);
-        expect(trigger.classList.contains("b3-text-field")).toBe(false);
+        expect(trigger.classList.contains("b3-text-field")).toBe(true);
 
         // 1. 点击预设色板直接生效
         presetGreen.click();

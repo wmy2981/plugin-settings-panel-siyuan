@@ -10,7 +10,7 @@ This directory provides end-to-end documentation for `@wmy2981/plugin-settings-p
 | --- | --- | --- |
 | [development.md](./development.md) | Maintainers / Contributors | Environment setup, branching & commit conventions, directory responsibilities, coding constraints, standard workflows for adding fields/options, testing, local cross-repo verification, and the npm release process |
 | [architecture.md](./architecture.md) | Maintainers / Power Users | Layered architecture diagram, panel lifecycle, independent settings window `ownerDocument` isolation, multi-plugin CSS scope isolation, immediate persistence & rollback, search/collapse/mobile swipe, and dual storage internals |
-| [integration-guide.md](./integration-guide.md) | SiYuan Plugin Developers | Installation, single-file / multi-file / custom storage adapters, grouped items vs. standalone top-level rows, examples for all 16 field kinds, full configuration & live hot-update APIs, built-in settings factory, 23-locale i18n, and troubleshooting |
+| [integration-guide.md](./integration-guide.md) | SiYuan Plugin Developers | Installation, single-file / multi-file / custom storage adapters, grouped items vs. standalone top-level rows, examples for all 29 field kinds, full configuration & live hot-update APIs, built-in settings factory, 23-locale i18n, and troubleshooting |
 
 ## Recommended Reading Paths
 

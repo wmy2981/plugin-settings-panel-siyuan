@@ -36,7 +36,7 @@ flowchart TD
     Panel --> Availability["core/availability.ts"]
     Availability --> Frontend["core/frontend.ts"]
     Availability --> Version["core/version.ts"]
-    Panel --> I18n["i18n/index.ts（23 语种词典）"]
+    Panel --> I18n["i18n/index.ts（en 兜底 + 按需语言包）"]
     Stores --> StorageIO["core/storage-io.ts"]
     CollapseStore --> StorageIO
     Tabs --> StorageIO
@@ -79,7 +79,7 @@ sequenceDiagram
 
 1. **异步等待与超时兜底**：`Setting.open()` 走独立窗口时只发送开窗请求，`setting.dialog` 稍后才出现。面板通过 `showGeneration` 代数标记与定时器轮询等待，面板提前关闭或超时（默认 30s）自动清理并报错。
 2. **`ownerDocument` 样式与快捷键隔离**：样式表（`ensurePanelCss`、`preheatDialogLayer`）、搜索快捷键监听（捕获阶段 `keydown`）、滚动恢复 `requestAnimationFrame` 与临时 DOM 节点全部绑定在 `dialog.element.ownerDocument` 上，而非主窗口 `document`。
-3. **跨窗口 toast 与弹窗（modal）路由**：通过 `showMessageInDocument(ownerDoc, ...)` 路由提示，通过 `openDialogInDocument` / `openMobileSheetDialogInDocument` / `openInputDialogInDocument` / `confirmInDocument`（并直接挂载为 `panel.*` 与 `ctx.*` 方法）路由各类弹窗，优先走目标窗口注册的 `registerSettingsWindowBridge()`（或兼容的 `registerWindowShowMessage()`）桥接，未注册桥接时先提取独立设置窗口宿主对话框原型链上的原生 `Dialog` 构造器，最后回落至目标文档内的原生风格 `.b3-dialog` / `.b3-snackbar` 节点，确保绝不误弹到主窗口。对话框尚未建出前调用的 `panel.showMessage()` 会先暂存在 `pendingMessages`，就绪后立即弹出。
+3. **跨窗口 toast、弹窗与移动端抽屉路由**：通过 `showMessageInDocument(ownerDoc, ...)` 路由提示，通过 `openDialogInDocument` / `openMobileSheetDialogInDocument` / `openInputDialogInDocument` / `confirmInDocument`（并直接挂载为 `panel.*` 与 `ctx.*` 方法）路由各类弹窗，优先走目标窗口注册的 `registerSettingsWindowBridge()` 桥接，未注册桥接时提取独立设置窗口宿主对话框原型链上的原生 `Dialog` 构造器，最后回落至目标文档内的原生风格 `.b3-dialog` / `.b3-snackbar` 节点。移动端下 `SettingsPanel.show()`（可通过 `mobile.sheet` 配置）及全部内置弹窗助手均优先调用思源官方原生底部抽屉 API（`openMobileSheetDialog` / `mobileSheet: true`），旧版宿主不支持时自动回退至 `Dialog` / `Setting`。对话框尚未建出前调用的 `panel.showMessage()` 会先暂存在 `pendingMessages`，就绪后立即弹出。
 4. **窗口宽度交还宿主**：当检测到 `.b3-dialog--window` 时，`PanelLayout.applyDesktopLayout()` 仅清零内容区内边距并禁止容器滚动，不再测量视口强写宽度或启动视口轮询。
 
 ## 3. 多插件样式隔离与原生视觉对齐
@@ -88,7 +88,8 @@ sequenceDiagram
 
 - 每个面板实例根据 `style.classPrefix`（默认 `"siyuan-settings-panel"`）和 `style.scopeId`（默认由 `plugin.name` 归一化）生成独立 `<style id="${classPrefix}-css-${scopeId}">`。
 - 面板根元素写入 `data-psp-scope="${scopeId}"`，弹窗容器写入 `data-psp-dialog-scope="${scopeId}"`。
-- `buildPanelCss()` 生成的全部选择器均锚定在 `.${classPrefix}[data-psp-scope="${scopeId}"]`，`@keyframes` 名称同样带 `${classPrefix}-${scopeId}` 前缀，保证同一文档内不同插件、甚至不同版本的本依赖样式完全隔离。
+- `buildPanelCss()` 生成的全部选择器均锚定在 `.${classPrefix}[data-psp-scope="${scopeId}"]`（展开时传送挂载至 `ownerDocument.body` 的组合框弹层锚定在 `.${comboboxMenu}[data-psp-scope="${scopeId}"]`，实体与图标选择器弹窗锚定在 `.${pickerModal}[data-psp-modal-scope="${scopeId}"]`），`@keyframes` 名称同样带 `${classPrefix}-${scopeId}` 前缀，保证同一文档内不同插件、甚至不同版本的本依赖样式完全隔离。
+- 全部输入类控件（`text`、`password`、`number`、`textarea`、`codeEditor`、`stepper`、`date`、`color`、`hotkey`、`combobox`、`tags`、`entity`、`icon`）统一复用思源原生 `.b3-text-field` 边框、背景与聚焦样式，内嵌式清空叉号默认关闭并按需开启；`combobox` 展开指示箭头复用思源原生 `--b3-select-background` 与 `<select class="b3-select">` 保持一致；动态 `kv-list` 在条目数量不变时采用就地 DOM 差量更新，完整保留思源原生 `.b3-switch` 滑动过渡动画；校验错误提示以脱离文档流方式固定展示在输入框下方，出现或消失时不会造成输入框位移。
 - 每次 `attachDialog()` 都会比对 `<style>` 内容并在变化时重写，确保思源热重载插件时无需整页刷新即可更新 CSS。
 
 ### 3.2 布局与行结构契约
@@ -107,9 +108,9 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Input["控件触发 input / change"] --> Kind{控件类型}
-    Kind -- "switch / select / segmented / chips / wheel / date / color / carousel" --> Immediate["commitControl() 立即提交"]
-    Kind -- "text / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 进入 pending 防抖队列"]
-    Kind -- "失焦 change / 关面板 / 切布局 / 导出" --> Flush["commitInput() / flushPending()"]
+    Kind -- "switch / select / radio / range / segmented / chips / wheel / tags / hotkey / combobox / kv-list / entity / icon / file / date / color / carousel" --> Immediate["commitControl() 立即提交"]
+    Kind -- "text / password / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 清除旧报错；无 validate 时进入 pending 防抖队列"]
+    Kind -- "失焦 / change / 关面板 / 切布局 / 导出" --> Flush["commitInput() 失焦校验并提交 / flushPending()"]
     Debounce --> Flush
     Immediate --> Mark["markEdits() 记录 dirtyControls 序号"]
     Flush --> Mark
@@ -130,8 +131,8 @@ flowchart LR
 
 ### 5.1 全局搜索
 
-- **就地过滤不重建 DOM**：搜索仅切换行与页签的 `fn__none` 类并按 `TextResolver.variantsOf()` 构造当前语种 + `plugin.i18n` + 内置 `en`/`zh-CN`/`zh-TW` + 开发者 `search.locales` 的同字段多语匹配域。
-- **防 XSS 高亮**：通过 `TreeWalker` 遍历可见文本节点（跳过 `<select>` 与 `<textarea>`），按 `highlightSegments()` 切分并以 `createTextNode` + `<mark>` 替换，清空时还原并 `normalize()`。
+- **就地过滤不重建 DOM**：搜索仅切换行与页签的 `fn__none` 类并按 `TextResolver.variantsOf()` 构造当前语种 + `plugin.i18n` + 内置 `en` + 按需注入的 `i18n.locales` + 开发者 `search.locales` 的同字段多语匹配域。
+- **防 XSS 高亮与热键避让**：通过 `TreeWalker` 遍历可见文本节点（跳过 `<select>`、`<textarea>` 与代码高亮叠层 `[data-psp-code-backdrop]`），按 `highlightSegments()` 切分并以 `createTextNode` + `<mark>` 替换，清空时还原并 `normalize()`。当 `hotkey` 控件处于录制态时，全局搜索快捷键（`Ctrl/Cmd+F`、`/`、`Esc`）自动放行避免冲突；当 `combobox` 下拉展开时，按 `Esc` 优先收起菜单而不清空搜索。
 - **滚动与导航恢复**：进入搜索时记录桌面各页与移动端滚动容器位置，锁定移动端页签栏实测高度到 `--psp-tabbar-height` 实现平滑收起；退出搜索后恢复导航、激活页签、不可用显隐、持久化折叠态与原始滚动位置。
 
 ### 5.2 设置项折叠
@@ -145,6 +146,6 @@ flowchart LR
 
 - 开启 `mobile.newTabBar` 后，移动端页签栏切换为内容自适应宽度、加宽边缘渐隐净空区并显示左右快捷滚动箭头。
 - 同时开启 `mobile.swipeToSwitch`（默认 `true`）且处于多页签非搜索态时，`PanelSwipe` 监听 `.b3-dialog__content` 触摸事件：
-  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
+  1. 按位移与斜率锁定横/纵方向，纵向滚动、聚焦态文本输入、聚焦态或横向可滚动代码高亮编辑器（`[data-psp-code-editor]`）、组合框下拉菜单（`[data-psp-combobox-menu]`）、文件拖拽放置区（`[data-psp-file-dropzone]`）、双端区间滑块（`[data-psp-range-wrap]`）、颜色透明度滑块（`[data-psp-color-alpha-wrap]`）、轮播组件（`[data-psp-carousel]`）与横向可滚动子容器自动放行。
   2. 进入双页舞台（`.__panes--swiping`）同步平推当前页与相邻页，并按两页最大高度临时撑开 `minHeight` 避免短页滑向长页被裁断；首尾边界施加橡皮筋阻尼。
   3. 依据距离比例或轻拂速度判定提交切页或回弹，完成后关闭舞台并按顶部搜索框吸顶阈值对齐滚动位置，防止搜索框跳动。

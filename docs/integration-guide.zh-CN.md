@@ -167,7 +167,7 @@ const customStore: SettingsStoreAdapter = {
 };
 ```
 
-## 4. 条目模型与 16 种控件写法
+## 4. 条目模型与 29 种控件写法
 
 ### 4.1 分组型条目 vs 独立顶层行
 
@@ -179,19 +179,52 @@ const customStore: SettingsStoreAdapter = {
 2. **独立顶层行（`defineFieldItem` / `kind: "field"`）**：
    - 不渲染父主行，也不带子行缩进与引导线，适合扁平的参数行或单按钮/说明行。
 
-### 4.2 16 种控件字段示例
+### 4.2 29 种控件字段示例
 
 ```ts
 const allFields: SettingField[] = [
     // 1. 开关
     {kind: "switch", key: "enabled", title: "启用", description: "功能总开关", default: false},
-    // 2. 单行文本
-    {kind: "text", key: "prefix", title: "前缀", placeholder: "例如：demo-", default: ""},
-    // 3. 多行文本（整行铺开）
-    {kind: "textarea", key: "rules", title: "规则列表", rows: 5, placeholder: "一行一条", default: ""},
-    // 4. 数字（支持 min/max/step 与单位）
+    // 2. 单行文本（支持可选 secret、copyable、clearable、monospace 与失焦触发的 validate 校验；报错固定显示在输入框下方且不引起位移）
+    {
+        kind: "text",
+        key: "endpoint",
+        title: "服务地址",
+        placeholder: "https://api.example.com",
+        default: "",
+        copyable: true,
+        clearable: true,
+        monospace: true,
+        validate: (v) => (!v || /^https?:\/\//.test(v) ? null : "URL 格式无效"),
+    },
+    // 3. 密钥/密码框（默认掩码、autocomplete="off"、显隐切换、一键复制、等宽字体与行内校验；内嵌清空叉号默认关闭）
+    {
+        kind: "password",
+        key: "apiKey",
+        title: "API 密钥",
+        placeholder: "sk-...",
+        clearable: true,
+        default: "",
+        validate: (v) => (!v || v.startsWith("sk-") ? null : "需以 sk- 开头"),
+    },
+    // 4. 多行文本（整行铺开；支持可选 copyable/clearable/monospace/validate 与零依赖宿主 `window.hljs` 代码高亮）
+    {
+        kind: "textarea",
+        key: "rules",
+        title: "规则列表",
+        rows: 5,
+        placeholder: "一行一条",
+        default: "",
+        copyable: true,
+        clearable: true,
+        // 可选：传语言名字符串（如 "css" / "json"）或 { language, wrap?, maxLength?, tabSize? }
+        // 按需复用思源宿主 window.hljs 并自动跟随思源当前亮/暗代码块高亮主题；省略时渲染原生裸 <textarea> 零额外开销；
+        // 可通过 CSS 变量 `--psp-code-bg` 覆写高亮区背景色。
+        highlight: {language: "css", wrap: false, maxLength: 32768, tabSize: 4},
+    },
+    // 5. 数字（支持 min/max/step 与单位）
     {kind: "number", key: "timeout", title: "超时时间", default: 3000, min: 500, max: 30000, step: 100, unit: "ms"},
-    // 5. 数值滑块（默认 appearance: "smooth" 丝滑优化版，亦可选 "native" 思源原生 .b3-slider；均内置防纵向滚动误触与禁用点击跳值的纯滑动手势）
+    // 6. 数值滑块（默认 appearance: "smooth" 丝滑优化版，亦可选 "native" 思源原生 .b3-slider；均内置防纵向滚动误触与禁用点击跳值的纯滑动手势）
     {
         kind: "slider",
         key: "opacity",
@@ -204,7 +237,7 @@ const allFields: SettingField[] = [
         unit: "%",
         appearance: "smooth", // 可省略，默认 "smooth"；设为 "native" 使用思源原生 .b3-slider 样式
     },
-    // 6. 步进器（原生 − / 数值 / + 步进控件，支持 min/max/step、unit、editable、formatValue、长按连发与方向键）
+    // 7. 步进器（原生 − / 数值 / + 步进控件，支持 min/max/step、unit、editable、formatValue、长按连发与方向键）
     {
         kind: "stepper",
         key: "edgeOffset",
@@ -216,15 +249,19 @@ const allFields: SettingField[] = [
         step: 4,
         unit: "px",
     },
-    // 7. 下拉选择（静态 options 或运行时 optionsProvider 二选一）
+    // 8. 下拉选择（静态 options 或同步/异步 optionsProvider，内置加载态与错误回退；option.group 渲染原生 <optgroup>）
     {
         kind: "select",
         key: "notebook",
         title: "目标笔记本",
         default: "",
-        optionsProvider: () => getNotebooks().map((nb) => ({value: nb.id, label: nb.name})),
+        optionsProvider: async () => (await fetchNotebooks()).map((nb) => ({
+            value: nb.id,
+            label: nb.name,
+            group: nb.closed ? "已关闭" : "已打开",
+        })),
     },
-    // 8. 分段滑块（复刻思源集市/代码片段页签栏风格，整体高度 28px 对齐 .b3-select，默认整行 layout: "block"，亦支持行内 layout: "row" 与图标）
+    // 9. 分段滑块（复刻思源集市/代码片段页签栏风格，整体高度 28px 对齐 .b3-select，默认整行 layout: "block"，亦支持行内 layout: "row"、图标与同步/异步 optionsProvider）
     {
         kind: "segmented",
         key: "snippetType",
@@ -236,7 +273,7 @@ const allFields: SettingField[] = [
             {value: "js", label: "JS"},
         ],
     },
-    // 9. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，高度 28px 对齐 .b3-select；min 默认 0 允许全取消，max 省略/undefined/Infinity 表示不限）
+    // 10. 多选芯片 Filter Chip（复用思源原生 .b3-chips / .b3-chip，高度 28px 对齐 .b3-select；min 默认 0 允许全取消，max 省略/undefined/Infinity 表示不限；支持异步 optionsProvider 与重试）
     {
         kind: "chips",
         key: "visibleOn",
@@ -250,7 +287,7 @@ const allFields: SettingField[] = [
             {value: "dock", label: "停靠栏", icon: "iconDock"},
         ],
     },
-    // 10. 滚筒选择器（纵向滚动吸附滚轮，默认单项高度 itemHeight: 28 对齐 .b3-select，支持 visibleItems、鼠标滚轮与键盘方向键）
+    // 11. 滚筒选择器（纵向滚动吸附滚轮，默认单项高度 itemHeight: 28 对齐 .b3-select，支持 visibleItems、同步/异步 optionsProvider、鼠标滚轮与键盘方向键）
     {
         kind: "wheel",
         key: "cadence",
@@ -263,24 +300,185 @@ const allFields: SettingField[] = [
             {value: "60m", label: "每小时"},
         ],
     },
-    // 11. 日历/时间选择（高度与样式对齐 .b3-select；优先调用思源 openDatePicker 插件 API，旧版自动降级）
+    // 12. 自由标签列表（自由输入新增、粘贴按行/逗号/分号或自定义分隔符批量拆分、去重、maxItems 与行内校验）
+    {
+        kind: "tags",
+        key: "ignoreDomains",
+        title: "忽略域名列表",
+        placeholder: "输入域名后按回车添加...",
+        default: ["localhost"],
+        maxItems: 20,
+    },
+    // 13. 快捷键录制器（归一化为思源标准 ⌃⌥⇧⌘ 字符串，兼容独立设置窗口并避让全局搜索快捷键，支持清空与重置）
+    {
+        kind: "hotkey",
+        key: "triggerHotkey",
+        title: "触发快捷键",
+        default: "⌥⇧P",
+    },
+    // 14. 可搜索下拉/组合框（桌面端传送挂载至 ownerDocument.body，移动端采用思源原生半屏底部抽屉；支持关键词过滤、分组、副标题说明、同步/异步 optionsProvider、单选/多选及上限灰态、allowCustom 自由输入与内嵌 clearable）
+    {
+        kind: "combobox",
+        key: "model",
+        title: "AI 模型",
+        default: "gpt-4o",
+        allowCustom: true,
+        clearable: true,
+        searchClearable: true,
+        options: [
+            {value: "gpt-4o", label: "GPT-4o", group: "OpenAI", description: "高速多模态"},
+            {value: "claude-3.7", label: "Claude 3.7", group: "Anthropic", description: "深度推理"},
+        ],
+    },
+    // 15. 动态键值对列表（复用跨窗口抽屉/弹窗增删改、就地更新保留原生开关动画，支持 enableToggle、sortable、secretValue、addable/editable/deletable 与 confirmDelete / confirmDeleteTitle / confirmDeleteText）
+    {
+        kind: "kv-list",
+        key: "headers",
+        title: "自定义请求头",
+        enableToggle: true,
+        sortable: true,
+        default: [{key: "Accept", value: "application/json", enabled: true}],
+    },
+    // 16. 思源实体选择器（支持 notebook / 层级与检索 document / 工作空间 tag；默认图标自动跟随思源「使用 SVG 图标」设置、无闪烁刷新，支持单/多选 minItems/maxItems 灰态约束、includeClosed、notebookIds/excludeNotebooks、browseMode、maxDepth/maxListCount/searchLimit/searchDebounceMs、allowManualInput、自定义 loader/filter/resolveLabel/formatDisplay、clearable 与 validate）
+    {
+        kind: "entity",
+        key: "targetDoc",
+        title: "模板文档",
+        entityType: "document",
+        default: "",
+        browseMode: "both",
+        maxDepth: 4,
+        searchLimit: 25,
+        searchDebounceMs: 200,
+        showPath: true,
+        clearable: true,
+    },
+    // 17. 思源图标 / Emoji 选择器（扫描 ownerDocument 中 <symbol id="icon..."> 并对齐思源宿主全量 window.siyuan.emojis 及自定义图片表情；去重展示标签、严格校验自定义输入，支持 mode、defaultTab、symbolPrefix、symbols/excludeSymbols、自定义 emojis、正方形行内 presets、allowCustom、confirmOnSelect、columns/previewSize/maxGridHeight、showCode/showLabelInGrid、clearable 与 validate）
+    {
+        kind: "icon",
+        key: "dockIcon",
+        title: "停靠栏图标",
+        default: "iconSparkles",
+        mode: "both",
+        presets: ["iconSparkles", "iconSettings", "🚀", "📚"],
+        allowCustom: true,
+        clearable: true,
+        columns: 8,
+        previewSize: 18,
+    },
+    // 18. 纯浏览器本地文件读取 / 导入控件（基于原生 <input type="file"> 与拖拽，零 Node/Electron API 依赖；支持 readAs: "text"|"dataURL"|"base64"|"json"|"none"、valueFormat: "content"|"object"、persist: false 动作模式、accept、multiple、maxSizeBytes/maxTotalSizeBytes/maxFiles、showPreview、copyable、downloadable、clearable、同步/异步 validate 与 onSelect）
+    {
+        kind: "file",
+        key: "brandImage",
+        title: "品牌图标",
+        default: null,
+        valueFormat: "object",
+        readAs: "dataURL",
+        accept: "image/png,image/jpeg,image/webp",
+        maxSizeBytes: 512 * 1024,
+        dragDrop: true,
+        showPreview: true,
+        clearable: true,
+        layout: "block",
+    },
+    // 19. 日历/时间选择（统一原生 .b3-text-field 边框样式；优先调用思源 openDatePicker 插件 API，旧版自动降级；内嵌清空叉号默认关闭）
     {
         kind: "date",
         key: "startDate",
         title: "开始日期",
         default: "",
         mode: "date",
+        clearable: true,
     },
-    // 12. 颜色选择（高度与样式对齐 .b3-select；优先调用思源 openColorPicker 插件 API，支持实时预览、预设色板、清空与旧版降级）
+    // 20. 颜色选择（统一原生 .b3-text-field 边框样式；支持预设色板、实时预览、可选 clearable/copyable、Alpha 透明度滑块与 HEX8/RGBA/HSLA 格式、原生 openColorPicker 及降级弹窗）
     {
         kind: "color",
         key: "accent",
         title: "强调色",
-        default: "",
-        allowClear: true,
-        presets: ["#3575f0", "#2e9e5b", "#e05252"],
+        default: "rgba(53, 117, 240, 0.5)",
+        alpha: true,
+        format: "rgba",
+        alphaStep: 0.05,
+        showAlphaSlider: true,
+        showAlphaPercent: true,
+        copyable: true,
+        clearable: true,
+        presets: ["rgba(53, 117, 240, 0.5)", "rgba(46, 158, 91, 0.8)", "rgba(224, 82, 82, 0.7)"],
     },
-    // 13. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
+    // 21. 带选项说明的单选组（支持 card/list 外观、vertical/horizontal/grid 排列、网格列数、徽章、图标、单项禁用、allowDeselect 与异步 optionsProvider）
+    {
+        kind: "radio",
+        key: "syncStrategy",
+        title: "同步策略",
+        default: "balanced",
+        appearance: "card",
+        direction: "grid",
+        columns: 2,
+        allowDeselect: false,
+        options: [
+            {value: "balanced", label: "均衡模式", description: "按间隔自动后台同步。", badge: "推荐", icon: "iconSparkles"},
+            {value: "manual", label: "手动同步", description: "仅在手动触发时同步。"},
+            {value: "legacy", label: "旧版引擎", description: "单项禁用态示例。", disabled: true},
+        ],
+    },
+    // 22. 双端区间滑块（与单数字滑块一致的丝滑手势、GPU 合成跟手与边缘回弹；支持 min/max/step、minGap/maxGap、pushable、allowCross、draggableTrack、刻度标尺、双数值输入框与 formatValue/formatRange）
+    {
+        kind: "range",
+        key: "wordRange",
+        title: "目标字数区间",
+        default: [200, 800],
+        min: 0,
+        max: 1000,
+        step: 50,
+        minGap: 100,
+        pushable: true,
+        draggableTrack: true,
+        showValue: true,
+        showInputs: true,
+        showTicks: true,
+        tickCount: 5,
+        unit: " 字",
+    },
+    // 23. 分区标题（非持久化布局元素：支持 1/2/3 级视觉层级、图标、徽章及配色、对齐方式、分割线、紧凑模式与右侧快捷动作）
+    {
+        kind: "heading",
+        key: "sectionDiag",
+        title: "运行诊断",
+        description: "服务连通性与缓存指标概览。",
+        level: 2,
+        icon: "iconSparkles",
+        badge: "实时",
+        badgeTone: "info",
+        divider: true,
+    },
+    // 24. 分割线（非持久化分隔元素：支持可选内嵌文字、对齐方式、solid/dashed/dotted 线型、compact/normal/relaxed 留白与缩进）
+    {
+        kind: "divider",
+        key: "sepRuntime",
+        label: "运行指标",
+        labelAlign: "center",
+        variant: "dashed",
+        spacing: "normal",
+    },
+    // 25. 只读状态行（非持久化展示元素：支持静态文案、同步函数或异步 statusProvider，含状态圆点/呼吸动效、徽章、详情、进度条、复制、一键刷新与配套动作）
+    {
+        kind: "status",
+        key: "serviceHealth",
+        title: "服务连通状态",
+        tone: "success",
+        pulse: true,
+        copyable: true,
+        refreshable: true,
+        statusProvider: async () => ({
+            value: "已连接（18 ms）",
+            detail: "工作空间索引缓存就绪",
+            tone: "success",
+            badge: "在线",
+            progress: 82,
+            progressMax: 100,
+        }),
+    },
+    // 26. 轮播（省略 default/selectable 为展示型，提供 default 或 selectable: true 为选择持久化型；loop 默认 true，设为 false 可关闭首尾循环并在边界禁用箭头；仅移动端支持触摸拖动切换，桌面端通过箭头/指示点/键盘切换；展示型支持 autoplay: true / autoplayMs（默认 5000ms）自动播放；支持 onSlideChange 回调）
     {
         kind: "carousel",
         key: "preset",
@@ -306,7 +504,7 @@ const allFields: SettingField[] = [
             {value: "tip-2", title: "自动暂停", description: "鼠标悬停或获得焦点时自动暂停，选择型模式不会自动切换。"},
         ],
     },
-    // 14. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
+    // 27. 动作按钮（outline 默认 / block 块状 + primary / pink / danger + 图标 + 动态文案）
     {
         kind: "button",
         key: "export",
@@ -319,7 +517,7 @@ const allFields: SettingField[] = [
             ctx.showMessage(`已导出 ${Object.keys(data).length} 项配置`);
         },
     },
-    // 15. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
+    // 28. 只读说明块（支持安全展示型富文本：标题、Callout 提示块、列表、表格、代码块、{变量} 替换、自动链接、format: "rich" | "plain" 与配套 actions）
     {
         kind: "note",
         key: "about",
@@ -337,7 +535,7 @@ const allFields: SettingField[] = [
             },
         ],
     },
-    // 16. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
+    // 29. 自绘控件（支持行内右侧槽 layout: "row" 或整行自绘 layout: "block"，以及 update/destroy 生命周期）
     {
         kind: "custom",
         key: "accentColor",
@@ -405,7 +603,7 @@ defineGroupItem({
 | `rememberTab` | `{ enabled: true, storageName: "panel-state", verifyWrite: true }` | 是否记住上次关闭时的页签 |
 | `editing` | `{ debounceMs: 400, readonlyGuard: true, readonlyNotice: true }` | 输入防抖时长与只读/发布模式保护 |
 | `preheatLayer` | `true` | 弹窗入场前预热 GPU 图层，避免移动端拆层闪烁 |
-| `i18n` | 自动匹配 `window.siyuan.config.lang` | `{ locale, resolver, messages }` 语种覆盖、自定义解析器与局部文案覆写 |
+| `i18n` | 自动匹配 `window.siyuan.config.lang`（兜底 `en`） | `{ locale, locales, resolver, messages }` 语种覆盖、按需语言词典、自定义解析器与局部文案覆写 |
 | `style` | `{ classPrefix: "siyuan-settings-panel", scopeId: plugin.name, injectCss: true, customCss: "", vars: {}, className: "", dialogClassName: "" }` | 类名前缀、多插件隔离作用域、是否自动注入样式、`--psp-*` CSS 变量覆写、自定义 CSS 与额外面板/弹窗类名 |
 | `richText` | `true` | 是否默认启用展示型富文本渲染（对 `description` 与未显式指定 `format` 的 `note` 生效） |
 | `disableTextSelection` | `false` | 是否禁用面板内文字选择（输入框、多行文本框与可编辑区域仍允许选中） |
@@ -455,12 +653,25 @@ const panel = new SettingsPanel({plugin: this, store, categories, items: allItem
 const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修改，自动热更新面板
 ```
 
-> 所有内置预设项的文案均已包含在随包的 23 种语言词典中，无需手动翻译；如需调整个别词条，传入 `i18n.messages` 局部覆写即可。
+> 所有内置预设项的文案均已覆盖 23 种按需语言包（主入口默认仅内置 `en`），按需传入 `i18n.locales` 即可；如需调整个别词条，传入 `i18n.messages` 局部覆写。
 
 ## 7. 国际化与跨语言搜索
 
-1. **文案解析顺序**：`i18n.messages` 局部覆写 → `i18n.resolver(key)` → `plugin.i18n[key]` → 内置 23 语种词典 → 原字符串。因此开发者既可以直接写中文/英文纯文本，也可以写 i18n key。
-2. **跨语言联合搜索**：如果插件带有多份静态语言包（如 `en.json`、`zh-CN.json`），将其传入 `search.locales` 后，用户在中文界面输入英文关键词（或反之）同样可以命中：
+1. **文案解析顺序**：`i18n.messages` 局部覆写 → `i18n.resolver(key)` → `plugin.i18n[key]` → 按需注入的 `i18n.locales[locale][key]` → 默认内置 `en` 兜底 → 原字符串。因此开发者既可以直接写中文/英文纯文本，也可以写 i18n key。
+2. **按需引入内置语言包**：主入口默认仅内置英文（`en`）以减小插件打包体积。需要其他语种时从 `@wmy2981/plugin-settings-panel-siyuan/locales/<code>` 按需导入并传入 `i18n.locales`（也可从 `@wmy2981/plugin-settings-panel-siyuan/locales` 一次导入全量 `BUILTIN_LOCALES`）：
+   ```ts
+   import zhCN from "@wmy2981/plugin-settings-panel-siyuan/locales/zh-CN";
+
+   new SettingsPanel({
+       plugin: this,
+       store,
+       items,
+       i18n: {
+           locales: {"zh-CN": zhCN},
+       },
+   });
+   ```
+3. **跨语言联合搜索**：如果插件带有多份静态语言包（如 `en.json`、`zh-CN.json`），将其传入 `search.locales` 后，用户在中文界面输入英文关键词（或反之）同样可以命中：
    ```ts
    import enLocale from "./i18n/en.json";
    import zhCNLocale from "./i18n/zh-CN.json";
@@ -472,6 +683,7 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
        items,
        search: {
            enabled: true,
+           placeholder: "搜索...", // 可选自定义搜索占位提示（支持 i18n key 或纯文本）
            locales: [enLocale, zhCNLocale],
        },
    });
@@ -484,9 +696,11 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
 - `preheatDialogLayer(dialog, classPrefix?)`：在自建弹窗返回后同步调用，消除移动端入场拆层闪烁。
 - `openExternalLink(href, event?)`：按思源事件顺序先 `emit("open-link")` 再打开外链。
 - `showMessageInDocument(doc, text, timeout?, type?)`：向指定文档窗口弹出 toast。
-- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗。
+- `openDialogInDocument(target, options)` / `openMobileSheetDialogInDocument(target, options)` / `openInputDialogInDocument(target, options)` / `confirmInDocument(target, ...)`：在指定对话框或文档所属窗口中打开思源弹窗；移动端下这些方法与 `SettingsPanel.show()`（可通过 `mobile.sheet` 配置）均自动优先调用思源官方原生底部抽屉 API，并在旧版宿主不支持时自动回退至 `Dialog` / `Setting`。
 - `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`：成对登记/撤回独立设置窗口的 toast 与弹窗原生桥接（兼容 `registerWindowShowMessage()` / `unregisterWindowShowMessage()`）。
 - `renderRichBlock(text, options?)` / `renderRichInline(text, options?)` / `stripRichText(text, options?)` / `escapeHtml(value)` / `isSafeLinkHref(raw)` / `isSafeImageSrc(raw)`：安全展示型富文本渲染及链接/图片协议校验工具。
+- `fetchSiYuanNotebooks` / `fetchSiYuanDocsByPath` / `searchSiYuanDocs` / `fetchSiYuanTags` / `resolveSiYuanDocHPath` / `scanDocumentIconSymbols` / `BUILTIN_EMOJI_GROUPS` / `readBrowserFile` / `matchesFileAccept` / `formatFileSize` / `downloadStoredFile`：纯浏览器思源实体拉取/检索、SVG 图标与 Emoji 扫描及本地文件读取/导出工具。
+- `parseColor` / `formatColor` / `normalizeColorForField` / `withColorAlpha` / `colorToAlpha` / `colorToCss` / `normalizeRangeValue` / `updateRangeThumb` / `shiftRangeTrack` / `resolveRangeTicks`：多格式 Alpha 颜色转换（`hex`/`hexa`/`rgba`/`hsla`）与双端区间约束纯逻辑工具。
 
 ## 9. 常见问题排查
 

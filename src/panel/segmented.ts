@@ -95,11 +95,12 @@ export class PanelSegmented {
             }
         }
         const track = container.querySelector<HTMLElement>(`.${c.segmentedTrack}`);
+        const allowAnimate = container.dataset.pspSegmentedAnimated !== "0";
         if (track) {
-            this.syncTrack(track, animate && changed);
+            this.syncTrack(track, allowAnimate && animate && changed);
         }
         if (matched && changed) {
-            this.revealOption(container, matched, animate);
+            this.revealOption(container, matched, allowAnimate && animate);
         }
         return changed;
     }

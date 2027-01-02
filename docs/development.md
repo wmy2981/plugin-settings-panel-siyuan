@@ -60,20 +60,29 @@ plugin-settings-panel-siyuan/
 │   ├── index.ts                  # Single public entry point (tree-shakeable)
 │   ├── types.ts                  # Public types and item normalization helpers
 │   ├── i18n/
-│   │   ├── locales.ts            # Built-in 23-locale panel and preset-item dictionaries
-│   │   └── index.ts              # Locale code resolution (incl. zh_CN/zh_CHT) and TextResolver
+│   │   ├── codes.ts              # 23 built-in locale code list and type
+│   │   ├── locales/              # On-demand per-locale dictionaries (`<code>.ts`) + `index.ts` aggregator
+│   │   └── index.ts              # Locale code resolution (incl. zh_CN/zh_CHT) and TextResolver (bundles `en` fallback only)
 │   ├── core/                     # DOM-free or lightweight host-adapter primitives
 │   │   ├── availability.ts       # Availability checks (enabled/frontends/version/custom)
 │   │   ├── click.ts              # Instance-scoped PendingClickGuard (multi-category dedupe)
+│   │   ├── clipboard.ts          # Detached-window-safe clipboard copy helper (Async API + execCommand fallback)
 │   │   ├── collapse-store.ts     # Instance-scoped collapse state store & persistence
+│   │   ├── color.ts              # Multi-format color parser, alpha conversion & HEX/HEXA/RGBA/HSLA formatter
 │   │   ├── dialog.ts             # Cross-window modal routing (Dialog / confirm / input / mobile sheet)
+│   │   ├── entity.ts             # SiYuan notebook / document / tag HTTP API client & normalization helpers
 │   │   ├── error.ts              # Instance-scoped ErrorReporter
+│   │   ├── file.ts               # Pure-browser local file reading, accept/size validation & Blob download helpers
 │   │   ├── frontend.ts           # Frontend detection & mobile anti-autofocus guard
+│   │   ├── highlight.ts          # On-demand SiYuan host window.hljs loader, highlighting & theme stylesheet fallback
+│   │   ├── hotkey.ts             # SiYuan canonical hotkey normalization, KeyboardEvent conversion & display formatter
+│   │   ├── icon.ts               # OwnerDocument <symbol id="icon..."> scanner & built-in grouped Emoji catalog
 │   │   ├── layer.ts              # Dialog entry GPU layer preheating
 │   │   ├── link.ts               # Safe external link opener (emits open-link first)
 │   │   ├── logger.ts             # Instance-scoped leveled logger
 │   │   ├── message.ts            # Cross-window toast routing & bridge
-│   │   ├── pickers.ts            # Native openDatePicker / openColorPicker bridge with legacy dialog fallback
+│   │   ├── pickers.ts            # Native openDatePicker / openColorPicker bridge with alpha & legacy dialog fallback
+│   │   ├── range.ts              # Dual-thumb range bounds, minGap/maxGap, pushable/allowCross, track shift & tick resolution
 │   │   ├── rich-text.ts          # Safe display rich-text renderer, URL/image validators & escapeHtml
 │   │   ├── search.ts             # Pure global search engine (parsing, multi-locale match, safe highlight segments)
 │   │   ├── storage-io.ts         # Low-level petal storage I/O & bounded concurrency mapLimit
@@ -83,7 +92,7 @@ plugin-settings-panel-siyuan/
 │   └── panel/                    # Settings panel UI orchestrator & interactive submodules
 │       ├── classes.ts            # Parameterized class-name factory & scope attribute constants
 │       ├── css.ts                # Plugin-scoped CSS generator & ownerDocument injection
-│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 16 field kinds)
+│       ├── html.ts               # SiYuan native-style HTML builders (escaping & 29 field kinds)
 │       ├── rows.ts               # Row markers, cached grouping, last-row & └ tree guide updates
 │       ├── layout.ts             # Desktop width sizing/viewport polling, detached window & mobile layouts
 │       ├── edits.ts              # Save-on-edit, debounced batching, in-flight input protection & rollback
@@ -94,7 +103,11 @@ plugin-settings-panel-siyuan/
 │       ├── segmented.ts          # Segmented slider DOM controller, smooth thumb positioning & ResizeObserver
 │       ├── wheel.ts              # Scroll-snap wheel drum picker controller, mouse wheel & keyboard navigation
 │       ├── carousel.ts           # Carousel card controller, mobile touch swipe, indicators & display-mode reduced-motion-safe autoplay
-│       ├── actions.ts            # Control event delegation & PanelActionContext assembly
+│       ├── code-editor.ts        # Textarea syntax-highlight overlay controller (rAF, IME, ResizeObserver, detached window & rich-text backfill)
+│       ├── hotkey.ts             # Hotkey recorder DOM controller (ownerDocument capture, search conflict guard & reset)
+│       ├── combobox.ts           # Searchable combobox dropdown controller (filtering, single/multi-select, custom input & viewport positioning)
+│       ├── p1-pickers.ts         # P1 SiYuan ecosystem controls controller (entity modal/hydration, icon/emoji grid modal, local file reader/dropzone)
+│       ├── actions.ts            # Control event delegation, kv-list modal CRUD & PanelActionContext assembly
 │       ├── render.ts             # Tabs / flat / single-page layout and grouped / top-level row rendering
 │       ├── settings-panel.ts     # Main SettingsPanel orchestrator & live hot-update APIs
 │       └── builtin-items.ts      # Optional factory exposing panel-self settings to end users
@@ -104,6 +117,9 @@ plugin-settings-panel-siyuan/
     ├── store.test.ts             # Normalization, dual built-in stores, and collapse store tests
     ├── core-utils.test.ts        # Version, frontend, availability, search engine, 23 locales & utilities tests
     ├── rich-text.test.ts         # Safe display rich-text rendering & XSS protection tests
+    ├── p0-controls.test.ts       # P0 controls (async options, optgroup, password, tags, hotkey, combobox, kv-list, inline validation) tests
+    ├── p1-controls.test.ts       # P1 SiYuan ecosystem controls (entity notebook/document/tag, icon/emoji, local file) tests
+    ├── p2-controls.test.ts       # P2 controls (radio, range, color alpha, heading, divider, status) tests
     └── settings-panel.test.ts    # Full panel interaction, isolation, detached window & preset items tests
 ```
 
@@ -152,7 +168,7 @@ plugin-settings-panel-siyuan/
 
 ### 5.3 Adding or Updating Built-in Copy
 
-1. All built-in keys live across the 23 locale objects in `src/i18n/locales.ts`. Every new key must be added to all 23 locales (ensuring `en`, `zh-CN`, and `zh-TW` are accurate and all remaining locales stay complete with no missing keys).
+1. All built-in keys live across the 23 locale files in `src/i18n/locales/<code>.ts`. Every new key must be added to all 23 locales (ensuring `en`, `zh-CN`, and `zh-TW` are accurate and all remaining locales stay complete with no missing keys).
 2. Verify locale count and resolution behavior in `tests/core-utils.test.ts`.
 
 ### 5.4 Updating Styles
@@ -176,7 +192,7 @@ Every change should verify all affected areas:
 
 1. **Pure logic**: SemVer comparison, frontend detection, deterministic multi-reason availability ordering, search matching, and safe highlight segmentation.
 2. **Storage reliability**: Single-file and multi-file I/O, readback mismatch rollback, serialized/exclusive locking, and atomic snapshot rollback on failed imports.
-3. **Panel interactions**: All 16 field kinds rendering & committing, standalone top-level rows vs. grouped rows, debouncing & flush-on-close, and readonly guard + notice.
+3. **Panel interactions**: All 24 field kinds rendering & committing, async `optionsProvider` loading/fallback/retry, inline validation, standalone top-level rows vs. grouped rows, debouncing & flush-on-close, and readonly guard + notice.
 4. **Configurability & hot-updates**: Layout switching, search toggle & shortcuts, collapse modes & batch collapse, unavailable item display & lazy raw-disk reads, and tab persistence.
 5. **Boundaries & isolation**: Electron detached settings window async polling, `ownerDocument` CSS/toast routing, and multi-plugin CSS scope isolation in the same document.
 

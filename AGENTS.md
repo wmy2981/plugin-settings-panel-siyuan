@@ -33,7 +33,7 @@ pnpm run prepublishOnly            # Full CI & release verification gate
 src/
 ├── index.ts          # Single public entry point (keep sideEffects: false / tree-shakeable)
 ├── types.ts          # Public types & item normalization helpers
-├── i18n/             # 23 built-in locales (locales.ts) & TextResolver (index.ts)
+├── i18n/             # 23 on-demand locale files (locales/<code>.ts), codes.ts & TextResolver (index.ts, en fallback only)
 ├── core/             # DOM-free or lightweight host primitives (store, search, rich-text, pickers, availability, version, frontend, message, etc.)
 └── panel/            # SettingsPanel orchestrator & UI submodules (settings-panel, render, actions, edits, tabs, swipe, collapse-dom, search-dom, layout, segmented, wheel, carousel, css, html, rows, classes, builtin-items)
 tests/
@@ -60,7 +60,7 @@ docs/                 # Bilingual docs (*.md & *.zh-CN.md): development, archite
    - Never reuse SiYuan kernel structural classes (`.config__tab-container`, `.config__side`, `.config__tab-wrap`).
    - Maintain all panel CSS in `buildPanelCss()` (`src/panel/css.ts`), scoped under `${R}` (`.${c.root}[data-psp-scope="${scopeId}"]`), using `${narrowBreakpoint}px` (never hardcode `750px`), and disabling transitions/animations under `@media (prefers-reduced-motion: reduce)`.
    - Escape all user-supplied text with `escapeHtml` before HTML interpolation. Build search highlights exclusively with `createTextNode` and `<mark>.textContent`.
-6. **23-locale parity**: Any new built-in i18n key in `src/i18n/locales.ts` must be added to **all 23 locales** with no missing keys.
+6. **23-locale parity**: Any new built-in i18n key in `src/i18n/locales/<code>.ts` must be added to **all 23 locales** with no missing keys.
 7. **Bilingual docs sync**: Public API, config option, or behavior changes must update both English (`README.md`, `docs/*.md`) and Simplified Chinese (`README.zh-CN.md`, `docs/*.zh-CN.md`) documentation.
 
 ## Code Style & Testing Conventions

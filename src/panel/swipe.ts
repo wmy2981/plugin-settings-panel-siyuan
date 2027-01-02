@@ -107,11 +107,31 @@ const shouldIgnoreTouchTarget = (target: EventTarget | null, boundary: HTMLEleme
         target.closest(`.${c.search}`) ||
         target.closest(".layout-tab-bar") ||
         target.closest("[data-psp-carousel]") ||
-        target.closest("[data-psp-slider-wrap]")
+        target.closest("[data-psp-slider-wrap]") ||
+        target.closest("[data-psp-range-wrap]") ||
+        target.closest("[data-psp-color-alpha-wrap]") ||
+        target.closest("[data-psp-combobox-menu]") ||
+        target.closest("[data-psp-file-dropzone]")
     ) {
         return true;
     }
     const active = target.ownerDocument.activeElement;
+    const codeEditor = target.closest<HTMLElement>("[data-psp-code-editor]");
+    if (codeEditor) {
+        const textarea = codeEditor.querySelector<HTMLTextAreaElement>("[data-psp-textarea]");
+        if (textarea) {
+            if (textarea === active && !textarea.disabled) {
+                return true;
+            }
+            if (textarea.scrollWidth > textarea.clientWidth + 4) {
+                const view = textarea.ownerDocument.defaultView;
+                const overflowX = view?.getComputedStyle?.(textarea)?.overflowX;
+                if (overflowX === "auto" || overflowX === "scroll") {
+                    return true;
+                }
+            }
+        }
+    }
     let node: Element | null = target;
     while (node && node !== boundary) {
         const tag = node.tagName;

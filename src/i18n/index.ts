@@ -1,23 +1,27 @@
 /**
- * 面板内置国际化与文案解析器。
+ * 面板内置国际化与文案解析器（按需语言包模式）。
+ *
+ * 主入口默认仅内置英文（`en`）兜底词典；其他 22 种语言可通过子路径
+ * `@wmy2981/plugin-settings-panel-siyuan/locales/<code>` 按需引入并传入 `i18n.locales`。
  *
  * 解析优先级：
  * 1. 开发者传入的 `i18n.messages` 局部覆写；
  * 2. 开发者传入的 `i18n.resolver(key)`；
  * 3. `plugin.i18n[key]`；
- * 4. 内置 23 种语言词典（按 `i18n.locale` 或 `window.siyuan.config.lang` 匹配，缺失回落 `en`）；
- * 5. 回落调用方提供的 `fallback` 或原始 `key`（使纯文本写法直接原样显示）。
+ * 4. 开发者按需传入的 `i18n.locales[locale][key]`；
+ * 5. 默认内置英文词典 `EN_MESSAGES[key]`；
+ * 6. 回落调用方提供的 `fallback` 或原始 `key`（使纯文本写法直接原样显示）。
  */
 import type {Plugin} from "siyuan";
 import type {PanelI18nOptions} from "../types";
 import {
-    BUILTIN_LOCALES,
+    BUILTIN_LOCALE_CODES,
     type BuiltinLocaleCode,
-} from "./locales";
+} from "./codes";
+import EN_MESSAGES from "./locales/en";
 
-const LOCALE_KEYS = Object.keys(BUILTIN_LOCALES) as BuiltinLocaleCode[];
 const LOWER_LOCALE_MAP = new Map<string, BuiltinLocaleCode>(
-    LOCALE_KEYS.map((code) => [code.toLowerCase(), code]),
+    BUILTIN_LOCALE_CODES.map((code) => [code.toLowerCase(), code]),
 );
 
 /**
@@ -55,9 +59,15 @@ export const resolveBuiltinLocale = (raw?: string): BuiltinLocaleCode => {
     return LOWER_LOCALE_MAP.get(primary) ?? "en";
 };
 
-/** 获取指定语言的内置面板词典。 */
-export const getBuiltinMessages = (locale?: string): Readonly<Record<string, string>> =>
-    BUILTIN_LOCALES[resolveBuiltinLocale(locale)];
+/**
+ * 获取指定语言的内置面板词典。
+ * 未在 `locales` 中传入对应语言时回落默认内置的英文词典（`en`）。
+ */
+export const getBuiltinMessages = (
+    locale?: string,
+    locales?: Partial<Record<BuiltinLocaleCode, Readonly<Record<string, string>>>>,
+): Readonly<Record<string, string>> =>
+    locales?.[resolveBuiltinLocale(locale)] ?? EN_MESSAGES;
 
 export class TextResolver {
     constructor(
@@ -86,7 +96,7 @@ export class TextResolver {
             return fromPlugin;
         }
         const locale = resolveBuiltinLocale(this.options.locale);
-        const fromBuiltin = BUILTIN_LOCALES[locale]?.[key] ?? BUILTIN_LOCALES.en[key];
+        const fromBuiltin = this.options.locales?.[locale]?.[key] ?? EN_MESSAGES[key];
         if (typeof fromBuiltin === "string" && fromBuiltin !== "") {
             return fromBuiltin;
         }
@@ -108,12 +118,15 @@ export class TextResolver {
         push(this.t(key));
         push(this.options.messages?.[key]);
         push(this.plugin.i18n?.[key]);
-        // 内置核心语种（英文 + 简体 + 繁体 + 当前语种）确保面板内置文案在任一语言下均可中英互搜
-        const activeLocale = resolveBuiltinLocale(this.options.locale);
-        push(BUILTIN_LOCALES[activeLocale]?.[key]);
-        push(BUILTIN_LOCALES.en[key]);
-        push(BUILTIN_LOCALES["zh-CN"][key]);
-        push(BUILTIN_LOCALES["zh-TW"][key]);
+        // 默认英文词典与按需注入的语言包全部参与跨语言搜索
+        push(EN_MESSAGES[key]);
+        if (this.options.locales) {
+            const activeLocale = resolveBuiltinLocale(this.options.locale);
+            push(this.options.locales[activeLocale]?.[key]);
+            for (const dict of Object.values(this.options.locales)) {
+                push(dict?.[key]);
+            }
+        }
         for (const dict of extraLocales) {
             push(dict[key]);
         }
@@ -122,6 +135,7 @@ export class TextResolver {
 }
 
 export {
-    BUILTIN_LOCALES,
+    BUILTIN_LOCALE_CODES,
+    EN_MESSAGES,
     type BuiltinLocaleCode,
 };

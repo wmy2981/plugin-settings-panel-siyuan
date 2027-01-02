@@ -123,6 +123,7 @@ export class PanelCarousel {
         const autoplayMs = Number(container.dataset.pspCarouselAutoplay);
         const selectable = container.dataset.pspCarouselSelectable === "1";
         const isMobile = Boolean(container.closest(`.${this.host.classes.mobile}`));
+        const swipeable = container.dataset.pspCarouselSwipeable !== "0";
 
         let touchActive = false;
         let axis: "pending" | "x" | "y" = "pending";
@@ -291,7 +292,7 @@ export class PanelCarousel {
         container.addEventListener("mouseleave", onMouseLeave);
         container.addEventListener("focusin", onFocusIn);
         container.addEventListener("focusout", onFocusOut);
-        if (isMobile) {
+        if (isMobile && swipeable) {
             viewport?.addEventListener("touchstart", onTouchStart, {passive: true});
             viewport?.addEventListener("touchmove", onTouchMove, {passive: false});
             viewport?.addEventListener("touchend", onTouchEnd, {passive: true});
@@ -306,7 +307,7 @@ export class PanelCarousel {
             container.removeEventListener("mouseleave", onMouseLeave);
             container.removeEventListener("focusin", onFocusIn);
             container.removeEventListener("focusout", onFocusOut);
-            if (isMobile) {
+            if (isMobile && swipeable) {
                 viewport?.removeEventListener("touchstart", onTouchStart);
                 viewport?.removeEventListener("touchmove", onTouchMove);
                 viewport?.removeEventListener("touchend", onTouchEnd);
