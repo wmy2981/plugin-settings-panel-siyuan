@@ -162,11 +162,24 @@ export default class SettingsPanelDemoPlugin extends Plugin {
         if (Array.isArray(notebooks)) {
             for (const nb of notebooks) {
                 if (nb?.id && nb?.name && !nb.closed) {
-                    base.push({value: nb.id, label: nb.name});
+                    base.push({value: nb.id, label: nb.name, group: "groupNotebooksWorkspace"});
                 }
             }
         }
         return base;
+    }
+
+    private getAsyncModelOptions(): Promise<Array<{value: string; label: string; group?: string; description?: string;}>> {
+        return new Promise((resolve) => {
+            window.setTimeout(() => {
+                resolve([
+                    {value: "gpt-4o", label: "GPT-4o", group: "OpenAI", description: "modelDescFast"},
+                    {value: "o3-mini", label: "o3-mini", group: "OpenAI", description: "modelDescReason"},
+                    {value: "claude-3.7-sonnet", label: "Claude 3.7 Sonnet", group: "Anthropic", description: "modelDescCoding"},
+                    {value: "gemini-2.5-pro", label: "Gemini 2.5 Pro", group: "Google", description: "modelDescLong"},
+                ]);
+            }, 180);
+        });
     }
 
     private createDemoItems(): SettingsItemInput[] {
@@ -282,6 +295,19 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         description: "fieldCodeJsonDesc",
                         placeholder: "fieldCodeJsonPlaceholder",
                         rows: 6,
+                        copyable: true,
+                        clearable: true,
+                        validate: (raw) => {
+                            if (!raw.trim()) {
+                                return null;
+                            }
+                            try {
+                                JSON.parse(raw);
+                                return null;
+                            } catch {
+                                return "validateInvalidJson";
+                            }
+                        },
                         highlight: {
                             language: "json",
                             wrap: true,
@@ -297,7 +323,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                 ],
             }),
 
-            // 2. Standalone field item (defineFieldItem)
+            // 2. Standalone field item (defineFieldItem) with inline URL validation, copy & clear
             defineFieldItem({
                 id: "service-endpoint",
                 category: "basic",
@@ -307,8 +333,102 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                     title: "fieldEndpointTitle",
                     description: "fieldEndpointDesc",
                     placeholder: "fieldEndpointPlaceholder",
-                    default: "",
+                    copyable: true,
+                    clearable: true,
+                    monospace: true,
+                    validate: (val) => (!val.trim() || /^https?:\/\/.+/.test(val.trim()) ? null : "validateInvalidUrl"),
+                    default: "https://api.example.com/v1",
                 },
+            }),
+
+            // 2.5 High-frequency P0 controls: password, tags, hotkey, grouped/async select, combobox, kv-list
+            defineGroupItem({
+                id: "p0-controls-demo",
+                category: "basic",
+                title: "groupP0Title",
+                description: "groupP0Desc",
+                inlineControl: "none",
+                settings: [
+                    {
+                        kind: "password",
+                        key: "apiKey",
+                        title: "fieldApiKey",
+                        description: "fieldApiKeyDesc",
+                        placeholder: "fieldApiKeyPlaceholder",
+                        default: "sk-demo-000000",
+                        clearable: true,
+                        validate: (val) => (!val || val.startsWith("sk-") ? null : "validateApiKeyPrefix"),
+                    },
+                    {
+                        kind: "hotkey",
+                        key: "quickHotkey",
+                        title: "fieldQuickHotkey",
+                        description: "fieldQuickHotkeyDesc",
+                        default: "⌥⇧P",
+                        clearable: true,
+                    },
+                    {
+                        kind: "tags",
+                        key: "ignoreDomains",
+                        title: "fieldIgnoreTags",
+                        description: "fieldIgnoreTagsDesc",
+                        placeholder: "fieldIgnoreTagsPlaceholder",
+                        default: ["localhost", "example.com"],
+                        clearable: true,
+                        addOnBlur: true,
+                        maxItems: 10,
+                    },
+                    {
+                        kind: "select",
+                        key: "groupedSelect",
+                        title: "fieldGroupedSelect",
+                        description: "fieldGroupedSelectDesc",
+                        default: "gpt-4o",
+                        optionsProvider: () => this.getAsyncModelOptions(),
+                    },
+                    {
+                        kind: "combobox",
+                        key: "primaryModel",
+                        title: "fieldPrimaryModel",
+                        description: "fieldPrimaryModelDesc",
+                        placeholder: "fieldPrimaryModelPlaceholder",
+                        default: "gpt-4o",
+                        allowCustom: true,
+                        clearable: true,
+                        searchClearable: true,
+                        optionsProvider: () => this.getAsyncModelOptions(),
+                    },
+                    {
+                        kind: "combobox",
+                        key: "fallbackModels",
+                        title: "fieldFallbackModels",
+                        description: "fieldFallbackModelsDesc",
+                        multiple: true,
+                        allowCustom: true,
+                        clearable: true,
+                        maxMenuHeight: 220,
+                        maxItems: 3,
+                        default: ["claude-3.7-sonnet", "gemini-2.5-pro"],
+                        optionsProvider: () => this.getAsyncModelOptions(),
+                    },
+                    {
+                        kind: "kv-list",
+                        key: "customHeaders",
+                        title: "fieldCustomHeaders",
+                        description: "fieldCustomHeadersDesc",
+                        keyLabel: "kvHeaderName",
+                        valueLabel: "kvHeaderValue",
+                        keyPlaceholder: "X-Custom-Header",
+                        valuePlaceholder: "value",
+                        enableToggle: true,
+                        sortable: true,
+                        confirmDelete: false,
+                        default: [
+                            {key: "X-Client", value: "SiYuan-Settings-Demo", enabled: true},
+                            {key: "Accept-Language", value: "zh-CN", enabled: true},
+                        ],
+                    },
+                ],
             }),
 
             // 3. Interactive controls: slider, stepper, segmented, chips, wheel
@@ -416,6 +536,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         title: "fieldStartDate",
                         description: "fieldStartDateDesc",
                         mode: "date",
+                        clearable: true,
                         default: "",
                     },
                     {
@@ -432,7 +553,7 @@ export default class SettingsPanelDemoPlugin extends Plugin {
                         title: "fieldAccentColor",
                         description: "fieldAccentColorDesc",
                         default: "#3575f0",
-                        allowClear: true,
+                        clearable: true,
                         presets: ["#3575f0", "#2e9e5b", "#e05252", "#d97706", "#7c3aed"],
                         onPreview: (hex) => {
                             this.previewAccentColor = hex || null;

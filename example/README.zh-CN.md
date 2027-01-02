@@ -4,7 +4,8 @@
 
 ## 参考演示内容
 
-- **完整 16 种原生风格控件**：`switch`、`text`、`textarea`（同时演示纯文本与零依赖 `highlight` 代码高亮编辑：横向滚动 CSS + 软换行 JSON）、`number`、`slider`（对照演示默认 `"smooth"` 丝滑版与 `"native"` 思源原生版）、`stepper`、`select`（动态 `optionsProvider`）、`segmented`、`chips`、`wheel`、`date`（日期与时间）、`color`（预设色板与取色实时预览）、`carousel`（选择持久化型 + 自动轮播展示型）、`button`、`note`（富文本、Callout、代码高亮围栏块与动作按钮）及 `custom`（完整 `normalize` / `render` / `update` / `destroy` 生命周期）。
+- **完整 21 种原生风格控件**：`switch`、`text`（支持 `secret`/`copyable`/`clearable`/`monospace`/`trim`/`maxLength` 与行内 `validate` 校验）、`password`、`textarea`（同时演示纯文本与零依赖 `highlight` 代码高亮编辑：横向滚动 CSS、软换行 JSON 与行内校验）、`number`（支持 `clearable` 与 `validate`）、`slider`（对照演示默认 `"smooth"` 丝滑版与 `"native"` 思源原生版）、`stepper`、`select`（异步 `optionsProvider` 与 `<optgroup>` 分组）、`segmented`、`chips`、`wheel`、`tags`（自由标签输入、正方形居中 `+` 按钮、粘贴批量拆分、`addOnBlur` 与去重）、`hotkey`（思源快捷键录制器）、`combobox`（挂载至 `ownerDocument.body` 的可搜索单/多选组合框，支持自由输入与异步选项）、`kv-list`（跨窗口弹窗编辑的动态键值对列表，完整保留思源原生开关动画与排序）、`date`（日期与时间）、`color`（预设色板与取色实时预览）、`carousel`（选择持久化型 + 自动轮播展示型）、`button`（支持内置二次确认 `confirm`）、`note`（富文本、Callout、代码高亮围栏块与动作按钮）及 `custom`（完整 `normalize` / `render` / `update` / `destroy` 生命周期）。所有输入类控件统一使用思源原生 `.b3-text-field` 边框样式，内嵌式清空叉号默认关闭并支持通过 `clearable` 按需开启。
+- **移动端原生抽屉与自动降级**：面板主窗口与所有内置弹窗在移动端均优先调用思源官方原生底部抽屉 API（`openMobileSheetDialog` 等），旧版宿主不支持时自动回退至 `Dialog` / `Setting`。
 - **面板自身设置热更新**：通过 `createPanelSettingsItems()` 演示搜索、折叠模式、多页签/扁平布局、独立窗口打开方式、移动端新版页签、显示不可用设置与禁用文字选择的运行时热更新。
 - **独立设置窗口支持**：在 `plugin.json` 声明 `"settingsWindow": true`，并在 `onload` / `onunload` 成对调用 `registerSettingsWindowBridge()` / `unregisterSettingsWindowBridge()`。
 - **中英跨语言搜索**：通过 `search.locales` 联合索引 `zh-CN.json` 与 `en.json`。
