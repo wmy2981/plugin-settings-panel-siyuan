@@ -1715,17 +1715,23 @@ describe("SettingsPanel independent window, mobile swipe, isolation, and builtin
         expect(editorChip.classList.contains("b3-chip--pointer")).toBe(true);
         expect(editorChip.getAttribute("aria-checked")).toBe("true");
 
-        // 1. min: 1 约束：取消唯一已选项时保持选中
+        // 1. min: 1 约束：唯一已选项处于不可点击灰态（disabled），点击保持选中
+        expect(editorChip.disabled).toBe(true);
+        expect(searchChip.disabled).toBe(false);
         editorChip.click();
         await flushMicrotasks();
         expect(store.get("filter-demo").channels).toEqual(["editor"]);
         expect(editorChip.getAttribute("aria-checked")).toBe("true");
 
-        // 2. 选中第二项并触发 max: 2 上限拦截第三项
+        // 2. 选中第二项后解除 min 锁定，并触发 max: 2 上限将未选中的第三项置灰禁用
         searchChip.click();
         await flushMicrotasks();
         expect(store.get("filter-demo").channels).toEqual(["editor", "search"]);
         expect(searchChip.classList.contains("b3-chip--primary")).toBe(true);
+        expect(editorChip.disabled).toBe(false);
+        expect(searchChip.disabled).toBe(false);
+        expect(dockChip.disabled).toBe(true);
+        expect(dockChip.getAttribute("aria-disabled")).toBe("true");
 
         dockChip.click();
         await flushMicrotasks();

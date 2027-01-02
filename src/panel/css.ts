@@ -1452,6 +1452,7 @@ ${R} .${c.segmentedTrack}:not([data-psp-thumb-ready="1"]) > .${c.segmentedItemAc
     box-shadow: 0 0 0 1px var(--b3-border-color) inset;
 }
 ${R} .${c.segmentedItem}:disabled {
+    opacity: .42;
     cursor: default;
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.segmented}[aria-disabled="true"] {
@@ -1835,7 +1836,19 @@ ${R} .${c.chip}.${c.chipActive} {
     color: var(--b3-theme-on-primary);
     opacity: 1;
 }
-${R} .${c.chip}:disabled {
+${R} .${c.chip}:disabled,
+${R} .${c.chip}[aria-disabled="true"] {
+    opacity: .42;
+    color: var(--b3-theme-on-surface-light);
+    background-color: var(--b3-theme-surface);
+    cursor: default;
+}
+${R} .${c.chip}.${c.chipActive}:disabled,
+${R} .${c.chip}.${c.chipActive}[aria-disabled="true"] {
+    opacity: .55;
+    background-color: color-mix(in srgb, var(--b3-theme-primary) 65%, var(--b3-theme-surface-light));
+    border-color: transparent;
+    color: var(--b3-theme-on-primary);
     cursor: default;
 }
 ${R} .config-item:not(.${c.unavailable}) .${c.chips}[aria-disabled="true"] {
@@ -1961,6 +1974,7 @@ ${R} .${c.wheelOption} {
     transition: color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1)), opacity var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 ${R} .${c.wheelOption}:disabled {
+    opacity: .42;
     cursor: default;
 }
 ${R} .${c.wheelOptionActive} {
@@ -2029,6 +2043,8 @@ ${R}.${c.mobile} .${c.color} > [data-psp-color-field]:has(> .${c.colorClear}:not
 }
 ${R} .${c.dateTrigger}:disabled,
 ${R} .${c.colorTrigger}:disabled {
+    opacity: .55;
+    color: var(--b3-theme-on-surface-light);
     cursor: default;
 }
 ${R} .${c.dateTrigger} {
@@ -2101,6 +2117,7 @@ ${R} .${c.colorPresetActive} {
     box-shadow: 0 0 0 2px var(--b3-theme-background), 0 0 0 3.5px var(--b3-theme-primary);
 }
 ${R} .${c.colorPreset}:disabled {
+    opacity: .42;
     cursor: default;
 }
 ${R} .${c.colorTrigger} {
@@ -2280,6 +2297,7 @@ ${R} .${c.carouselDot}:focus-visible {
     outline-offset: 2px;
 }
 ${R} .${c.carouselDot}:disabled {
+    opacity: .42;
     cursor: default;
 }
 ${R} .${c.carouselNav} {
@@ -2595,9 +2613,15 @@ ${R} .${c.comboboxTagRemove} svg {
     height: 10px;
     fill: currentColor;
 }
+${R} .${c.tagRemove}:disabled,
+${R} .${c.comboboxTagRemove}:disabled,
+${R} .${c.entityTagRemove}:disabled {
+    opacity: .38;
+    cursor: default;
+}
 @media (hover: hover) {
-    ${R} .${c.tagRemove}:hover,
-    ${R} .${c.comboboxTagRemove}:hover {
+    ${R} .${c.tagRemove}:hover:not(:disabled),
+    ${R} .${c.comboboxTagRemove}:hover:not(:disabled) {
         background-color: var(--b3-list-hover);
         color: var(--b3-theme-on-background);
     }
@@ -2882,6 +2906,14 @@ ${P} .${c.comboboxOptionSelected} {
     color: var(--b3-theme-primary);
     font-weight: 500;
 }
+${M} .${c.comboboxOption}:disabled,
+${M} .${c.comboboxOption}[aria-disabled="true"],
+${P} .${c.comboboxOption}:disabled,
+${P} .${c.comboboxOption}[aria-disabled="true"] {
+    opacity: .42;
+    color: var(--b3-theme-on-surface-light);
+    cursor: default;
+}
 ${M} .${c.comboboxOptionCheck},
 ${P} .${c.comboboxOptionCheck} {
     display: inline-flex;
@@ -3147,7 +3179,7 @@ ${R} .${c.entityTagRemove} svg {
     fill: currentColor;
 }
 @media (hover: hover) {
-    ${R} .${c.entityTagRemove}:hover {
+    ${R} .${c.entityTagRemove}:hover:not(:disabled) {
         background-color: var(--b3-list-hover);
         color: var(--b3-theme-on-background);
     }
@@ -3549,9 +3581,14 @@ ${P} .${c.pickerItem} {
     transition: background-color var(--psp-transition-fast, .15s cubic-bezier(.2, 0, 0, 1));
 }
 @media (hover: hover) {
-    ${P} .${c.pickerItem}:hover {
+    ${P} .${c.pickerItem}:hover:not([aria-disabled="true"]) {
         background-color: var(--b3-list-hover);
     }
+}
+${P} .${c.pickerItem}[aria-disabled="true"] {
+    opacity: .42;
+    color: var(--b3-theme-on-surface-light);
+    cursor: default;
 }
 ${P} .${c.pickerItemSelected} {
     background-color: var(--b3-theme-primary-lightest);
@@ -3735,6 +3772,15 @@ ${P} .${c.iconTileLabel} {
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--b3-theme-on-surface-light);
+}
+${R} .b3-button:disabled,
+${P} .b3-button:disabled,
+${R} .b3-text-field:disabled,
+${P} .b3-text-field:disabled,
+${R} .b3-select:disabled,
+${P} .b3-select:disabled {
+    opacity: .48;
+    cursor: default;
 }
 ${P} .${c.fieldError} {
     position: absolute;

@@ -413,12 +413,16 @@ describe("Issue #2 P1 panel controls", () => {
 
         // Select second tag
         tagModal.querySelector<HTMLElement>('[data-psp-ep-pick="project/p1"]')!.click();
-        // Attempt third tag -> blocked by maxItems: 2
-        tagModal.querySelector<HTMLElement>('[data-psp-ep-pick="inbox"]')!.click();
+        // Attempt third tag -> unselected row is marked aria-disabled="true" & manual add disabled at maxItems: 2
+        const thirdTagRow = tagModal.querySelector<HTMLElement>('[data-psp-ep-pick="inbox"]')!;
+        expect(thirdTagRow.getAttribute("aria-disabled")).toBe("true");
+        expect(tagModal.querySelector<HTMLButtonElement>("[data-psp-ep-manual-add]")!.disabled).toBe(true);
+        thirdTagRow.click();
         expect(tagModal.querySelector<HTMLElement>("[data-psp-ep-error]")!.textContent).toContain("2");
 
         // Deselect project/p1 and add manual tag
         tagModal.querySelector<HTMLElement>('[data-psp-ep-pick="project/p1"]')!.click();
+        expect(tagModal.querySelector<HTMLButtonElement>("[data-psp-ep-manual-add]")!.disabled).toBe(false);
         const manualInput = tagModal.querySelector<HTMLInputElement>("[data-psp-ep-manual-input]")!;
         manualInput.value = "#custom-tag";
         tagModal.querySelector<HTMLButtonElement>("[data-psp-ep-manual-add]")!.click();
@@ -432,12 +436,12 @@ describe("Issue #2 P1 panel controls", () => {
         await flushMicrotasks();
         expect(store.get("entities").watchTags).toEqual(["project"]);
 
-        // Remove last tag -> blocked by minItems: 1
-        panel.root!.querySelector<HTMLButtonElement>('[data-psp-entity-remove="project"]')!.click();
+        // Remove last tag button is disabled (grayed out) at minItems: 1
+        const removeLast = panel.root!.querySelector<HTMLButtonElement>('[data-psp-entity-remove="project"]')!;
+        expect(removeLast.disabled).toBe(true);
+        removeLast.click();
         await flushMicrotasks();
         expect(store.get("entities").watchTags).toEqual(["project"]);
-        const err = panel.root!.querySelector<HTMLElement>('[data-psp-field-error="entities::watchTags"]')!;
-        expect(err.classList.contains("fn__none")).toBe(false);
 
         panel.dispose();
     });

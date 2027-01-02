@@ -290,6 +290,7 @@ export class PanelP1Pickers {
             showIcon: field.showIcon,
             resolvedMap: this.entityCache,
             formatDisplay: field.formatDisplay,
+            minItems: multiple ? resolveEntityLimits(field).min : undefined,
             disabled,
             ownerDocument: container.ownerDocument,
         };
@@ -543,12 +544,14 @@ ${footerHtml}`;
         };
 
         const updateCount = (): void => {
-            if (!countEl) {
-                return;
+            if (countEl) {
+                countEl.textContent = multiple ?
+                    this.host.t("panel.entity.selectedCount").replace(/\{count\}/g, String(draft.size)) :
+                    "";
             }
-            countEl.textContent = multiple ?
-                this.host.t("panel.entity.selectedCount").replace(/\{count\}/g, String(draft.size)) :
-                "";
+            if (manualAddBtn && multiple && max !== undefined) {
+                manualAddBtn.disabled = draft.size >= max;
+            }
         };
 
         const commitDraft = (): boolean => {
@@ -588,6 +591,7 @@ ${footerHtml}`;
 
         const renderFlatRow = (item: EntityOption, depth: number, isContainerOnly: boolean, nodeKey?: string): string => {
             const selected = !isContainerOnly && draft.has(item.id);
+            const rowDisabled = !isContainerOnly && multiple && !selected && max !== undefined && draft.size >= max;
             const canExpand = field.entityType === "document" &&
                 (isContainerOnly || item.hasChildren === true) &&
                 (maxDepth === undefined || depth < maxDepth) &&
@@ -640,7 +644,7 @@ ${footerHtml}`;
 
             return `<div class="${c.pickerItem}${selected ? ` ${c.pickerItemSelected}` : ""}"${indentStyle} ${rowActionAttr} role="option" aria-selected="${
                 selected ? "true" : "false"
-            }">
+            }"${rowDisabled ? ' aria-disabled="true"' : ""}>
     ${expandHtml}
     ${checkHtml}
     ${renderGlyph(item.icon, fallbackIcon)}

@@ -442,13 +442,24 @@ export const chipsOptionsHtml = (
     controlOptions: {
         disabled?: boolean;
         showCheckIcon?: boolean;
+        min?: number;
+        max?: number;
     } = {},
 ): string => {
     const selectedSet = new Set(selected);
-    const disabled = controlOptions.disabled === true;
+    const groupDisabled = controlOptions.disabled === true;
     const showCheck = controlOptions.showCheckIcon !== false;
+    const min = typeof controlOptions.min === "number" && Number.isFinite(controlOptions.min) && controlOptions.min > 0 ?
+        Math.floor(controlOptions.min) :
+        0;
+    const max = typeof controlOptions.max === "number" && Number.isFinite(controlOptions.max) && controlOptions.max >= 0 ?
+        Math.floor(controlOptions.max) :
+        undefined;
     return options.map((option) => {
         const active = selectedSet.has(option.value);
+        const limitLocked = (!active && max !== undefined && selectedSet.size >= max) ||
+            (active && min > 0 && selectedSet.size <= min);
+        const btnDisabled = groupDisabled || limitLocked;
         const checkHtml = showCheck ?
             `<span class="${c.chipCheck}" aria-hidden="true">${CHIP_CHECK_SVG}</span>` :
             "";
@@ -462,7 +473,7 @@ export const chipsOptionsHtml = (
             active ? ` b3-chip--primary ${c.chipActive}` : ""
         }" type="button" role="checkbox" data-psp-chip-option="${escapeHtml(option.value)}" aria-checked="${
             active ? "true" : "false"
-        }"${disabled ? " disabled" : ""}>${checkHtml}${iconHtml}<span class="${c.chipLabel}">${
+        }"${btnDisabled ? ' disabled aria-disabled="true"' : ""}>${checkHtml}${iconHtml}<span class="${c.chipLabel}">${
             escapeHtml(option.label)
         }</span></button>`;
     }).join("");
@@ -493,6 +504,8 @@ export const chipsControlHtml = (
     controlOptions: {
         disabled?: boolean;
         showCheckIcon?: boolean;
+        min?: number;
+        max?: number;
         asyncState?: AsyncOptionsState;
         statusLabel?: string;
         retryLabel?: string;
@@ -500,10 +513,16 @@ export const chipsControlHtml = (
 ): string => {
     const disabled = controlOptions.disabled === true;
     const state = controlOptions.asyncState;
+    const minAttr = typeof controlOptions.min === "number" && Number.isFinite(controlOptions.min) && controlOptions.min > 0 ?
+        ` data-psp-chips-min="${Math.floor(controlOptions.min)}"` :
+        "";
+    const maxAttr = typeof controlOptions.max === "number" && Number.isFinite(controlOptions.max) && controlOptions.max >= 0 ?
+        ` data-psp-chips-max="${Math.floor(controlOptions.max)}"` :
+        "";
     const itemsHtml = state === "loading" || (state === "error" && options.length === 0) ?
         asyncOptionsStatusHtml(c, key, state, controlOptions.statusLabel ?? "", controlOptions.retryLabel, disabled) :
         chipsOptionsHtml(c, options, selected, controlOptions);
-    return `<div class="b3-chips ${c.chips}" data-psp-chips="${escapeHtml(key)}"${
+    return `<div class="b3-chips ${c.chips}" data-psp-chips="${escapeHtml(key)}"${minAttr}${maxAttr}${
         state ? ` data-psp-async-state="${state}"` : ""
     } role="group" aria-label="${
         escapeHtml(label)
@@ -521,6 +540,8 @@ export const chipsRowHtml = (
         disabled?: boolean;
         layout?: "row" | "block";
         showCheckIcon?: boolean;
+        min?: number;
+        max?: number;
         asyncState?: AsyncOptionsState;
         statusLabel?: string;
         retryLabel?: string;
@@ -532,6 +553,8 @@ export const chipsRowHtml = (
     const control = chipsControlHtml(c, key, title, options, selected, {
         disabled: rowOptions.disabled,
         showCheckIcon: rowOptions.showCheckIcon,
+        min: rowOptions.min,
+        max: rowOptions.max,
         asyncState: rowOptions.asyncState,
         statusLabel: rowOptions.statusLabel,
         retryLabel: rowOptions.retryLabel,
@@ -1613,6 +1636,7 @@ export const tagsRowHtml = (
         clearLabel?: string;
         clearable?: boolean;
         showAddButton?: boolean;
+        maxItems?: number;
         removeLabelTemplate: string;
         description?: string;
         disabled?: boolean;
@@ -1626,6 +1650,11 @@ export const tagsRowHtml = (
     const disabled = options.disabled === true;
     const clearable = options.clearable === true && !disabled;
     const showAddButton = options.showAddButton !== false;
+    const maxItems = typeof options.maxItems === "number" && Number.isFinite(options.maxItems) && options.maxItems >= 0 ?
+        Math.floor(options.maxItems) :
+        undefined;
+    const atMax = maxItems !== undefined && tags.length >= maxItems;
+    const maxAttr = maxItems !== undefined ? ` data-psp-tags-max="${maxItems}"` : "";
     const listHtml = tagsListHtml(c, tags, options.removeLabelTemplate, disabled);
     const rawInput = `<input class="b3-text-field fn__flex-1 ${c.tagsInput}${
         clearable ? ` ${c.inputHasClear}` : ""
@@ -1641,9 +1670,9 @@ export const tagsRowHtml = (
     const addBtnHtml = showAddButton ?
         `<button class="b3-button b3-button--outline ${c.tagsAddBtn}" type="button" data-psp-tags-add="${escapedKey}" aria-label="${
             escapeHtml(options.addLabel)
-        }" title="${escapeHtml(options.addLabel)}"${disabled ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg></button>` :
+        }" title="${escapeHtml(options.addLabel)}"${disabled || atMax ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg></button>` :
         "";
-    const control = `<div class="${c.tags}" data-psp-tags="${escapedKey}"${disabled ? ' aria-disabled="true"' : ""}>
+    const control = `<div class="${c.tags}" data-psp-tags="${escapedKey}"${maxAttr}${disabled ? ' aria-disabled="true"' : ""}>
     <div class="${c.tagsList}" data-psp-tags-list="1">${listHtml}</div>
     <div class="${c.tagsInputRow}">
         ${inputHtml}
@@ -1788,6 +1817,7 @@ export const comboboxListHtml = (
     listOptions: {
         query: string;
         allowCustom?: boolean;
+        maxItemsReached?: boolean;
         emptyText: string;
         customTemplate: string;
         asyncState?: AsyncOptionsState;
@@ -1839,6 +1869,7 @@ export const comboboxListHtml = (
 
     const renderOption = (option: RenderedComboboxOption): string => {
         const isSelected = selected.has(option.value);
+        const optDisabled = listOptions.disabled === true || (!isSelected && listOptions.maxItemsReached === true);
         const iconHtml = option.iconSvg ??
             (option.icon ?
                 `<svg class="${c.comboboxOptionIcon}" aria-hidden="true"><use xlink:href="#${
@@ -1850,7 +1881,7 @@ export const comboboxListHtml = (
             "";
         return `<button class="${c.comboboxOption}${isSelected ? ` ${c.comboboxOptionSelected}` : ""}" type="button" role="option" data-psp-combobox-option="${
             escapeHtml(option.value)
-        }" aria-selected="${isSelected ? "true" : "false"}"><span class="${c.comboboxOptionCheck}" aria-hidden="true">${
+        }" aria-selected="${isSelected ? "true" : "false"}"${optDisabled ? ' disabled aria-disabled="true"' : ""}><span class="${c.comboboxOptionCheck}" aria-hidden="true">${
             isSelected ? CHIP_CHECK_SVG : ""
         }</span>${iconHtml}<span class="${c.comboboxOptionText}"><span class="${c.comboboxOptionLabel}">${
             escapeHtml(option.label)
@@ -1861,13 +1892,15 @@ export const comboboxListHtml = (
     const trimmedQuery = listOptions.query.trim();
     const exactMatch = trimmedQuery ? options.some((opt) => opt.value === trimmedQuery) : true;
     if (listOptions.allowCustom && trimmedQuery && !exactMatch) {
+        const customSelected = selected.has(trimmedQuery);
+        const customDisabled = listOptions.disabled === true || (!customSelected && listOptions.maxItemsReached === true);
         const customLabel = listOptions.customTemplate.replace("{value}", trimmedQuery);
         parts.push(
             `<button class="${c.comboboxOption} ${c.comboboxCustomOption}" type="button" role="option" data-psp-combobox-option="${
                 escapeHtml(trimmedQuery)
             }" data-psp-combobox-custom-option="1" aria-selected="${
-                selected.has(trimmedQuery) ? "true" : "false"
-            }"><span class="${c.comboboxOptionCheck}" aria-hidden="true"><svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg></span><span class="${c.comboboxOptionText}"><span class="${c.comboboxOptionLabel}">${
+                customSelected ? "true" : "false"
+            }"${customDisabled ? ' disabled aria-disabled="true"' : ""}><span class="${c.comboboxOptionCheck}" aria-hidden="true"><svg aria-hidden="true"><use xlink:href="#iconAdd"></use></svg></span><span class="${c.comboboxOptionText}"><span class="${c.comboboxOptionLabel}">${
                 escapeHtml(customLabel)
             }</span></span></button>`,
         );
@@ -2149,6 +2182,7 @@ export interface EntityDisplayOptions {
     showIcon?: boolean;
     resolvedMap?: ReadonlyMap<string, EntityOption>;
     formatDisplay?: (entity: EntityOption) => string;
+    minItems?: number;
     disabled?: boolean;
     ownerDocument?: Document | null;
 }
@@ -2204,6 +2238,10 @@ export const entityTagsHtml = (
     }
     const showIcon = options.showIcon !== false;
     const disabled = options.disabled === true;
+    const minItems = typeof options.minItems === "number" && Number.isFinite(options.minItems) && options.minItems > 0 ?
+        Math.floor(options.minItems) :
+        0;
+    const lockedByMin = minItems > 0 && values.length <= minItems;
     return values.map((id) => {
         const info = formatEntityLabel(id, options);
         const fallback = resolveSiYuanDefaultEntityIcon(entityRoleOf(options.entityType, info.hasChildren), options.ownerDocument);
@@ -2213,7 +2251,7 @@ export const entityTagsHtml = (
             "" :
             `<button class="${c.entityTagRemove}" type="button" data-psp-entity-remove="${escapeHtml(id)}" aria-label="${
                 escapeHtml(removeLabel)
-            }" title="${escapeHtml(removeLabel)}"><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`;
+            }" title="${escapeHtml(removeLabel)}"${lockedByMin ? " disabled" : ""}><svg aria-hidden="true"><use xlink:href="#iconClose"></use></svg></button>`;
         return `<span class="${c.entityTag}" data-psp-entity-chip="${escapeHtml(id)}" title="${escapeHtml(info.titleAttr)}">${iconHtml}<span class="${c.tagLabel}">${
             escapeHtml(info.label)
         }</span>${removeBtn}</span>`;

@@ -3,7 +3,7 @@
  */
 import {unavailableReasons} from "../core/availability";
 import {resolveInlineField} from "../core/collapse-store";
-import {isEntityMultiple, normalizeEntityValue} from "../core/entity";
+import {isEntityMultiple, normalizeEntityValue, resolveEntityLimits} from "../core/entity";
 import type {ErrorReporter} from "../core/error";
 import {isFileMultiple, isFileObjectFormat, isFilePersisted, normalizeFileValue} from "../core/file";
 import {isMobileFrontend} from "../core/frontend";
@@ -28,6 +28,7 @@ import {
     normalizeSliderValue,
     normalizeStepperValue,
     normalizeTagsValue,
+    resolveChipsLimits,
     resolveSliderBounds,
     resolveStepperBounds,
 } from "../core/store";
@@ -807,9 +808,12 @@ export class PanelRender {
                         disabled,
                     );
                 } else {
+                    const {min, max} = resolveChipsLimits(field);
                     container.innerHTML = chipsOptionsHtml(c, options, selected, {
                         disabled,
                         showCheckIcon: field.showCheckIcon,
+                        min,
+                        max,
                     });
                 }
             });
@@ -1125,6 +1129,7 @@ export class PanelRender {
                     normalizeChipsValue(raw.filter((v): v is string => typeof v === "string"), field) :
                     normalizeChipsValue(field.default, field);
                 const resolved = this.chipsOptionsWithState(item.id, field);
+                const {min, max} = resolveChipsLimits(field);
                 return chipsRowHtml(
                     c,
                     bindKey(item.id, field.key),
@@ -1136,6 +1141,8 @@ export class PanelRender {
                         disabled,
                         layout: field.layout ?? "block",
                         showCheckIcon: field.showCheckIcon,
+                        min,
+                        max,
                         asyncState: resolved.asyncState,
                         statusLabel: resolved.asyncState ?
                             this.asyncStatusLabel(resolved.asyncState, field) :
@@ -1190,6 +1197,7 @@ export class PanelRender {
                         clearLabel: this.host.t("panel.common.clear"),
                         clearable: field.clearable === true,
                         showAddButton: field.showAddButton !== false,
+                        maxItems: field.maxItems,
                         removeLabelTemplate: this.host.t("panel.tags.remove"),
                         description: field.description ? this.host.t(field.description) : "",
                         disabled,
@@ -1311,6 +1319,7 @@ export class PanelRender {
                         showIcon: field.showIcon,
                         resolvedMap: this.host.resolvedEntityMap?.(),
                         formatDisplay: field.formatDisplay,
+                        minItems: multiple ? resolveEntityLimits(field).min : undefined,
                         ownerDocument: this.host.root?.ownerDocument,
                         clearable: field.clearable === true,
                         description: field.description ? this.host.t(field.description) : "",

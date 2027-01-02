@@ -373,12 +373,26 @@ export class PanelEdits {
     syncChipsDisplay(container: HTMLElement, selected: readonly string[]): void {
         const c = this.host.classes;
         const set = new Set(selected);
+        const groupDisabled = container.getAttribute("aria-disabled") === "true";
+        const minRaw = container.dataset.pspChipsMin;
+        const maxRaw = container.dataset.pspChipsMax;
+        const min = minRaw ? Number(minRaw) : 0;
+        const max = maxRaw !== undefined && maxRaw !== "" ? Number(maxRaw) : undefined;
         container.querySelectorAll<HTMLButtonElement>("[data-psp-chip-option]").forEach((button) => {
             const value = button.dataset.pspChipOption ?? "";
             const active = set.has(value);
+            const limitLocked = (!active && max !== undefined && Number.isFinite(max) && set.size >= max) ||
+                (active && Number.isFinite(min) && min > 0 && set.size <= min);
+            const disabled = groupDisabled || limitLocked;
             button.classList.toggle("b3-chip--primary", active);
             button.classList.toggle(c.chipActive, active);
             button.setAttribute("aria-checked", active ? "true" : "false");
+            button.disabled = disabled;
+            if (disabled) {
+                button.setAttribute("aria-disabled", "true");
+            } else {
+                button.removeAttribute("aria-disabled");
+            }
         });
     }
 
@@ -552,6 +566,13 @@ export class PanelEdits {
         if (listEl) {
             const tpl = this.host.t ? this.host.t("panel.tags.remove") : "Remove {tag}";
             listEl.innerHTML = tagsListHtml(c, tags, tpl, disabled);
+        }
+        const addBtn = container.querySelector<HTMLButtonElement>("[data-psp-tags-add]");
+        if (addBtn) {
+            const maxRaw = container.dataset.pspTagsMax;
+            const maxItems = maxRaw !== undefined && maxRaw !== "" ? Number(maxRaw) : undefined;
+            const atMax = maxItems !== undefined && Number.isFinite(maxItems) && tags.length >= maxItems;
+            addBtn.disabled = disabled || atMax;
         }
     }
 

@@ -463,12 +463,15 @@ describe("Issue #2 P0 panel controls", () => {
         input.dispatchEvent(pasteEvent);
         await flushMicrotasks();
         expect(store.get("ignore-list").words).toEqual(["foo", "bar", "baz", "qux"]);
+        const tagsAddBtn = root.querySelector<HTMLButtonElement>('[data-psp-tags-add="ignore-list::words"]')!;
+        expect(tagsAddBtn.disabled).toBe(true);
 
-        // Backspace on empty input removes last tag
+        // Backspace on empty input removes last tag and re-enables add button
         input.value = "";
         input.dispatchEvent(new KeyboardEvent("keydown", {key: "Backspace", bubbles: true}));
         await flushMicrotasks();
         expect(store.get("ignore-list").words).toEqual(["foo", "bar", "baz"]);
+        expect(tagsAddBtn.disabled).toBe(false);
 
         // Click remove button removes specific index
         const removeFirst = root.querySelector<HTMLButtonElement>('[data-psp-tag-remove="0"]')!;
@@ -644,10 +647,13 @@ describe("Issue #2 P0 panel controls", () => {
         await flushMicrotasks();
         expect(store.get("ai-models").fallbacks).toEqual(["gpt-4o", "gemini-2.5"]);
 
-        // Third option ignored because maxItems = 2
-        multiMenu.querySelector<HTMLButtonElement>(
+        // Third option is grayed out (disabled) and ignored because maxItems = 2
+        const thirdOpt = multiMenu.querySelector<HTMLButtonElement>(
             '[data-psp-combobox-list="ai-models::fallbacks"] [data-psp-combobox-option="claude-3.7"]',
-        )!.click();
+        )!;
+        expect(thirdOpt.disabled).toBe(true);
+        expect(thirdOpt.getAttribute("aria-disabled")).toBe("true");
+        thirdOpt.click();
         await flushMicrotasks();
         expect(store.get("ai-models").fallbacks).toEqual(["gpt-4o", "gemini-2.5"]);
 

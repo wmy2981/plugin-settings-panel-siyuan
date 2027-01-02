@@ -696,9 +696,16 @@ ${footerHtml}`;
                 (state.field.errorText ? this.host.t(state.field.errorText) : this.host.t("panel.options.loadFailed")) :
                 undefined);
         const retryLabel = state.field.retryable === false ? undefined : this.host.t("panel.common.retry");
+        const multiple = isComboboxMultiple(state.field);
+        const maxItems = multiple && typeof state.field.maxItems === "number" &&
+            Number.isFinite(state.field.maxItems) && state.field.maxItems >= 0 ?
+            Math.floor(state.field.maxItems) :
+            undefined;
+        const maxItemsReached = maxItems !== undefined && selected.size >= maxItems;
         state.listEl.innerHTML = comboboxListHtml(c, state.encoded, options, selected, {
             query: state.searchable ? (state.searchInput?.value ?? "") : "",
             allowCustom: state.field.allowCustom,
+            maxItemsReached,
             emptyText: state.field.emptyText ?
                 this.host.t(state.field.emptyText) :
                 this.host.t("panel.combobox.empty"),
@@ -708,7 +715,7 @@ ${footerHtml}`;
             retryLabel,
             disabled: state.container.getAttribute("aria-disabled") === "true",
         });
-        const items = [...state.listEl.querySelectorAll<HTMLButtonElement>("[data-psp-combobox-option]")];
+        const items = [...state.listEl.querySelectorAll<HTMLButtonElement>("[data-psp-combobox-option]:not(:disabled)")];
         if (items.length === 0) {
             state.activeIndex = -1;
         } else if (state.activeIndex >= items.length) {
@@ -722,7 +729,7 @@ ${footerHtml}`;
         if (!state) {
             return;
         }
-        const items = [...state.listEl.querySelectorAll<HTMLButtonElement>("[data-psp-combobox-option]")];
+        const items = [...state.listEl.querySelectorAll<HTMLButtonElement>("[data-psp-combobox-option]:not(:disabled)")];
         if (items.length === 0) {
             return;
         }
@@ -751,7 +758,7 @@ ${footerHtml}`;
         if (!state) {
             return;
         }
-        const items = [...state.listEl.querySelectorAll<HTMLButtonElement>("[data-psp-combobox-option]")];
+        const items = [...state.listEl.querySelectorAll<HTMLButtonElement>("[data-psp-combobox-option]:not(:disabled)")];
         const target = state.activeIndex >= 0 ? items[state.activeIndex] : items[0];
         const value = target?.dataset.pspComboboxOption;
         if (value !== undefined) {
