@@ -185,7 +185,7 @@ const customStore: SettingsStoreAdapter = {
 const allFields: SettingField[] = [
     // 1. Switch
     {kind: "switch", key: "enabled", title: "Enabled", description: "Master feature toggle", default: false},
-    // 2. Single-line text (optional secret, copyable, clearable, monospace & inline validate)
+    // 2. Single-line text (optional secret, copyable, clearable, monospace & blur-triggered validate with zero-shift error below input)
     {
         kind: "text",
         key: "endpoint",
@@ -549,6 +549,7 @@ const unbind = builtin.bind(panel, store); // Syncs initial values and hot-updat
        items,
        search: {
            enabled: true,
+           placeholder: "Search...", // Optional custom placeholder (supports i18n key or plain text)
            locales: [enLocale, zhCNLocale],
        },
    });

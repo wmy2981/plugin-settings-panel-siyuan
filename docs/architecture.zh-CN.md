@@ -89,7 +89,7 @@ sequenceDiagram
 - 每个面板实例根据 `style.classPrefix`（默认 `"siyuan-settings-panel"`）和 `style.scopeId`（默认由 `plugin.name` 归一化）生成独立 `<style id="${classPrefix}-css-${scopeId}">`。
 - 面板根元素写入 `data-psp-scope="${scopeId}"`，弹窗容器写入 `data-psp-dialog-scope="${scopeId}"`。
 - `buildPanelCss()` 生成的全部选择器均锚定在 `.${classPrefix}[data-psp-scope="${scopeId}"]`（展开时传送挂载至 `ownerDocument.body` 的组合框弹层锚定在 `.${comboboxMenu}[data-psp-scope="${scopeId}"]`），`@keyframes` 名称同样带 `${classPrefix}-${scopeId}` 前缀，保证同一文档内不同插件、甚至不同版本的本依赖样式完全隔离。
-- 全部输入类控件（`text`、`password`、`number`、`textarea`、`codeEditor`、`stepper`、`date`、`color`、`hotkey`、`combobox`、`tags`）统一复用思源原生 `.b3-text-field` 边框、背景与聚焦样式，内嵌式清空叉号默认关闭并按需开启；动态 `kv-list` 在条目数量不变时采用就地 DOM 差量更新，完整保留思源原生 `.b3-switch` 滑动过渡动画。
+- 全部输入类控件（`text`、`password`、`number`、`textarea`、`codeEditor`、`stepper`、`date`、`color`、`hotkey`、`combobox`、`tags`）统一复用思源原生 `.b3-text-field` 边框、背景与聚焦样式，内嵌式清空叉号默认关闭并按需开启；`combobox` 展开指示箭头复用思源原生 `--b3-select-background` 与 `<select class="b3-select">` 保持一致；动态 `kv-list` 在条目数量不变时采用就地 DOM 差量更新，完整保留思源原生 `.b3-switch` 滑动过渡动画；校验错误提示以脱离文档流方式固定展示在输入框下方，出现或消失时不会造成输入框位移。
 - 每次 `attachDialog()` 都会比对 `<style>` 内容并在变化时重写，确保思源热重载插件时无需整页刷新即可更新 CSS。
 
 ### 3.2 布局与行结构契约
@@ -109,8 +109,8 @@ sequenceDiagram
 flowchart LR
     Input["控件触发 input / change"] --> Kind{控件类型}
     Kind -- "switch / select / segmented / chips / wheel / tags / hotkey / combobox / kv-list / date / color / carousel" --> Immediate["commitControl() 立即提交"]
-    Kind -- "text / password / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 行内校验 + 进入 pending 防抖队列"]
-    Kind -- "失焦 change / 关面板 / 切布局 / 导出" --> Flush["commitInput() / flushPending()"]
+    Kind -- "text / password / number / textarea / slider / stepper 输入中" --> Debounce["typeInput() 清除旧报错；无 validate 时进入 pending 防抖队列"]
+    Kind -- "失焦 / change / 关面板 / 切布局 / 导出" --> Flush["commitInput() 失焦校验并提交 / flushPending()"]
     Debounce --> Flush
     Immediate --> Mark["markEdits() 记录 dirtyControls 序号"]
     Flush --> Mark

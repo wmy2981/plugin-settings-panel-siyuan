@@ -185,7 +185,7 @@ const customStore: SettingsStoreAdapter = {
 const allFields: SettingField[] = [
     // 1. 开关
     {kind: "switch", key: "enabled", title: "启用", description: "功能总开关", default: false},
-    // 2. 单行文本（支持可选 secret、copyable、clearable、monospace 与行内 validate 校验）
+    // 2. 单行文本（支持可选 secret、copyable、clearable、monospace 与失焦触发的 validate 校验；报错固定显示在输入框下方且不引起位移）
     {
         kind: "text",
         key: "endpoint",
@@ -195,7 +195,7 @@ const allFields: SettingField[] = [
         copyable: true,
         clearable: true,
         monospace: true,
-        validate: (v) => (!v || /^https?:\/\//.test(v) ? null : "请输入有效的 URL"),
+        validate: (v) => (!v || /^https?:\/\//.test(v) ? null : "URL 格式无效"),
     },
     // 3. 密钥/密码框（默认掩码、autocomplete="off"、显隐切换、一键复制、等宽字体与行内校验；内嵌清空叉号默认关闭）
     {
@@ -549,6 +549,7 @@ const unbind = builtin.bind(panel, store); // 同步初始值并监听后续修�
        items,
        search: {
            enabled: true,
+           placeholder: "搜索...", // 可选自定义搜索占位提示（支持 i18n key 或纯文本）
            locales: [enLocale, zhCNLocale],
        },
    });
